@@ -1,0 +1,1445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Vitaliq build review and development plan: flowcharts, ERD, infrastructure and requirements for the phone and watch apps.">
+<title>Vitaliq System Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Committed to one look: a deep, soft black with the brand's violet bias.
+     No light variant, so every colour is stated here and nothing is inherited
+     from the host theme. */
+  :root {
+    color-scheme: dark;
+    --bg: #0A090F;
+    --surface: #15131C;
+    --ink: #F2EFF7;
+    --muted: #9B94A8;
+    --line: #2C2736;
+    --rule: #221E2B;
+    --brand: #C9B6EE;
+    --accent: #FF7A4D;
+    --good: #63C89C;
+    --warn: #D9A441;
+    --chip: #1C1925;
+  }
+
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Montserrat, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 20px; padding-block: 56px 80px; }
+
+  header { border-bottom: 1px solid var(--line); padding-bottom: 28px; }
+  .eyebrow {
+    font-size: 12px; font-weight: 600; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 14px;
+  }
+  h1 {
+    font-size: clamp(30px, 5.2vw, 46px); line-height: 1.1; font-weight: 700;
+    letter-spacing: -.025em; margin: 0 0 16px; text-wrap: balance;
+  }
+  .lede { font-size: 17px; color: var(--muted); max-width: 62ch; margin: 0; }
+
+  nav.toc {
+    margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 10px;
+    font-size: 13px;
+  }
+  nav.toc a {
+    color: var(--muted); text-decoration: none; border: 1px solid var(--line);
+    padding: 5px 11px; border-radius: 3px;
+  }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); border-color: var(--ink); }
+
+  h2 {
+    font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 6px;
+  }
+  .sec-title {
+    font-size: clamp(21px, 3vw, 27px); font-weight: 600; letter-spacing: -.015em;
+    margin: 0 0 12px; text-wrap: balance;
+  }
+  .sub-title {
+    font-size: 17px; font-weight: 600; margin: 40px 0 4px; letter-spacing: -.01em;
+  }
+  section { margin-top: 68px; scroll-margin-top: 20px; }
+  p { max-width: 68ch; }
+
+  figure { margin: 28px 0 0; }
+  .scroller {
+    overflow-x: auto; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); padding: 20px;
+  }
+  .scroller svg { display: block; height: auto; color: var(--ink); }
+  #flow-svg   { min-width: 900px; width: 900px; max-width: 100%; }
+  #algo-svg   { min-width: 720px; width: 720px; max-width: 100%; }
+  #erd-svg    { min-width: 1000px; width: 1000px; max-width: 100%; }
+  #infra-svg  { min-width: 860px; width: 860px; max-width: 100%; }
+  #link-svg   { min-width: 840px; width: 840px; max-width: 100%; }
+  #nav-svg    { min-width: 760px; width: 760px; max-width: 100%; }
+  #faces-svg  { min-width: 760px; width: 760px; max-width: 100%; }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 12px; max-width: 70ch; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px 22px;
+    margin-top: 16px; font-size: 13px; color: var(--muted);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 26px; height: 0; border-top: 2px solid currentColor; }
+  .swatch.dash { border-top-style: dashed; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; }
+  caption { text-align: left; font-size: 13.5px; color: var(--muted); padding-bottom: 12px; max-width: 70ch; }
+  th, td {
+    text-align: left; padding: 12px 14px 12px 0;
+    border-bottom: 1px solid var(--rule); vertical-align: top;
+  }
+  th {
+    font-size: 11.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); border-bottom-color: var(--line);
+  }
+  td.id, th.id { width: 68px; white-space: nowrap; }
+  td.id { font-family: "JetBrains Mono", monospace; font-size: 12.5px; color: var(--muted); }
+  .tbl-scroll { overflow-x: auto; }
+  .tbl-scroll table { min-width: 660px; }
+  tbody tr:hover { background: color-mix(in srgb, var(--chip) 55%, transparent); }
+
+  .chip {
+    display: inline-block; white-space: nowrap; font-size: 11.5px; font-weight: 600;
+    letter-spacing: .04em; padding: 3px 9px; border-radius: 3px; background: var(--chip);
+  }
+  .chip.built { color: var(--good); }
+  .chip.part { color: var(--warn); }
+  .chip.none { color: var(--accent); }
+
+  code, .mono {
+    font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: .88em;
+  }
+  code { color: var(--brand); }
+
+  ul.notes { padding-left: 0; list-style: none; margin: 20px 0 0; max-width: 68ch; }
+  ul.notes li { padding: 12px 0 12px 20px; border-bottom: 1px solid var(--rule); position: relative; }
+  ul.notes li::before {
+    content: ""; position: absolute; left: 0; top: 21px;
+    width: 7px; height: 1.5px; background: var(--accent);
+  }
+  ul.notes strong { font-weight: 600; }
+
+  .callout {
+    margin-top: 24px; padding: 18px 20px; border-left: 2px solid var(--accent);
+    background: var(--surface); font-size: 14.5px; max-width: 70ch;
+  }
+  .callout p { margin: 0; max-width: none; }
+
+  footer {
+    margin-top: 76px; padding-top: 24px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Vitaliq &middot; build review and development plan &middot; 27 Nov 2026</p>
+    <h1>Where a reading goes</h1>
+    <p class="lede">
+      The Expo phone app and the Xiaomi Vela watch app as they stand, the processing they would
+      need to do what the product concept describes, and the infrastructure, data model and requirements
+      to build that on iOS and Android alike. Solid lines exist in the code. Dashed lines do not.
+    </p>
+    <nav class="toc" aria-label="Sections">
+      <a href="#built">As built</a>
+      <a href="#algorithm">Full flowchart</a>
+      <a href="#data">Data infrastructure</a>
+      <a href="#infra">App infrastructure</a>
+      <a href="#watchlink">Watch link</a>
+      <a href="#screens">Screen map</a>
+      <a href="#fr">Functional</a>
+      <a href="#nfr">Non-functional</a>
+      <a href="#phases">Build phases</a>
+      <a href="#whatsnew">What&rsquo;s new</a>
+      <a href="#status">Status</a>
+    </nav>
+  </header>
+
+  <section id="built">
+    <h2>Figure 1</h2>
+    <p class="sec-title">The pipeline, and the engine that is not in it</p>
+    <p>
+      The concept puts an analysis engine between the devices and the screens: it learns a baseline,
+      spots deviations, reads several metrics together and has a model explain the result. None of
+      that exists. Readings are static files, and every finding the app shows was written by hand
+      into those files.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <svg id="flow-svg" viewBox="0 0 900 470" role="img"
+             aria-label="Data flow as built: seven device sources feed a sync layer that is not built. In its place, static sample files and a scenario switch send hand-written findings straight to the phone and watch screens, bypassing an analysis engine of baseline statistics, anomaly detection, multi-metric rules and an LLM, none of which exist.">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+            <marker id="ar-mut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#9B94A8"/>
+            </marker>
+            <marker id="ar-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#FF7A4D"/>
+            </marker>
+          </defs>
+
+          <g font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#9B94A8">
+            <text x="16" y="22">DEVICES</text>
+            <text x="196" y="22">SYNC</text>
+            <text x="368" y="22">DATA IN THE APP</text>
+            <text x="552" y="22">ANALYSIS</text>
+            <text x="762" y="22">SCREENS</text>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="16" y="36" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="30" y="61">Vitaliq Watch</text>
+            <rect x="16" y="84" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="30" y="109">Health Connect</text>
+            <rect x="16" y="132" width="150" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="30" y="152">Apple Health, Fitbit,</text>
+            <text x="30" y="168">Garmin, Oura</text>
+            <rect x="16" y="192" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="30" y="217">Phone, steps only</text>
+          </g>
+
+          <g stroke="#9B94A8" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-mut)">
+            <path d="M166 56 L186 56 L186 128"/>
+            <path d="M166 104 L186 104 L186 128"/>
+            <path d="M166 158 L186 158"/>
+            <path d="M166 212 L186 212 L186 190"/>
+          </g>
+
+          <rect x="196" y="128" width="140" height="62" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="#9B94A8">
+            <text x="210" y="152" font-weight="600">Sync layer</text>
+            <text x="210" y="172" font-size="11">no SDK, no BLE</text>
+          </g>
+
+          <path d="M336 159 L376 159" stroke="#9B94A8" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-mut)"/>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="378" y="108" width="152" height="54" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="392" y="130" font-weight="600">Static sample</text>
+            <text x="392" y="148" font-size="10.5" font-family="'JetBrains Mono', monospace">sample.ts &middot; data.js</text>
+            <rect x="378" y="174" width="152" height="54" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="392" y="196" font-weight="600">Scenario switch</text>
+            <text x="392" y="214" font-size="10.5">3 sample weeks</text>
+          </g>
+
+          <path d="M530 135 L552 135" stroke="#9B94A8" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-mut)"/>
+
+          <rect x="552" y="36" width="168" height="248" rx="6" fill="none" stroke="#9B94A8" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <g font-family="Montserrat, sans-serif" font-size="11.5" fill="#9B94A8">
+            <rect x="568" y="56" width="136" height="40" rx="4" fill="none" stroke="#9B94A8" stroke-width="1.1"/>
+            <text x="580" y="81">Baseline statistics</text>
+            <rect x="568" y="106" width="136" height="40" rx="4" fill="none" stroke="#9B94A8" stroke-width="1.1"/>
+            <text x="580" y="131">Anomaly detection</text>
+            <rect x="568" y="156" width="136" height="40" rx="4" fill="none" stroke="#9B94A8" stroke-width="1.1"/>
+            <text x="580" y="181">Multi-metric rules</text>
+            <rect x="568" y="206" width="136" height="40" rx="4" fill="none" stroke="#9B94A8" stroke-width="1.1"/>
+            <text x="580" y="224">RAG retrieval</text>
+            <text x="580" y="239">and LLM</text>
+          </g>
+
+          <path d="M720 160 L756 160" stroke="#9B94A8" stroke-width="1.3" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-mut)"/>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="758" y="36" width="128" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="58">Today</text>
+            <rect x="758" y="78" width="128" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="100">Metrics</text>
+            <rect x="758" y="120" width="128" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="142">Insights</text>
+            <rect x="758" y="162" width="128" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="184">Notifications</text>
+            <rect x="758" y="204" width="128" height="34" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="226">Log &middot; You</text>
+            <rect x="758" y="246" width="128" height="38" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="772" y="263">Watch, 6 faces</text>
+            <text x="772" y="277" font-size="10" fill="#9B94A8">Vela + preview</text>
+          </g>
+
+          <path d="M454 228 L454 392 L826 392 L826 290" stroke="#FF7A4D" stroke-width="2" fill="none" marker-end="url(#ar-acc)"/>
+          <text x="470" y="384" font-family="Montserrat, sans-serif" font-size="12" font-weight="600" fill="#FF7A4D">Today: findings written by hand, straight to the screens</text>
+
+          <line x1="16" y1="424" x2="884" y2="424" stroke="currentColor" stroke-width="1" opacity=".18"/>
+          <text x="16" y="447" font-family="Montserrat, sans-serif" font-size="11.5" fill="#9B94A8">8 readings: resting HR &middot; HRV &middot; respiratory rate &middot; skin temperature &middot; sleep duration &middot; sleep consistency &middot; steps &middot; active minutes</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i class="swatch"></i> built, runs today</span>
+        <span><i class="swatch dash"></i> in the concept, not in the code</span>
+        <span style="color:var(--accent)"><i class="swatch"></i> the path a reading really takes</span>
+      </div>
+      <figcaption>
+        Every box in the Analysis column is described in the concept and none of it exists. The red
+        path is what runs: a scenario is chosen, and the text it carries goes to the screens unchanged.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="algorithm">
+    <h2>Figure 2</h2>
+    <p class="sec-title">The full flowchart, once the engine exists</p>
+    <p>
+      What has to happen between a sensor reading and a sentence on the Today screen. Five decisions
+      carry the product&rsquo;s whole argument: enough history to judge against, a deviation worth
+      noticing, one that lasted, several metrics moving together, and an explanation that survives
+      the safety gate. Fail any of them and the app says something quieter instead of nothing.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <svg id="algo-svg" viewBox="0 0 720 1320" role="img"
+             aria-label="Full processing flowchart. Nightly, the worker pulls new readings, logs a gap if none arrived, drops low-confidence readings, and checks for at least fourteen days of history before judging anything. It updates a rolling baseline, scores today against it, then asks in turn whether any metric deviates, whether the deviation held three days, and whether three or more metrics moved together. Only then does it form a pattern, retrieve curated references, have a model explain the structured finding, and pass that text through a safety gate before storing it, notifying the student and rendering it on the phone and watch.">
+          <defs>
+            <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+            <marker id="a2-mut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#9B94A8"/>
+            </marker>
+          </defs>
+
+          <g font-family="Montserrat, sans-serif" font-size="12.5" fill="currentColor" text-anchor="middle">
+
+            <rect x="150" y="16" width="220" height="40" rx="20" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <text x="260" y="41" font-weight="600">Nightly, 03:00 local time</text>
+
+            <rect x="150" y="86" width="220" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="104">Pull new readings from</text>
+            <text x="260" y="120">every connected source</text>
+
+            <path d="M260 160 L190 195 L260 230 L330 195 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="199" font-size="12">Anything new?</text>
+
+            <rect x="440" y="172" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="191" fill="#9B94A8" font-size="11.5">Log a data gap. The day is left</text>
+            <text x="565" y="207" fill="#9B94A8" font-size="11.5">out of the baseline, not guessed.</text>
+
+            <rect x="150" y="262" width="220" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="280">Drop low-confidence reads</text>
+            <text x="260" y="296">(off wrist, poor contact)</text>
+
+            <path d="M260 336 L170 376 L260 416 L350 376 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="372" font-size="12">14+ days of this</text>
+            <text x="260" y="387" font-size="12">metric on record?</text>
+
+            <rect x="440" y="353" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="372" fill="#9B94A8" font-size="11.5">Still learning. Show the reading,</text>
+            <text x="565" y="388" fill="#9B94A8" font-size="11.5">judge nothing yet.</text>
+
+            <rect x="150" y="448" width="220" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="466">Update rolling baseline:</text>
+            <text x="260" y="482">mean and SD over 42 days</text>
+
+            <rect x="150" y="522" width="220" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="546">Score today against it</text>
+
+            <path d="M260 592 L178 632 L260 672 L342 632 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="636" font-size="12">Outside the band?</text>
+
+            <rect x="440" y="609" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="628" fill="#9B94A8" font-size="11.5">Nothing unusual. Say so plainly</text>
+            <text x="565" y="644" fill="#9B94A8" font-size="11.5">rather than staying silent.</text>
+
+            <path d="M260 702 L178 742 L260 782 L342 742 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="738" font-size="12">Held for three</text>
+            <text x="260" y="753" font-size="12">days or more?</text>
+
+            <rect x="440" y="719" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="738" fill="#9B94A8" font-size="11.5">Hold and keep watching.</text>
+            <text x="565" y="754" fill="#9B94A8" font-size="11.5">One odd night is the sensor.</text>
+
+            <path d="M260 812 L178 852 L260 892 L342 852 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="848" font-size="12">Three or more</text>
+            <text x="260" y="863" font-size="12">metrics together?</text>
+
+            <rect x="440" y="829" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="848" fill="#9B94A8" font-size="11.5">Single-metric note on that</text>
+            <text x="565" y="864" fill="#9B94A8" font-size="11.5">metric&rsquo;s page. No alert.</text>
+
+            <rect x="150" y="924" width="220" height="46" rx="5" fill="none" stroke="#FF7A4D" stroke-width="1.8"/>
+            <text x="260" y="943" font-weight="600" fill="#FF7A4D">Form the pattern: which,</text>
+            <text x="260" y="959" font-weight="600" fill="#FF7A4D">how far, how long</text>
+
+            <rect x="150" y="1000" width="220" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="1018">Retrieve curated references</text>
+            <text x="260" y="1034">for those metrics</text>
+
+            <rect x="150" y="1074" width="220" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="260" y="1092">Model explains the finding,</text>
+            <text x="260" y="1108">never the raw readings</text>
+
+            <path d="M260 1148 L170 1188 L260 1228 L350 1188 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="260" y="1184" font-size="12">Passes the</text>
+            <text x="260" y="1199" font-size="12">safety gate?</text>
+
+            <rect x="440" y="1165" width="250" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.2"/>
+            <text x="565" y="1184" fill="#9B94A8" font-size="11.5">Fall back to the written text</text>
+            <text x="565" y="1200" fill="#9B94A8" font-size="11.5">for this pattern type.</text>
+
+            <rect x="150" y="1258" width="220" height="44" rx="20" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <text x="260" y="1277" font-weight="600">Store, notify, render on</text>
+            <text x="260" y="1293" font-weight="600">Today and the watch</text>
+          </g>
+
+          <!-- spine -->
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#a2)">
+            <path d="M260 56 L260 82"/>
+            <path d="M260 130 L260 156"/>
+            <path d="M260 230 L260 258"/>
+            <path d="M260 416 L260 444"/>
+            <path d="M260 492 L260 518"/>
+            <path d="M260 562 L260 588"/>
+            <path d="M260 672 L260 698"/>
+            <path d="M260 782 L260 808"/>
+            <path d="M260 892 L260 920"/>
+            <path d="M260 970 L260 996"/>
+            <path d="M260 1044 L260 1070"/>
+            <path d="M260 1118 L260 1144"/>
+            <path d="M260 1228 L260 1254"/>
+          </g>
+
+          <!-- branches -->
+          <g stroke="#9B94A8" stroke-width="1.3" fill="none" marker-end="url(#a2-mut)">
+            <path d="M330 195 L436 195"/>
+            <path d="M350 376 L436 376"/>
+            <path d="M342 632 L436 632"/>
+            <path d="M342 742 L436 742"/>
+            <path d="M342 852 L436 852"/>
+            <path d="M350 1188 L436 1188"/>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="11" font-weight="600" fill="#9B94A8">
+            <text x="352" y="189">no</text><text x="268" y="250">yes</text>
+            <text x="370" y="370">no</text><text x="268" y="436">yes</text>
+            <text x="362" y="626">no</text><text x="268" y="690">yes</text>
+            <text x="362" y="736">no</text><text x="268" y="800">yes</text>
+            <text x="362" y="846">no</text><text x="268" y="912">yes</text>
+            <text x="370" y="1182">no</text><text x="268" y="1248">yes</text>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="11" fill="#9B94A8">
+            <text x="14" y="1100">Gate rejects:</text>
+            <text x="14" y="1116">a diagnosis,</text>
+            <text x="14" y="1132">a named condition,</text>
+            <text x="14" y="1148">a claim of cause,</text>
+            <text x="14" y="1164">no stated uncertainty,</text>
+            <text x="14" y="1180">no escalation advice.</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        Each &ldquo;no&rdquo; branch ends in something the student still sees. An app that only speaks
+        when it is confident leaves a quiet day indistinguishable from a broken sync.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="data">
+    <h2>Data infrastructure</h2>
+    <p class="sec-title">What gets stored, and how much of it there is</p>
+    <p>
+      The volume driver is not the eight daily figures &mdash; it is intraday heart rate. At one
+      sample every five minutes that is about 105,000 rows per student per year, against roughly
+      2,900 for the daily summaries. Plan the hot table for the former and nothing later surprises you.
+    </p>
+
+    <h3 class="sub-title">How readings arrive</h3>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Path</th><th scope="col">Mechanism</th><th scope="col">Runs</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Apple Health</td><td>HealthKit read, on device</td><td>On app open and background fetch</td><td>Needs a development build; not available in Expo Go</td></tr>
+          <tr><td>Health Connect</td><td>Android read, on device</td><td>On app open and background fetch</td><td>This is the realistic path for Xiaomi bands, through Mi Fitness</td></tr>
+          <tr><td>Fitbit, Garmin, Oura</td><td>OAuth, server pulls the vendor API</td><td>Nightly, plus on demand</td><td>Tokens live server-side only; each vendor needs developer approval</td></tr>
+          <tr><td>Vitaliq Watch</td><td><code>system.interconnect</code> over the Bluetooth pairing</td><td>While the watch is in range</td><td>Android only, and both apps must share a package name and a signing certificate. See <a href="#watchlink" style="color:inherit">Watch link</a>.</td></tr>
+          <tr><td>Phone</td><td>Pedometer</td><td>Continuous</td><td>Steps only, and the UI says so</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sub-title">Core tables</h3>
+    <div class="tbl-scroll">
+      <table>
+        <caption>PostgreSQL. <code>readings</code> is partitioned by month; everything else is ordinary.</caption>
+        <thead>
+          <tr><th scope="col">Table</th><th scope="col">Holds</th><th scope="col">Growth per student</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>users</code></td><td>Account, locale, timezone, units</td><td>1 row</td></tr>
+          <tr><td><code>connections</code></td><td>One per source: provider, scopes, encrypted refresh token, last sync, last error</td><td>1&ndash;5 rows</td></tr>
+          <tr><td><code>readings</code></td><td>The hot table. Metric, value, unit, measured&nbsp;at, source, quality flag</td><td>~108k rows a year</td></tr>
+          <tr><td><code>daily_metrics</code></td><td>One row per metric per day, already rolled up. Every chart reads this, never <code>readings</code></td><td>~2,900 rows a year</td></tr>
+          <tr><td><code>baselines</code></td><td>Per metric: mean, SD, sample count, window, computed at</td><td>8 rows, rewritten nightly</td></tr>
+          <tr><td><code>findings</code></td><td>A detected deviation or pattern: metrics involved, magnitude, first and last seen</td><td>Tens a year</td></tr>
+          <tr><td><code>explanations</code></td><td>Model output cached against a finding, with model and prompt version, and the gate verdict</td><td>One per finding</td></tr>
+          <tr><td><code>kb_chunks</code></td><td>Curated reference text and embeddings for retrieval</td><td>Shared, not per student</td></tr>
+          <tr><td><code>notifications</code></td><td>What was sent, when, read state</td><td>Hundreds a year</td></tr>
+          <tr><td><code>shares</code></td><td>Family circle grants: owner, viewer, which metrics, granted and revoked at</td><td>0&ndash;10 rows</td></tr>
+          <tr><td><code>invites</code></td><td>One row per code handed out: the code, who issued it, when it expires, whether it has been used</td><td>A handful</td></tr>
+          <tr><td><code>subscriptions</code></td><td>Plan, period, status and renewal. Nothing in it gates a safety notification</td><td>1 row</td></tr>
+          <tr><td><code>preferences</code></td><td>Appearance, units, language and the notification toggles</td><td>1 row</td></tr>
+          <tr><td><code>audit_log</code></td><td>Every read of one person&rsquo;s health data by anyone else, including support staff</td><td>Append only</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sub-title">Figure 3 &mdash; the entities and how they relate</h3>
+    <p>
+      One student owns everything on both sides of this drawing. The relationship worth looking at
+      twice is <code>shares</code>: it joins <code>users</code> to <code>users</code>, so the same
+      table decides both what your family sees of you and what you see of them.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <svg id="erd-svg" viewBox="0 0 1000 700" role="img"
+             aria-label="Entity relationship diagram. The users table sits at the centre. On the left it owns connections, subscriptions, preferences, invites and the audit log. On the right it owns readings, daily metrics, baselines and findings; readings roll up into daily metrics, which compute baselines, which findings are judged against. A finding has exactly one explanation and many notifications. The shares table joins users to users, with an owner and a viewer, and an accepted invite becomes a share. The knowledge base chunks are shared across all students and feed explanations.">
+          <defs>
+            <marker id="e-one" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M5 0 V10" stroke="currentColor" stroke-width="1.6" fill="none"/>
+            </marker>
+            <marker id="e-many" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+              <path d="M0 6 L11 1 M0 6 L11 6 M0 6 L11 11" stroke="currentColor" stroke-width="1.3" fill="none"/>
+            </marker>
+            <marker id="e-many-acc" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+              <path d="M0 6 L11 1 M0 6 L11 6 M0 6 L11 11" stroke="#FF7A4D" stroke-width="1.3" fill="none"/>
+            </marker>
+            <marker id="e-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#9B94A8"/>
+            </marker>
+          </defs>
+
+          <!-- relationship buses: one user owns many -->
+          <g stroke="currentColor" stroke-width="1.3" fill="none" opacity=".75" marker-end="url(#e-many)">
+            <path d="M395 295 H320 V75 H240"/>
+            <path d="M320 191 H240"/>
+            <path d="M320 300 H240"/>
+            <path d="M320 409 H240"/>
+            <path d="M320 295 V525 H240"/>
+            <path d="M605 295 H690 V75 H756"/>
+            <path d="M690 184 H756"/>
+            <path d="M690 293 H756"/>
+            <path d="M690 295 V409 H756"/>
+          </g>
+
+          <!-- LEFT column -->
+          <g font-family="Montserrat, sans-serif" fill="currentColor">
+            <rect x="30" y="30" width="210" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="30" y1="54" x2="240" y2="54" stroke="currentColor" stroke-width="1"/>
+            <text x="42" y="47" font-size="12.5" font-weight="700">connections</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="42" y="72">user_id  FK</text><text x="42" y="88">provider</text><text x="42" y="104">refresh_token  enc</text>
+            </g>
+
+            <rect x="30" y="146" width="210" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="30" y1="170" x2="240" y2="170" stroke="currentColor" stroke-width="1"/>
+            <text x="42" y="163" font-size="12.5" font-weight="700">subscriptions</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="42" y="188">user_id  FK</text><text x="42" y="204">plan, period</text><text x="42" y="220">status, renews_at</text>
+            </g>
+
+            <rect x="30" y="262" width="210" height="76" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="30" y1="286" x2="240" y2="286" stroke="currentColor" stroke-width="1"/>
+            <text x="42" y="279" font-size="12.5" font-weight="700">preferences</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="42" y="304">user_id  PK FK</text><text x="42" y="320">appearance, units</text>
+            </g>
+
+            <rect x="30" y="364" width="210" height="90" rx="4" fill="none" stroke="#FF7A4D" stroke-width="1.6"/>
+            <line x1="30" y1="388" x2="240" y2="388" stroke="#FF7A4D" stroke-width="1"/>
+            <text x="42" y="381" font-size="12.5" font-weight="700" fill="#FF7A4D">invites</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="42" y="406">code  UNIQUE</text><text x="42" y="422">owner_id  FK</text><text x="42" y="438">expires_at, used_at</text>
+            </g>
+
+            <rect x="30" y="480" width="210" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="30" y1="504" x2="240" y2="504" stroke="currentColor" stroke-width="1"/>
+            <text x="42" y="497" font-size="12.5" font-weight="700">audit_log</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="42" y="522">actor_id  FK</text><text x="42" y="538">subject_id  FK</text><text x="42" y="554">action, at</text>
+            </g>
+          </g>
+
+          <!-- CENTRE -->
+          <g font-family="Montserrat, sans-serif" fill="currentColor">
+            <rect x="395" y="250" width="210" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <line x1="395" y1="274" x2="605" y2="274" stroke="currentColor" stroke-width="1"/>
+            <text x="407" y="267" font-size="13.5" font-weight="700">users</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="407" y="292">id  PK</text><text x="407" y="308">email, timezone</text><text x="407" y="324">created_at</text>
+            </g>
+
+            <rect x="395" y="400" width="210" height="90" rx="4" fill="none" stroke="#FF7A4D" stroke-width="1.6"/>
+            <line x1="395" y1="424" x2="605" y2="424" stroke="#FF7A4D" stroke-width="1"/>
+            <text x="407" y="417" font-size="12.5" font-weight="700" fill="#FF7A4D">shares</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="407" y="442">owner_id  FK</text><text x="407" y="458">viewer_id  FK</text><text x="407" y="474">metrics[], revoked_at</text>
+            </g>
+
+            <rect x="395" y="550" width="210" height="76" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="395" y1="574" x2="605" y2="574" stroke="currentColor" stroke-width="1"/>
+            <text x="407" y="567" font-size="12.5" font-weight="700">kb_chunks</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="407" y="592">source_ref</text><text x="407" y="608">text, embedding</text>
+            </g>
+          </g>
+
+          <!-- RIGHT column -->
+          <g font-family="Montserrat, sans-serif" fill="currentColor">
+            <rect x="756" y="30" width="214" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="756" y1="54" x2="970" y2="54" stroke="currentColor" stroke-width="1"/>
+            <text x="768" y="47" font-size="12.5" font-weight="700">readings</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="768" y="72">user_id  FK</text><text x="768" y="88">metric, value</text><text x="768" y="104">measured_at, quality</text>
+            </g>
+
+            <rect x="756" y="146" width="214" height="76" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="756" y1="170" x2="970" y2="170" stroke="currentColor" stroke-width="1"/>
+            <text x="768" y="163" font-size="12.5" font-weight="700">daily_metrics</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="768" y="188">user_id, metric, day  PK</text><text x="768" y="204">value</text>
+            </g>
+
+            <rect x="756" y="248" width="214" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="756" y1="272" x2="970" y2="272" stroke="currentColor" stroke-width="1"/>
+            <text x="768" y="265" font-size="12.5" font-weight="700">baselines</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="768" y="290">user_id, metric  PK</text><text x="768" y="306">mean, sd, n</text><text x="768" y="322">window_days</text>
+            </g>
+
+            <rect x="756" y="364" width="214" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="756" y1="388" x2="970" y2="388" stroke="currentColor" stroke-width="1"/>
+            <text x="768" y="381" font-size="12.5" font-weight="700">findings</text>
+            <g font-size="10.5" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="768" y="406">user_id  FK</text><text x="768" y="422">metrics[], magnitude</text><text x="768" y="438">first_seen, last_seen</text>
+            </g>
+
+            <rect x="700" y="490" width="130" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="700" y1="514" x2="830" y2="514" stroke="currentColor" stroke-width="1"/>
+            <text x="710" y="507" font-size="11.5" font-weight="700">explanations</text>
+            <g font-size="10" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="710" y="532">finding_id FK</text><text x="710" y="548">text, model</text><text x="710" y="564">gate_verdict</text>
+            </g>
+
+            <rect x="850" y="490" width="130" height="90" rx="4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <line x1="850" y1="514" x2="980" y2="514" stroke="currentColor" stroke-width="1"/>
+            <text x="860" y="507" font-size="11.5" font-weight="700">notifications</text>
+            <g font-size="10" fill="#9B94A8" font-family="'JetBrains Mono', monospace">
+              <text x="860" y="532">user_id FK</text><text x="860" y="548">finding_id FK</text><text x="860" y="564">sent_at, read_at</text>
+            </g>
+          </g>
+
+          <!-- users to shares, twice: the self-join that makes a family circle -->
+          <g stroke="#FF7A4D" stroke-width="1.5" fill="none" marker-end="url(#e-many-acc)">
+            <path d="M448 340 V396"/>
+            <path d="M552 340 V396"/>
+          </g>
+          <text x="398" y="362" font-family="Montserrat, sans-serif" font-size="10.5" font-weight="600" fill="#FF7A4D">owner</text>
+          <text x="558" y="362" font-family="Montserrat, sans-serif" font-size="10.5" font-weight="600" fill="#FF7A4D">viewer</text>
+
+          <!-- an accepted invite becomes a share -->
+          <path d="M240 445 H391" stroke="#FF7A4D" stroke-width="1.4" fill="none" stroke-dasharray="5 4" marker-end="url(#e-arrow)"/>
+          <text x="262" y="438" font-family="Montserrat, sans-serif" font-size="10.5" fill="#FF7A4D">once accepted</text>
+
+          <!-- derived chains -->
+          <g stroke="#9B94A8" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#e-arrow)">
+            <path d="M863 120 V142"/>
+            <path d="M863 222 V244"/>
+            <path d="M863 338 V360"/>
+            <path d="M605 588 H658 V535 H696"/>
+          </g>
+          <g font-family="Montserrat, sans-serif" font-size="10.5" fill="#9B94A8">
+            <text x="872" y="136">rolled up nightly</text>
+            <text x="872" y="238">42-day window</text>
+            <text x="872" y="354">judged against</text>
+            <text x="612" y="556">retrieved into</text>
+          </g>
+
+          <!-- findings fan out -->
+          <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#e-many)">
+            <path d="M863 454 V472 H915 V486"/>
+          </g>
+          <path d="M863 454 V472 H765 V486" stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#e-one)"/>
+          <text x="690" y="470" font-family="Montserrat, sans-serif" font-size="10.5" fill="#9B94A8">exactly one</text>
+          <text x="922" y="470" font-family="Montserrat, sans-serif" font-size="10.5" fill="#9B94A8">many</text>
+
+          <line x1="30" y1="648" x2="970" y2="648" stroke="currentColor" stroke-width="1" opacity=".18"/>
+          <g font-family="Montserrat, sans-serif" font-size="11" fill="#9B94A8">
+            <text x="30" y="670">Crow&rsquo;s foot = many &middot; bar = exactly one &middot; dashed = derived, not entered &middot; red = added by the sharing and account work</text>
+            <text x="30" y="688">Every table except kb_chunks is scoped to one user, and every query is filtered by that before anything else.</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        <code>readings</code> is the only table that grows fast, and nothing in the app reads from it
+        directly &mdash; charts read <code>daily_metrics</code>. That one rule is what keeps a 90-day
+        trend cheap at any size.
+      </figcaption>
+    </figure>
+
+    <div class="callout">
+      <p>
+        <strong>Cache the explanation, not the prompt.</strong> A finding is explained once and the
+        text is stored against it. Regenerating on every screen open would make the same pattern
+        read differently each time the student looks, which is the fastest way to lose their trust
+        in it &mdash; and it bills per view.
+      </p>
+    </div>
+
+    <h3 class="sub-title">Retention</h3>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Data</th><th scope="col">Kept</th><th scope="col">Then</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Intraday readings</td><td>90 days</td><td>Downsampled to hourly, originals dropped</td></tr>
+          <tr><td>Daily rollups</td><td>While the account lives</td><td>They are the product; 90-day trends need them</td></tr>
+          <tr><td>Findings and explanations</td><td>While the account lives</td><td>Deleted with the account</td></tr>
+          <tr><td>Audit log</td><td>2 years</td><td>Survives account deletion in anonymised form</td></tr>
+          <tr><td>Deleted account</td><td>30-day grace, then purged</td><td>Export offered before the purge starts</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="infra">
+    <h2>Figure 4</h2>
+    <p class="sec-title">App infrastructure</p>
+    <p>
+      One rule shapes this drawing: nothing secret ships in the app bundle. The model key and every
+      vendor OAuth secret sit behind the API, because anything in a published build is readable by
+      anyone who downloads it.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <svg id="infra-svg" viewBox="0 0 860 420" role="img"
+             aria-label="Deployment diagram. On the device, the Expo app reads HealthKit or Health Connect locally and syncs with the Vela watch app over Bluetooth; it calls the API over HTTPS with a bearer token. On the server, a FastAPI service and a nightly worker hold every secret and talk to PostgreSQL with pgvector, an object store for exports, the model provider, and the Fitbit, Garmin and Oura APIs. No key of any kind is in the app bundle.">
+          <defs>
+            <marker id="i-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+            <marker id="i-ar-mut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#9B94A8"/>
+            </marker>
+          </defs>
+
+          <rect x="10" y="40" width="212" height="222" rx="7" fill="none" stroke="#9B94A8" stroke-width="1.2" stroke-dasharray="5 4"/>
+          <text x="20" y="32" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#9B94A8">THE DEVICE &middot; UNTRUSTED</text>
+
+          <rect x="286" y="40" width="208" height="162" rx="7" fill="none" stroke="#9B94A8" stroke-width="1.2" stroke-dasharray="5 4"/>
+          <text x="296" y="32" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#9B94A8">SERVER &middot; HOLDS THE SECRETS</text>
+
+          <text x="590" y="32" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#9B94A8">STORES AND THIRD PARTIES</text>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="26" y="58" width="180" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="40" y="80" font-weight="600">Expo app</text>
+            <text x="40" y="96" font-size="10.5" fill="#9B94A8">iOS and Android, via EAS</text>
+
+            <rect x="26" y="122" width="180" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="40" y="141">HealthKit / Health Connect</text>
+            <text x="40" y="157" font-size="10.5" fill="#9B94A8">read on device, with consent</text>
+
+            <rect x="26" y="182" width="180" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="40" y="201">Vela watch app</text>
+            <text x="40" y="217" font-size="10.5" fill="#9B94A8">.rpk, 6 faces</text>
+
+            <rect x="302" y="58" width="176" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="316" y="80" font-weight="600">API &mdash; FastAPI</text>
+            <text x="316" y="96" font-size="10.5" fill="#9B94A8">auth, reads, settings</text>
+
+            <rect x="302" y="122" width="176" height="62" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="316" y="144" font-weight="600">Nightly worker</text>
+            <text x="316" y="160" font-size="10.5" fill="#9B94A8">baselines, detection,</text>
+            <text x="316" y="174" font-size="10.5" fill="#9B94A8">explanation, push</text>
+
+            <rect x="590" y="46" width="200" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="604" y="68">PostgreSQL</text>
+            <text x="604" y="85" font-size="10.5" fill="#9B94A8">+ pgvector, partitioned</text>
+
+            <rect x="590" y="112" width="200" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="604" y="131">Object store</text>
+            <text x="604" y="147" font-size="10.5" fill="#9B94A8">CSV exports</text>
+
+            <rect x="590" y="170" width="200" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="604" y="189">Model provider</text>
+            <text x="604" y="205" font-size="10.5" fill="#9B94A8">key server-side only</text>
+
+            <rect x="590" y="228" width="200" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="604" y="247">Fitbit, Garmin, Oura</text>
+            <text x="604" y="263" font-size="10.5" fill="#9B94A8">OAuth, nightly pull</text>
+          </g>
+
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#i-ar)">
+            <path d="M116 122 L116 110"/>
+            <path d="M206 82 L298 82"/>
+          </g>
+          <path d="M116 182 L116 170" stroke="#9B94A8" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#i-ar-mut)"/>
+
+          <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#i-ar)">
+            <path d="M478 72 L586 72"/>
+            <path d="M478 140 C 540 140, 540 134, 586 134"/>
+            <path d="M478 152 C 540 152, 540 192, 586 192"/>
+            <path d="M478 166 C 530 166, 530 250, 586 250"/>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="10.5" fill="#9B94A8">
+            <text x="214" y="76">HTTPS, bearer token</text>
+            <text x="110" y="166">interconnect, not written</text>
+            <text x="498" y="66">reads and writes</text>
+            <text x="498" y="286">all keys live here, never in the bundle</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        The watch link is the one dashed arrow on the device side. A Vela quick app runs on the watch
+        and has no path to the phone app today; that companion sync is work, not configuration.
+      </figcaption>
+    </figure>
+
+    <h3 class="sub-title">Stack, and where it differs from the concept</h3>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Layer</th><th scope="col">Concept</th><th scope="col">Recommended</th><th scope="col">Why</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Mobile</td><td>Flutter</td><td>Expo / React&nbsp;Native</td><td>Already written and working. Switching now would throw away every screen.</td></tr>
+          <tr><td>Watch</td><td>&mdash;</td><td>Xiaomi Vela quick app</td><td>Already written. Note it is outside the concept&rsquo;s five integration paths.</td></tr>
+          <tr><td>Wearable data</td><td>HealthKit, Health Connect</td><td>Same</td><td>Matches</td></tr>
+          <tr><td>API</td><td>Python FastAPI</td><td>Same</td><td>Keeps the analytics in the language that has the libraries</td></tr>
+          <tr><td>Database</td><td>PostgreSQL</td><td>PostgreSQL + pgvector</td><td>Retrieval needs vectors; a second database is not worth it at this size</td></tr>
+          <tr><td>Analytics</td><td>Pandas, NumPy</td><td>Same</td><td>Matches</td></tr>
+          <tr><td>Detection</td><td>scikit-learn</td><td>Plain statistics first</td><td>Rolling mean and SD is explainable to a student and to a judge. Reach for a model when the rules fail.</td></tr>
+          <tr><td>Generation</td><td>OpenAI or equivalent</td><td>Any provider, server-side</td><td>Matches, as long as the key never reaches the client</td></tr>
+          <tr><td>Builds</td><td>&mdash;</td><td>EAS build and update</td><td>No local Xcode or Android Studio needed</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="watchlink">
+    <h2>Figure 5</h2>
+    <p class="sec-title">The wrist, by phone platform</p>
+    <p>
+      The phone app already runs on both platforms, and so does the data: HealthKit on iOS and
+      Health Connect on Android carry the same eight readings. The Vela watch app is the part that
+      does not travel, and the reason is harder than a missing API. An iPhone cannot install an
+      <code>.rpk</code> at all, so there is nothing for an iOS build to talk to.
+    </p>
+
+    <div class="callout" style="border-left-color:var(--good);margin-top:0">
+      <p>
+        <strong>Decided: option 1.</strong> Vitaliq is a phone app on both platforms, reading
+        whatever watch the student already owns. The Vela build stays as a demonstration of the
+        pattern alert on a wrist and is not on the roadmap, so nothing in the product depends on a
+        watch model, a signing certificate or Xiaomi&rsquo;s authorisation.
+      </p>
+    </div>
+
+    <figure>
+      <div class="scroller">
+        <svg id="link-svg" viewBox="0 0 840 450" role="img"
+             aria-label="On Android, the Vela quick app can reach the Vitaliq Android app through system.interconnect, provided both share a package name and signing certificate and Xiaomi has authorised the pairing. On iPhone there is no equivalent: iOS cannot install an rpk file, so the wrist is served by an Apple Watch through HealthKit instead. Underneath both, Health Connect and HealthKit carry readings from whatever watch the student already owns, which is the path the product concept describes.">
+          <defs>
+            <marker id="l-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+            <marker id="l-ar-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#FF7A4D"/>
+            </marker>
+          </defs>
+
+          <rect x="14" y="36" width="396" height="268" rx="7" fill="none" stroke="currentColor" stroke-width="1" opacity=".3"/>
+          <rect x="430" y="36" width="396" height="268" rx="7" fill="none" stroke="currentColor" stroke-width="1" opacity=".3"/>
+          <text x="14" y="26" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#9B94A8">ANDROID PHONE</text>
+          <text x="430" y="26" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#9B94A8">IPHONE</text>
+
+          <!-- Android column -->
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor" text-anchor="middle">
+            <rect x="92" y="56" width="240" height="46" rx="5" fill="none" stroke="#FF7A4D" stroke-width="1.7"/>
+            <text x="212" y="76" font-weight="600" fill="#FF7A4D">Vela quick app, 6 faces</text>
+            <text x="212" y="92" font-size="10.5" fill="#9B94A8">sideloaded, no store to ship it in</text>
+
+            <rect x="92" y="150" width="240" height="44" rx="5" fill="none" stroke="#FF7A4D" stroke-width="1.2" stroke-dasharray="6 4"/>
+            <text x="212" y="168" font-family="'JetBrains Mono', monospace" font-size="11" fill="#FF7A4D">system.interconnect</text>
+            <text x="212" y="184" font-size="10.5" fill="#9B94A8">over the Bluetooth pairing</text>
+
+            <rect x="92" y="240" width="240" height="46" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="212" y="260" font-weight="600">Vitaliq Android app</text>
+            <text x="212" y="276" font-size="10.5" fill="#9B94A8">needs a native module</text>
+          </g>
+          <g stroke="#FF7A4D" stroke-width="1.6" fill="none" marker-end="url(#l-ar-acc)" stroke-dasharray="6 4">
+            <path d="M212 102 L212 146"/>
+            <path d="M212 194 L212 236"/>
+          </g>
+
+          <!-- iOS column -->
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor" text-anchor="middle">
+            <rect x="508" y="56" width="240" height="46" rx="5" fill="none" stroke="#9B94A8" stroke-width="1.3" stroke-dasharray="5 4"/>
+            <text x="628" y="76" fill="#9B94A8">Vela quick app</text>
+            <text x="628" y="92" font-size="10.5" fill="#9B94A8">iOS cannot install an .rpk</text>
+          </g>
+          <g stroke="#9B94A8" stroke-width="1.6">
+            <path d="M598 62 L658 96"/>
+            <path d="M658 62 L598 96"/>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor" text-anchor="middle">
+            <rect x="508" y="150" width="240" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+            <text x="628" y="168">Apple Watch</text>
+            <text x="628" y="184" font-size="10.5" fill="#9B94A8">readings, not Vitaliq faces</text>
+
+            <rect x="508" y="240" width="240" height="46" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="628" y="260" font-weight="600">Vitaliq iOS app</text>
+            <text x="628" y="276" font-size="10.5" fill="#9B94A8">HealthKit, on device</text>
+          </g>
+          <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#l-ar)">
+            <path d="M628 194 L628 236"/>
+          </g>
+
+          <!-- Shared floor -->
+          <rect x="14" y="330" width="812" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <text x="30" y="352" font-weight="600">Both platforms &middot; Health Connect and HealthKit</text>
+            <text x="30" y="372" font-size="11.5" fill="#9B94A8">The same eight readings from whatever watch the student already owns. This is the path the concept describes, and it needs no watch app.</text>
+          </g>
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#l-ar)">
+            <path d="M212 326 L212 292"/>
+            <path d="M628 326 L628 292"/>
+          </g>
+
+          <text x="14" y="418" font-family="Montserrat, sans-serif" font-size="11.5" fill="#9B94A8">The Android column also carries three conditions the iOS column does not have to meet: a shared signing certificate,</text>
+          <text x="14" y="436" font-family="Montserrat, sans-serif" font-size="11.5" fill="#9B94A8">Xiaomi&rsquo;s authorisation of the pairing, and a watch model whose firmware exposes third-party apps at all.</text>
+        </svg>
+      </div>
+      <figcaption>
+        The floor of this drawing is the part that already works on both platforms. The two columns
+        above it are the wrist experience, and only one of them can be built from the code that exists.
+      </figcaption>
+    </figure>
+
+    <h3 class="sub-title">What blocks the Vela app on iOS</h3>
+    <p>
+      These are platform facts, not gaps in the code. None of them is fixed by writing more of the
+      watch app.
+    </p>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Blocker</th><th scope="col">Effect</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>iOS cannot install an <code>.rpk</code></td><td>There is no sideload or store path. The watch app cannot exist on an iPhone user&rsquo;s watch.</td></tr>
+          <tr><td><code>system.interconnect</code> pairs with an <em>Android</em> app</td><td>The channel is defined by a shared Android package name and signing certificate. No iOS counterpart is documented.</td></tr>
+          <tr><td>Xiaomi authorisation</td><td>Interconnect officially requires Xiaomi to authorise the third-party app. That is a business step, not a build step.</td></tr>
+          <tr><td>No distribution channel</td><td>There is no official store for third-party quick apps. Sideloading through the debug page is the only route, on either platform.</td></tr>
+          <tr><td>Narrow device support</td><td><code>system.fetch</code> works on Watch S1 Pro, S3, S4, S5 and Redmi Watch 5 and 6. It does not work on Band 8 Pro, Band 9, 9 Pro, Band 10 or Redmi Watch 4. Some global firmware never exposes third-party apps at all.</td></tr>
+          <tr><td>No independent connectivity</td><td>The watch has no Wi-Fi of its own for quick apps; every request rides the phone bridge, so the watch cannot reach a backend on its own either.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sub-title">Three ways to meet &ldquo;it has to work on both&rdquo;</h3>
+    <div class="tbl-scroll">
+      <table>
+        <caption>The phone app and all eight readings already work on both platforms. What follows is only about the wrist.</caption>
+        <thead>
+          <tr><th scope="col">Option</th><th scope="col">What a student gets</th><th scope="col">Cost</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Drop the custom watch app</strong><br><span style="color:var(--good);font-weight:600;font-size:12.5px">Chosen</span></td>
+            <td>Identical on both platforms. Vitaliq reads whatever watch they own and lives on the phone. The watch preview screen becomes an illustration of their readings, not a second app.</td>
+            <td>None. This is what the concept describes, and the Vela work becomes a demo piece rather than a shipped feature.</td>
+          </tr>
+          <tr>
+            <td><strong>2. A watch app per platform</strong></td>
+            <td>Vitaliq faces on the wrist for everyone: Vela on supported Xiaomi watches, a watchOS app for Apple Watch.</td>
+            <td>Highest. A watchOS app is Swift, outside Expo, with its own store review. Plus everything in the blocker table for the Android half.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Android-only wrist, stated plainly</strong></td>
+            <td>Android students with a supported Xiaomi watch get the faces. iPhone students get the full app and readings, no Vitaliq faces.</td>
+            <td>Medium, and it makes a feature depend on both a platform and a short list of watch models. Say so in the store listing rather than letting a student find out.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <p>
+        <strong>The concept never asked for a watch app.</strong> Its five integration paths are
+        HealthKit, Health Connect, Fitbit, Garmin and Oura, and its stated rule is that a student
+        should not have to buy a new wearable. A Xiaomi-only app on a short list of watch models
+        pushes against both. The Vela build is a strong demo of the pattern alert on a wrist, and
+        that is a good reason to keep it for the presentation without putting it on the roadmap.
+      </p>
+    </div>
+  </section>
+
+
+  <section id="screens">
+    <h2>Figure 6</h2>
+    <p class="sec-title">What a student can reach, and from where</p>
+    <p>
+      Eleven routes. First launch opens the welcome flow; everything else hangs off the five tabs.
+      The two screens reached from the Today header are the notification list and the sample-week
+      switcher that drives the demo.
+    </p>
+
+    <figure>
+      <div class="scroller">
+        <svg id="nav-svg" viewBox="0 0 760 420" role="img"
+             aria-label="Navigation map. Welcome leads to five tabs: Today, Metrics, Insights, Log and You. Today opens Notifications and the sample readings sheet. Insights and You both open the evidence screen. You also opens data sources, the watch preview and family sharing.">
+          <defs>
+            <marker id="nav-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+            </marker>
+          </defs>
+
+          <g font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#9B94A8">
+            <text x="14" y="18">FIRST RUN</text>
+            <text x="212" y="18">TABS</text>
+            <text x="470" y="18">OPENED FROM A TAB</text>
+          </g>
+
+          <rect x="14" y="130" width="134" height="56" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <text x="28" y="153" font-weight="600">Welcome</text>
+            <text x="28" y="170" font-size="10.5" fill="#9B94A8">4 steps, skippable</text>
+          </g>
+          <path d="M148 158 L196 158" stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#nav-ar)"/>
+
+          <line x1="200" y1="36" x2="200" y2="284" stroke="currentColor" stroke-width="1.4" opacity=".45"/>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="212" y="30" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <text x="226" y="55" font-weight="600">Today</text>
+            <rect x="212" y="82" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="226" y="107">Metrics</text>
+            <rect x="212" y="134" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="226" y="159">Insights</text>
+            <rect x="212" y="186" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="226" y="211">Log</text>
+            <rect x="212" y="238" width="150" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="226" y="263">You</text>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="12" fill="currentColor">
+            <rect x="500" y="16" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="39">Notifications</text>
+            <rect x="500" y="62" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="85">Sample readings</text>
+            <rect x="500" y="134" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="157">What this is based on</text>
+            <rect x="500" y="180" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="203">Your data sources</text>
+            <rect x="500" y="226" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="249">Watch preview</text>
+            <rect x="500" y="272" width="200" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+            <text x="514" y="295">Family circle</text>
+            <rect x="500" y="318" width="200" height="36" rx="5" fill="none" stroke="#FF7A4D" stroke-width="1.6"/>
+            <text x="514" y="341" fill="#FF7A4D">Settings</text>
+            <rect x="500" y="364" width="200" height="36" rx="5" fill="none" stroke="#FF7A4D" stroke-width="1.6"/>
+            <text x="514" y="387" fill="#FF7A4D">Plans</text>
+          </g>
+
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#nav-ar)">
+            <path d="M362 44 C 430 44, 430 34, 496 34"/>
+            <path d="M362 56 C 430 56, 430 80, 496 80"/>
+            <path d="M362 154 C 430 154, 430 152, 496 152"/>
+            <path d="M362 252 C 420 252, 420 198, 496 198"/>
+            <path d="M362 260 C 410 260, 410 244, 496 244"/>
+            <path d="M362 268 C 400 268, 400 290, 496 290"/>
+            <path d="M362 244 C 440 244, 448 160, 496 160"/>
+            <path d="M362 276 C 420 276, 420 336, 496 336"/>
+            <path d="M362 284 C 400 284, 400 382, 496 382"/>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="10.5" fill="#9B94A8">
+            <text x="382" y="30">bell</text>
+            <text x="376" y="96">sync pill</text>
+            <text x="14" y="412">Settings also reaches Plans, notifications, data sources and the evidence screen.</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        The evidence screen is reachable from two places, because both the coach thread and the
+        settings list make claims that need a source.
+      </figcaption>
+    </figure>
+
+    <h3 class="sub-title">Figure 7 &mdash; six faces, one order, two apps</h3>
+    <figure>
+      <div class="scroller">
+        <svg id="faces-svg" viewBox="0 0 760 170" role="img"
+             aria-label="The watch swipe order: Readiness, Sleep, Heart, Body, Activity, Pattern. The same six faces appear in the same order in the Vela watch app and in the phone's watch preview.">
+          <defs>
+            <marker id="f-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="#9B94A8"/>
+            </marker>
+          </defs>
+          <text x="10" y="20" font-family="Montserrat, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="#9B94A8">SWIPE ORDER</text>
+
+          <g font-family="Montserrat, sans-serif">
+            <rect x="10" y="38" width="112" height="64" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="24" y="62" font-size="10.5" fill="#9B94A8">1</text>
+            <text x="24" y="84" font-size="13" font-weight="600" fill="currentColor">Readiness</text>
+
+            <rect x="134" y="38" width="112" height="64" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="148" y="62" font-size="10.5" fill="#9B94A8">2</text>
+            <text x="148" y="84" font-size="13" font-weight="600" fill="currentColor">Sleep</text>
+
+            <rect x="258" y="38" width="112" height="64" rx="32" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="276" y="62" font-size="10.5" fill="#9B94A8">3</text>
+            <text x="276" y="84" font-size="13" font-weight="600" fill="currentColor">Heart</text>
+
+            <rect x="382" y="38" width="112" height="64" rx="32" fill="none" stroke="#FF7A4D" stroke-width="1.8"/>
+            <text x="400" y="62" font-size="10.5" fill="#9B94A8">4</text>
+            <text x="400" y="84" font-size="13" font-weight="600" fill="#FF7A4D">Body</text>
+
+            <rect x="506" y="38" width="112" height="64" rx="32" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <text x="524" y="62" font-size="10.5" fill="#9B94A8">5</text>
+            <text x="524" y="84" font-size="13" font-weight="600" fill="currentColor">Activity</text>
+
+            <rect x="630" y="38" width="112" height="64" rx="12" fill="none" stroke="#FF7A4D" stroke-width="1.8"/>
+            <text x="644" y="62" font-size="10.5" fill="#9B94A8">6</text>
+            <text x="644" y="84" font-size="13" font-weight="600" fill="#FF7A4D">Pattern</text>
+          </g>
+
+          <g stroke="#9B94A8" stroke-width="1.2" fill="none" marker-end="url(#f-ar)" opacity=".8">
+            <path d="M122 70 L130 70"/><path d="M246 70 L254 70"/><path d="M370 70 L378 70"/>
+            <path d="M494 70 L502 70"/><path d="M618 70 L626 70"/>
+          </g>
+
+          <g font-family="Montserrat, sans-serif" font-size="11.5" fill="#9B94A8">
+            <text x="10" y="130">Square faces 1, 2 and 6 &middot; round faces 3, 4 and 5</text>
+            <text x="10" y="150" fill="#FF7A4D">Body and Pattern are new: respiratory rate with skin temperature, and the multi-metric alert</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        The Pattern face replaced a single-metric stress nudge. A raised heart rate on its own is
+        noise; several readings moving together is the thing worth a buzz on the wrist.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="fr">
+    <h2>Requirements</h2>
+    <p class="sec-title">Functional</p>
+    <p>
+      What the system does. State is against the current two repositories: <strong>Built</strong>
+      means it works, <strong>Screen</strong> means the interface exists over static data, and
+      <strong>Open</strong> means nothing implements it.
+    </p>
+
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col" class="id">ID</th><th scope="col">Requirement</th><th scope="col">State</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="id">FR-1</td><td>A student connects one or more sources, and can disconnect any of them</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-2</td><td>The app states which of the eight readings each connected source supplies</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-3</td><td>Readings are collected without the student logging anything by hand</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-4</td><td>A missing or off-wrist period is recorded as a gap, never interpolated</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-5</td><td>A rolling personal baseline is computed per metric from at least 14 days</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-6</td><td>Each reading is shown against that baseline, not a population threshold</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-7</td><td>A deviation is only raised once it has persisted across several days</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-8</td><td>Three or more metrics deviating together are reported as one pattern</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-9</td><td>A pattern is explained in plain language with its possible contributing factors</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-10</td><td>Every explanation passes a safety gate before it is shown</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-11</td><td>Each metric shows how reliably a wearable measures it</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-12</td><td>Trends are viewable over 7, 30 and 90 days</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-13</td><td>A student can ask a question about their own readings and get an answer</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-14</td><td>Health-change notifications are delivered and cannot be switched off or paywalled</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-15</td><td>The day&rsquo;s detected activity is shown as a timeline</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-16</td><td>A student shares chosen metrics with chosen family members, and revokes at any time</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-17</td><td>The research behind each claim is readable in the app</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-18</td><td>A paired watch shows readiness, sleep, heart, body, activity and the pattern alert</td><td><span class="chip">Demo only</span></td></tr>
+          <tr><td class="id">FR-21</td><td>The watch app sends its readings to the phone app over the Bluetooth pairing</td><td><span class="chip">Not planned</span></td></tr>
+          <tr><td class="id">FR-22</td><td>Readings taken while a source was unreachable are backfilled on the next sync, in order and without duplicates</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-23</td><td>The app states plainly when each source last synced, and does not present stale readings as current</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-24</td><td>A student chooses light, dark, or follows the phone, and the whole app honours it</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-25</td><td>A student invites family with a short code, or joins a circle with someone else&rsquo;s</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-26</td><td>An issued code expires, works once, and can be cancelled before it is used</td><td><span class="chip part">Screen</span></td></tr>
+          <tr><td class="id">FR-27</td><td>A student can see the plans, what each costs, and what is free on every plan</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td class="id">FR-19</td><td>A student can create an account, sign in, export their data and delete it</td><td><span class="chip none">Open</span></td></tr>
+          <tr><td class="id">FR-20</td><td>The app works, with less, for a student who has no wearable</td><td><span class="chip built">Built</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="nfr">
+    <p class="sec-title">Non-functional</p>
+    <p>
+      How well it has to do those things. Each target is measurable, because one that is not cannot
+      be failed. Security items cite the checklist IDs used in the audit so a reviewer can trace them.
+    </p>
+
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col" class="id">ID</th><th scope="col">Requirement</th><th scope="col">Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="id">NFR-1</td><td>Today screen is readable from cold start</td><td>Under 2s on a mid-range Android, offline from cache</td></tr>
+          <tr><td class="id">NFR-2</td><td>Chart range switch feels immediate</td><td>Under 150ms; 90-day data served from <code>daily_metrics</code>, never computed on device</td></tr>
+          <tr><td class="id">NFR-3</td><td>Nightly job completes for the whole cohort</td><td>Inside a 2-hour window; a slow vendor API delays one student, not the batch</td></tr>
+          <tr><td class="id">NFR-4</td><td>The app is usable with no network</td><td>Last synced readings and findings render; the UI says how stale they are</td></tr>
+          <tr><td class="id">NFR-5</td><td>Background collection does not drain the phone</td><td>Under 2% of daily battery</td></tr>
+          <tr><td class="id">NFR-6</td><td>No secret ships in the client</td><td>Model keys and vendor OAuth secrets server-side only &mdash; A3, C3</td></tr>
+          <tr><td class="id">NFR-7</td><td>Tokens are stored in the platform keystore</td><td><code>expo-secure-store</code>, never AsyncStorage &mdash; D1</td></tr>
+          <tr><td class="id">NFR-8</td><td>Every endpoint checks ownership server-side</td><td>No health record readable by its id alone &mdash; A5, C1</td></tr>
+          <tr><td class="id">NFR-9</td><td>Transport and storage are encrypted</td><td>TLS 1.2+ with HSTS; database encrypted at rest; refresh tokens encrypted in the column &mdash; A1</td></tr>
+          <tr><td class="id">NFR-10</td><td>Certificate pinning on the mobile client</td><td>Required: this is health data &mdash; D3</td></tr>
+          <tr><td class="id">NFR-11</td><td>Authentication endpoints are throttled</td><td>Sign-in, reset and export rate-limited per account and per IP &mdash; A7</td></tr>
+          <tr><td class="id">NFR-12</td><td>Every access to another person&rsquo;s health data is logged</td><td>Family reads and support access both land in <code>audit_log</code></td></tr>
+          <tr><td class="id">NFR-13</td><td>Philippine Data Privacy Act compliance</td><td>Health data is sensitive personal information under RA 10173: consent per source, stated purpose, export and deletion, breach notification. Take legal advice before launch.</td></tr>
+          <tr><td class="id">NFR-14</td><td>Family sharing is opt-in and revocable</td><td>Nothing shared by default; revoking ends access immediately, not at next sync</td></tr>
+          <tr><td class="id">NFR-15</td><td>No interpretation is shown without its boundary</td><td>Every interpreting screen carries the limits and an escalation line</td></tr>
+          <tr><td class="id">NFR-16</td><td>Accessible to screen readers and large type</td><td>Every control labelled, 44pt targets, text scales to 130% without clipping</td></tr>
+          <tr><td class="id">NFR-17</td><td>Motion respects the system setting</td><td>All animation honours reduce-motion</td></tr>
+          <tr><td class="id">NFR-18</td><td>Readings survive a vendor outage</td><td>A failed pull retries with backoff and never overwrites good data with a gap</td></tr>
+          <tr><td class="id">NFR-27</td><td>Invite codes are issued and checked server-side</td><td>Cryptographic random source, expiry and single-use enforced on the server. The client generator in the current build is for sample data only.</td></tr>
+          <tr><td class="id">NFR-28</td><td>Both palettes meet contrast</td><td>Every text-on-surface pair at 4.5:1 or better, checked in light and dark</td></tr>
+          <tr><td class="id">NFR-29</td><td>Nothing a subscription gates can affect safety</td><td>Health-change notifications, the limits on a reading, escalation advice, export and deletion stay free on every plan</td></tr>
+          <tr><td class="id">NFR-26</td><td>Every shipped feature works on iOS and Android</td><td>No exceptions. The Vela watch app cannot meet this, which is why it is a demo rather than a feature.</td></tr>
+          <tr><td class="id">NFR-23</td><td>Background collection batches its work</td><td>Readings are pulled on a schedule and on app open, never a request per reading</td></tr>
+          <tr><td class="id">NFR-24</td><td>Every inbound reading is treated as untrusted input</td><td>Validated against a schema and size-capped at the API, whether it came from HealthKit, Health Connect or a vendor API; a malformed payload is rejected, not stored</td></tr>
+          <tr><td class="id">NFR-25</td><td>Losing one source degrades, never blocks</td><td>The app keeps working from its remaining sources and names the one that went quiet</td></tr>
+          <tr><td class="id">NFR-19</td><td>Scale target for the pilot</td><td>5,000 students, about 540M reading rows a year; monthly partitions and 90-day downsampling keep the hot set small</td></tr>
+          <tr><td class="id">NFR-20</td><td>Explanations are reproducible</td><td>Model and prompt version stored with each one, so a past explanation can be accounted for</td></tr>
+          <tr><td class="id">NFR-21</td><td>Backups are restorable</td><td>Daily, off-host, with a restore actually tested &mdash; C8</td></tr>
+          <tr><td class="id">NFR-22</td><td>Both apps build from a clean checkout</td><td>Typecheck, lint and build pass in CI for the Expo app and the Vela app</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout">
+      <p>
+        <strong>NFR-13 is the one to take seriously early.</strong> The concept targets Philippine
+        university students, and wearable-derived health data is sensitive personal information
+        under the Data Privacy Act. Consent wording, retention and the deletion path are cheaper to
+        design now than to retrofit after a pilot has real students in it.
+      </p>
+    </div>
+  </section>
+
+  <section id="phases">
+    <h2>Plan</h2>
+    <p class="sec-title">Build order</p>
+    <p>
+      Sequenced so each phase is demonstrable on its own. The riskiest unknown is vendor approval,
+      so it starts in phase one even though nothing depends on it until phase two.
+    </p>
+
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Phase</th><th scope="col">Ships</th><th scope="col">Clears</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>0 &mdash; now</strong></td>
+            <td>Both apps as they stand: every screen, on sample data, with the scenario switcher for the demo</td>
+            <td>Proves the idea reads well</td>
+          </tr>
+          <tr>
+            <td><strong>1 &mdash; real readings</strong></td>
+            <td>Accounts, API, Postgres, Health Connect and HealthKit on device, the gap record. Vendor developer applications submitted.</td>
+            <td>FR-3, FR-4, FR-19 &middot; NFR-6 to 11</td>
+          </tr>
+          <tr>
+            <td><strong>2 &mdash; the engine</strong></td>
+            <td>Nightly worker: rolling baselines, persistence check, multi-metric rule, findings stored. The pattern card stops being written by hand.</td>
+            <td>FR-5, FR-7, FR-8</td>
+          </tr>
+          <tr>
+            <td><strong>3 &mdash; the words</strong></td>
+            <td>Curated reference corpus, retrieval, model explanation, safety gate with its templated fallback, explanation cache</td>
+            <td>FR-9, FR-10, FR-13</td>
+          </tr>
+          <tr>
+            <td><strong>4 &mdash; delivery and the pilot</strong></td>
+            <td>Push notifications, family sharing with audit logging, export and deletion, privacy review. No watch companion work: the wrist decision retired it.</td>
+            <td>FR-14, FR-16, FR-22, FR-23 &middot; NFR-12 to 14, 23 to 26</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="whatsnew">
+    <h2>What&rsquo;s new</h2>
+    <p class="sec-title">Shipped since the last pass</p>
+    <p>
+      Four pieces of work, all on the phone app. Three of them are screens the concept implies but
+      never spells out; the fourth is the one that touched every file in the project.
+    </p>
+
+    <h3 class="sub-title">Dark mode, properly</h3>
+    <p>
+      The appearance setting offers light, dark or follow the phone, and it changes the app rather
+      than a stored flag. Shipping a picker that did nothing would have been the same fake UI this
+      review has been pointing at everywhere else, so the palette was actually built.
+    </p>
+    <ul class="notes">
+      <li>
+        <strong>A second palette, not an inversion.</strong> The page goes to a near-black carrying
+        the brand&rsquo;s violet bias; the accent lifts from <code>#ED370E</code> to
+        <code>#FF6B3D</code> so it still reads; the indigo cards lift just enough to separate from
+        the page while staying the same surface.
+      </li>
+      <li>
+        <strong>294 colour references across 23 files</strong> now resolve through a theme context.
+        A local <code>const colors = useColors()</code> shadows the old static import inside each
+        component, so not one of those 294 references had to change.
+      </li>
+      <li>
+        <strong>Two files stay fixed on purpose.</strong> The watch faces are OLED black in either
+        theme, and the splash screen is the brand&rsquo;s indigo. Theming them would have been
+        consistency for its own sake.
+      </li>
+      <li>
+        <strong>Contrast measured, not eyeballed.</strong> Every text-on-surface pair in the dark
+        palette lands at 6.1:1 or better, and the light palette was re-checked for regressions.
+      </li>
+    </ul>
+
+    <h3 class="sub-title">Settings, and a smaller You tab</h3>
+    <p>
+      Appearance, units, data sources, notifications, the evidence screen, export, the three
+      preference toggles, subscription, language, replay the introduction, and account deletion
+      &mdash; each with an icon from the one set already in use. The You tab had grown two sections
+      that now live here, so it lost them rather than duplicating them.
+    </p>
+
+    <h3 class="sub-title">Plans</h3>
+    <p>
+      Four tiers in pesos, stacked rather than laid out in columns, because three equal cards in a
+      row is a web pattern and this is a phone. The annual arithmetic checks out: &#8369;899 over
+      twelve months is &#8369;74.92, which is 41.9% below twelve monthly payments.
+    </p>
+    <div class="callout">
+      <p>
+        <strong>One card was added that the mockup did not have.</strong> The concept states that
+        essential health information and safety notifications must never sit behind a subscription,
+        and the notification screen already enforces it with a locked &ldquo;always on&rdquo; row. A
+        pricing page that stayed silent about this would read as though health alerts were a paid
+        feature. The &ldquo;Always free&rdquo; card names the four things that are never charged for.
+      </p>
+    </div>
+
+    <h3 class="sub-title">Invite and join by code</h3>
+    <p>
+      The family screen&rsquo;s invite button now opens a sheet with both directions: hand out a
+      code, or type someone else&rsquo;s. Codes are eight characters from an alphabet with no
+      <code>O</code>, <code>0</code>, <code>I</code>, <code>1</code> or <code>L</code>, because these
+      get read aloud and typed in by hand. An issued code shows in the circle as a pending row until
+      it is used or cancelled.
+    </p>
+    <div class="callout">
+      <p>
+        <strong>A code carries no access.</strong> It puts someone in your circle seeing nothing;
+        you then pick what they see, and you can take it back. If the code itself granted access,
+        anyone who intercepted it would be reading a student&rsquo;s health data. The sheet says this
+        on both panels and again on the confirmation, because it is the part a student would
+        otherwise assume wrongly.
+      </p>
+    </div>
+    <p>
+      The generator and the expiry check are client-side today, which is fine for sample data and
+      wrong for production: both belong on the server, with a cryptographic random source. That is
+      noted in the code and in <a href="#nfr" style="color:inherit">NFR-27</a>.
+    </p>
+  </section>
+
+  <section id="status">
+    <h2>Status</h2>
+    <p class="sec-title">The seven workflow steps, against the code</p>
+    <div class="tbl-scroll">
+      <table>
+        <caption>Steps as numbered in the product concept. &ldquo;Screen&rdquo; means the interface exists and reads from static data.</caption>
+        <thead>
+          <tr><th scope="col">Step</th><th scope="col">In the code</th><th scope="col">State</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1. Wearable connection</td><td>Source list with coverage count, and the no-wearable case spelled out. No SDK behind it.</td><td><span class="chip part">Screen only</span></td></tr>
+          <tr><td>2. Automatic collection</td><td>Nothing. Readings are two static files.</td><td><span class="chip none">Not built</span></td></tr>
+          <tr><td>3. Baseline analysis</td><td>Each metric shows a normal range and what it was learned from. The numbers are typed in, not computed.</td><td><span class="chip part">Screen only</span></td></tr>
+          <tr><td>4. Multi-metric anomaly detection</td><td>Pattern card with a deviation rail per reading. The patterns are authored, not found.</td><td><span class="chip part">Screen only</span></td></tr>
+          <tr><td>5. Evidence and safety checks</td><td>Reliability rating per metric, the boundary stated on every interpreting screen, and both studies cited in full.</td><td><span class="chip built">Built</span></td></tr>
+          <tr><td>6. AI interpretation</td><td>Coach thread answers from a lookup table behind a 700ms delay. No model.</td><td><span class="chip none">Not built</span></td></tr>
+          <tr><td>7. Dashboard</td><td>Trends at 7, 30 and 90 days, insights, the notification list and the day log.</td><td><span class="chip built">Built</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="sub-title">Fixed in this review</p>
+    <ul class="notes">
+      <li>
+        <strong>Three watch screens ran past the bezel.</strong> Readiness, Sleep and Pattern each
+        budgeted more than the 436px a 480px Vela screen leaves once the page dots are placed. The
+        ring came down to 260px and the spacing was retuned; every screen now fits with room to spare.
+      </li>
+      <li>
+        <strong>The week bars ignored the scenario.</strong> Switching to the exam week dropped the
+        readiness score to 54 while the seven bars beneath it still showed a 78 for today. Each
+        scenario now carries its own week.
+      </li>
+      <li>
+        <strong>The watch preview contradicted the phone.</strong> With a scenario switched on, the
+        preview kept showing the exam-week pattern over an ordinary-week screen. Faces now take the
+        active scenario, including the case where nothing is drifting.
+      </li>
+      <li>
+        <strong>Readings lived in three places.</strong> The phone sample, the watch sample, and a
+        third set hardcoded inside the face components. The faces now read the shared file; two copies
+        remain, one per app, and they are commented to stay in step.
+      </li>
+    </ul>
+
+    <p class="sub-title">Still open</p>
+    <ul class="notes">
+      <li><strong>No integration.</strong> Connecting a source toggles a chip and nothing else.</li>
+      <li><strong>Invite codes are generated and validated on the device.</strong> <code>Math.random()</code> and a client-side expiry check are fine for a demo and unfit for production. Moving both to the server is the first thing phase 1 should pick up.</li>
+      <li><strong>The watch app is a demo, by decision.</strong> An iPhone cannot install an <code>.rpk</code>, so shipping it would have made the wrist an Android-only feature on a short list of watch models. It stays in the presentation and out of the product, which keeps every shipped feature on both platforms.</li>
+      <li><strong>No statistics.</strong> Baselines and patterns are authored text, so the app cannot react to a reading it has not been told about.</li>
+      <li><strong>No model and no retrieval.</strong> The coach is a dictionary; the references screen is a reading list, not a retrieval step.</li>
+      <li><strong>Family sharing is not in the concept at all.</strong> It is a full feature with privacy implications the document never covers. Worth either writing into the concept or leaving out of the demo.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Drawn from <code>c:\projects\vitaliqapp</code> and <code>c:\projects\xiaomi-watch-app</code> as they
+    stood on 27 November 2026. All readings shown in both apps are sample data for one fictional
+    student; nothing here is a real person&rsquo;s health information. The privacy note in NFR-13
+    flags a legal question and is not legal advice.
+  </footer>
+
+</div>
+</body>
+</html>
