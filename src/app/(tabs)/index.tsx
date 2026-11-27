@@ -1,0 +1,379 @@
+import { Redirect, router } from 'expo-router';
+import { Bell, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { DemoSheet } from '@/components/demo-sheet';
+import { PatternCard } from '@/components/pattern-card';
+import { SafetyNote } from '@/components/safety-note';
+import { AppText } from '@/components/ui/app-text';
+import { Avatar } from '@/components/ui/avatar';
+import { PixelStudent } from '@/components/ui/pixel-student';
+import { Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
+import { Sparkline } from '@/components/ui/sparkline';
+import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import {
+  ALERTS,
+  METRICS_BY_GROUP,
+  metricsFor,
+  READINESS,
+  TODAY_METRICS,
+  WEEK_LABELS,
+  type Scenario,
+} from '@/data/sample';
+import { useAppState } from '@/state/app-state';
+import { useColors } from '@/state/theme';
+
+export default function TodayScreen() {
+  const { onboarded, scenario } = useAppState();
+  const [demo, setDemo] = useState(false);
+
+  // First run opens the welcome flow instead of a screen full of numbers with no context.
+  if (!onboarded) return <Redirect href="/welcome" />;
+
+  return (
+    <>
+      <Screen header={<ScreenHeader action={<AlertsButton />} />}>
+        <ReadinessBlock scenario={scenario} onOpenDemo={() => setDemo(true)} />
+        <WeekBars week={scenario.week} />
+        <PatternCard pattern={scenario.pattern} />
+        <MetricList scenario={scenario} />
+        <InsightCard />
+        <FamilyRow />
+        <SafetyNote />
+      </Screen>
+      <DemoSheet visible={demo} onClose={() => setDemo(false)} />
+    </>
+  );
+}
+
+function AlertsButton() {
+  const colors = useColors();
+  const unread = ALERTS.filter((a) => a.unread).length;
+  return (
+    <Pressable
+      role="link"
+      aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+      onPress={() => router.navigate('/alerts')}
+      style={({ pressed }) => ({
+        width: 44,
+        height: 44,
+        marginRight: -10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <Bell size={21} color={colors.ink} strokeWidth={1.9} />
+      {unread > 0 ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 10,
+            right: 10,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: colors.accent,
+            borderWidth: 1.5,
+            borderColor: colors.paper,
+          }}
+        />
+      ) : null}
+    </Pressable>
+  );
+}
+
+function ReadinessBlock({ scenario, onOpenDemo }: { scenario: Scenario; onOpenDemo: () => void }) {
+  const colors = useColors();
+  return (
+    <View style={{ paddingHorizontal: PAGE_X, paddingTop: space.xl }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
+        <AppText variant="label" caps color={colors.muted}>
+          {READINESS.date}
+        </AppText>
+        {/* Stands in for the sync that will pull real readings in. */}
+        <Pressable
+          role="button"
+          aria-label={`${READINESS.synced}. Showing the ${scenario.label} sample. Change it`}
+          onPress={onOpenDemo}
+          hitSlop={10}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            minHeight: 32,
+            opacity: pressed ? 0.6 : 1,
+          })}>
+          <View
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: colors.good,
+            }}
+          />
+          <AppText variant="caption" color={colors.muted}>
+            {READINESS.synced}
+          </AppText>
+        </Pressable>
+      </View>
+
+      <AppText variant="body" color={colors.muted} style={{ marginTop: space.lg }}>
+        Readiness
+      </AppText>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+        }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            paddingTop: space.sm,
+          }}
+          accessible
+          accessibilityLabel={`Readiness ${scenario.readiness.score} out of 100`}>
+          <AppText variant="display" color={colors.score} style={{ fontSize: 96, lineHeight: 100 }}>
+            {scenario.readiness.score}
+          </AppText>
+          <AppText variant="body" color={colors.muted} style={{ marginLeft: 4 }}>
+            /100
+          </AppText>
+        </View>
+        <View style={{ alignItems: 'center', marginBottom: 2 }}>
+          <PixelStudent pixel={5} />
+        </View>
+      </View>
+      <View
+        style={{
+          height: 1,
+          backgroundColor: colors.hairline,
+          marginLeft: '55%',
+        }}
+      />
+
+      <AppText variant="body" style={{ marginTop: space.lg, lineHeight: 24 }}>
+        {scenario.readiness.summary}
+      </AppText>
+    </View>
+  );
+}
+
+function WeekBars({ week }: { week: readonly number[] }) {
+  const colors = useColors();
+  const max = Math.max(...week);
+  const min = 40; // bars start at 40 so a 10-point swing is visible; the number above is the truth
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Readiness this week: ${week.join(', ')}. Today is ${week[6]}.`}
+      style={{
+        paddingHorizontal: PAGE_X,
+        marginTop: space.section,
+        flexDirection: 'row',
+        gap: 10,
+      }}>
+      {week.map((v, i) => {
+        const isToday = i === week.length - 1;
+        const h = 22 + ((v - min) / (max - min)) * 32;
+        return (
+          <View key={i} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                height: 56,
+                justifyContent: 'flex-end',
+                alignSelf: 'stretch',
+              }}>
+              <View
+                style={{
+                  height: h,
+                  borderRadius: radius.bar + 1,
+                  backgroundColor: isToday ? colors.accent : colors.bar,
+                }}
+              />
+            </View>
+            <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
+              {WEEK_LABELS[i]}
+            </AppText>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * All eight readings, in the three groups they are interpreted in. Grouped rather than
+ * flat: a change in resting heart rate means something different next to HRV than it does
+ * next to step count.
+ */
+function MetricList({ scenario }: { scenario: Scenario }) {
+  const rows = metricsFor(scenario);
+  return (
+    <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
+      {METRICS_BY_GROUP.map((group, gi) => (
+        <View key={group.group} style={{ marginTop: gi === 0 ? 0 : space.xl }}>
+          <SectionLabel>{group.label}</SectionLabel>
+          <View style={{ marginTop: space.xs }}>
+            {group.keys.map((key, i) => {
+              const m = rows.find((x) => x.key === key);
+              if (!m) return null;
+              return (
+                <View key={key}>
+                  {i > 0 && <Divider />}
+                  <MetricRow metric={m} />
+                </View>
+              );
+            })}
+            <Divider />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function MetricRow({ metric }: { metric: (typeof TODAY_METRICS)[number] }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      role="link"
+      aria-label={`${metric.label} ${metric.value}, ${metric.note}. Open details`}
+      onPress={() =>
+        router.navigate({
+          pathname: '/metrics',
+          params: { metric: metric.key },
+        })
+      }
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        minHeight: 80,
+        paddingVertical: space.lg,
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <AppText variant="caption" color={colors.muted}>
+          {metric.label}
+        </AppText>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            gap: 6,
+            flexWrap: 'wrap',
+          }}>
+          <AppText variant="value">{metric.value}</AppText>
+          <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
+            {metric.note}
+          </AppText>
+        </View>
+      </View>
+      <Sparkline values={metric.trend} />
+      <ChevronRight size={18} color={colors.muted} style={{ marginLeft: space.sm }} />
+    </Pressable>
+  );
+}
+
+function InsightCard() {
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        marginHorizontal: PAGE_X,
+        marginTop: space.section,
+        paddingHorizontal: space.xl,
+        paddingVertical: space.xxl - 4,
+        borderRadius: radius.card,
+        backgroundColor: colors.indigo,
+        gap: space.md,
+      }}>
+      <AppText variant="label" caps color={colors.accentOnIndigo} style={{ fontFamily: fonts.semibold }}>
+        Insight · Sleep
+      </AppText>
+      <AppText
+        variant="heading"
+        color={colors.onIndigo}
+        style={{ fontFamily: fonts.medium, fontSize: 19, lineHeight: 28 }}>
+        Falling asleep after 1am cut your deep sleep by 31% this fortnight.
+      </AppText>
+      <Pressable
+        role="link"
+        aria-label="Open coach"
+        onPress={() => router.navigate('/insights')}
+        hitSlop={12}
+        style={({ pressed }) => ({
+          alignSelf: 'flex-start',
+          minHeight: 32,
+          marginTop: space.xs,
+          justifyContent: 'center',
+          opacity: pressed ? 0.6 : 1,
+        })}>
+        <AppText variant="captionStrong" color={colors.onIndigo}>
+          Open coach
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+function FamilyRow() {
+  const colors = useColors();
+  const { familyMonitoring } = useAppState();
+  return (
+    <Pressable
+      role="link"
+      aria-label={`Family Circle, monitoring is ${familyMonitoring ? 'on' : 'off'}`}
+      onPress={() => router.navigate('/you/family')}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        marginHorizontal: PAGE_X,
+        marginTop: space.xxl,
+        minHeight: 56,
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <View style={{ flexDirection: 'row', paddingLeft: 2 }}>
+        <Avatar
+          initials="SM"
+          size={40}
+          background={colors.lilac}
+          color={colors.indigo}
+          style={{ borderWidth: 2, borderColor: colors.paper }}
+        />
+        <Avatar
+          initials="KM"
+          size={40}
+          background={colors.indigoSoft}
+          color={colors.onIndigo}
+          style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.paper }}
+        />
+        <Avatar
+          initials="SL"
+          size={40}
+          background={colors.indigo}
+          color={colors.onIndigo}
+          style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.paper }}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="heading" style={{ fontSize: 16, lineHeight: 20 }}>
+          Family Circle
+        </AppText>
+        <AppText variant="caption" color={colors.muted}>
+          Monitoring is {familyMonitoring ? 'On' : 'Off'}
+        </AppText>
+      </View>
+      <ChevronRight size={20} color={colors.ink} />
+    </Pressable>
+  );
+}

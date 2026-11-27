@@ -1,0 +1,284 @@
+import { Plus } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+
+import { InviteSheet } from '@/components/invite-sheet';
+import { ProfileHeader } from '@/components/profile-header';
+import { YouSwitch } from '@/components/you-switch';
+import { AppText } from '@/components/ui/app-text';
+import { Avatar } from '@/components/ui/avatar';
+import { Chip } from '@/components/ui/chip';
+import { VitaliqMark } from '@/components/ui/logo';
+import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
+import { Toggle } from '@/components/ui/toggle';
+import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { FAMILY, SHARE_OPTIONS, type FamilyMember } from '@/data/sample';
+import { useAppState } from '@/state/app-state';
+import { useColors } from '@/state/theme';
+
+type Option = (typeof SHARE_OPTIONS)[number];
+
+const INITIAL_SHARING: Record<string, Option[]> = {
+  mama: ['Readiness', 'Sleep', 'Alerts'],
+  papa: ['Readiness', 'Alerts'],
+  bea: ['Sleep'],
+};
+
+const describe = (list: Option[]) =>
+  list.length ? `Sees ${list.map((o) => o.toLowerCase()).join(', ')}` : 'Sees nothing yet';
+
+export default function FamilyScreen() {
+  const colors = useColors();
+  const { familyMonitoring, set } = useAppState();
+  const [sharing, setSharing] = useState(INITIAL_SHARING);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+  /** Codes handed out but not yet used. They see nothing until they join and you pick. */
+  const [pending, setPending] = useState<string[]>([]);
+
+  const toggleOption = (id: string, option: Option) =>
+    setSharing((s) => ({
+      ...s,
+      [id]: s[id].includes(option) ? s[id].filter((o) => o !== option) : [...s[id], option],
+    }));
+
+  return (
+    <Screen
+      header={
+        <>
+          <ProfileHeader />
+          <YouSwitch active="family" />
+        </>
+      }>
+      <View
+        style={{
+          marginHorizontal: PAGE_X,
+          marginTop: space.xxl,
+          padding: space.xl,
+          borderRadius: radius.card,
+          backgroundColor: colors.indigo,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.md,
+        }}>
+        <VitaliqMark width={52} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText
+            variant="heading"
+            color={colors.onIndigo}
+            style={{ fontFamily: fonts.bold, fontSize: 16, lineHeight: 22 }}>
+            Family Health Monitoring
+          </AppText>
+          <AppText variant="caption" color={colors.onIndigoMuted}>
+            Share only what you pick
+          </AppText>
+        </View>
+        <Toggle
+          label="Family Health Monitoring"
+          value={familyMonitoring}
+          onValueChange={(v) => set('familyMonitoring', v)}
+          onColor={colors.goodBright}
+        />
+      </View>
+
+      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
+        <SectionLabel>Your circle</SectionLabel>
+        <View style={{ marginTop: space.sm, opacity: familyMonitoring ? 1 : 0.5 }}>
+          {FAMILY.map((m) => (
+            <MemberRow
+              key={m.id}
+              member={m}
+              sees={describe(sharing[m.id])}
+              selected={sharing[m.id]}
+              editing={editing === m.id}
+              disabled={!familyMonitoring}
+              onEdit={() => setEditing(editing === m.id ? null : m.id)}
+              onToggle={(o) => toggleOption(m.id, o)}
+            />
+          ))}
+        </View>
+
+        {pending.map((code) => (
+          <View
+            key={code}
+            accessible
+            accessibilityLabel={`Invite ${code.slice(0, 4)} ${code.slice(4)} sent, waiting for them to join`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space.md,
+              minHeight: 68,
+              paddingVertical: space.md,
+            }}>
+            <View
+              aria-hidden
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.outline,
+              }}
+            />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="bodyStrong" style={{ fontFamily: fonts.medium, letterSpacing: 1 }}>
+                {`${code.slice(0, 4)} ${code.slice(4)}`}
+              </AppText>
+              <AppText variant="caption" color={colors.muted}>
+                Invite sent · sees nothing yet
+              </AppText>
+            </View>
+            <Pressable
+              role="button"
+              aria-label={`Cancel the invite ${code}`}
+              onPress={() => setPending((p) => p.filter((c) => c !== code))}
+              hitSlop={8}
+              style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+              <AppText variant="captionStrong" color={colors.muted}>
+                Cancel
+              </AppText>
+            </Pressable>
+          </View>
+        ))}
+
+        <Pressable
+          role="button"
+          aria-label="Invite a family member, or join with a code"
+          onPress={() => setInviting(true)}
+          style={({ pressed }) => ({
+            marginTop: space.xxl,
+            height: 56,
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderStyle: 'dashed',
+            borderColor: colors.outline,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            opacity: pressed ? 0.6 : 1,
+          })}>
+          <Plus size={16} color={colors.ink} strokeWidth={2.2} />
+          <AppText variant="captionStrong">Invite or join with a code</AppText>
+        </Pressable>
+      </View>
+
+      <InviteSheet
+        visible={inviting}
+        onClose={() => setInviting(false)}
+        onInvited={(code) => setPending((p) => (p.includes(code) ? p : [...p, code]))}
+      />
+    </Screen>
+  );
+}
+
+function MemberRow({
+  member,
+  sees,
+  selected,
+  editing,
+  disabled,
+  onEdit,
+  onToggle,
+}: {
+  member: FamilyMember;
+  sees: string;
+  selected: Option[];
+  editing: boolean;
+  disabled: boolean;
+  onEdit: () => void;
+  onToggle: (o: Option) => void;
+}) {
+  const colors = useColors();
+  return (
+    <Animated.View layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.md,
+          minHeight: 84,
+          paddingVertical: space.lg,
+        }}>
+        <Avatar initials={member.initials} size={44} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <AppText variant="bodyStrong" style={{ fontFamily: fonts.medium }}>
+            <AppText variant="bodyStrong" style={{ fontFamily: fonts.bold }}>
+              {member.nickname}
+            </AppText>
+            <AppText variant="bodyStrong" color={colors.muted} style={{ fontFamily: fonts.regular }}>
+              {' · '}
+              {member.name}
+            </AppText>
+          </AppText>
+          <AppText variant="caption" color={colors.muted}>
+            {sees}
+          </AppText>
+        </View>
+        <Pressable
+          role="button"
+          disabled={disabled}
+          aria-label={`${editing ? 'Done editing' : 'Edit'} what ${member.nickname} sees`}
+          aria-expanded={editing}
+          onPress={onEdit}
+          hitSlop={8}
+          style={{
+            minHeight: 44,
+            minWidth: 44,
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+          }}>
+          <AppText variant="captionStrong" color={colors.muted}>
+            {editing ? 'Done' : 'Edit'}
+          </AppText>
+        </Pressable>
+      </View>
+
+      {member.shared && !editing ? (
+        <View
+          style={{
+            marginLeft: 44 + space.md,
+            marginBottom: space.lg,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: space.md,
+            paddingVertical: space.md,
+            paddingHorizontal: space.lg,
+            borderRadius: radius.tag,
+            backgroundColor: colors.chipFill,
+          }}>
+          <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
+            {member.shared.note}
+          </AppText>
+          <AppText variant="captionStrong" style={{ flexShrink: 1, textAlign: 'right' }}>
+            {member.shared.reading}
+          </AppText>
+        </View>
+      ) : null}
+
+      {editing ? (
+        <Animated.View
+          entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
+          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)}
+          role="group"
+          aria-label={`What ${member.nickname} can see`}
+          style={{
+            marginLeft: 44 + space.md,
+            marginBottom: space.md,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            columnGap: 8,
+            rowGap: 4,
+          }}>
+          {SHARE_OPTIONS.map((o) => (
+            <Chip key={o} label={o} selected={selected.includes(o)} onPress={() => onToggle(o)} />
+          ))}
+        </Animated.View>
+      ) : null}
+      <Divider />
+    </Animated.View>
+  );
+}
