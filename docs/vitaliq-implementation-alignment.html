@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALIQ — Implementation Update &amp; Original Architecture Alignment</title>
+<meta name="description" content="Where VITALIQ is, what changed during implementation, and how the team moves toward the original system design. November 29, 2026.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Palette shared with docs/system-map.html so the two documents read as a set. */
+  :root {
+    --bg: #0A090F;
+    --surface: #15131C;
+    --surface-2: #1C1925;
+    --ink: #F2EFF7;
+    --muted: #9B94A8;
+    --line: #2C2736;
+    --rule: #221E2B;
+    --brand: #C9B6EE;
+    --brand-deep: #3A2D5C;
+    --accent: #FF7A4D;
+    --good: #63C89C;
+    --warn: #D9A441;
+    --off: #6F6880;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Montserrat, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 5px; color: #E4DAF8; white-space: nowrap; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.top { padding: 64px 0 40px; border-bottom: 1px solid var(--rule); background: radial-gradient(1200px 400px at 10% -10%, rgba(201,182,238,.10), transparent 60%); }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin: 0 0 14px; }
+  h1 { font-size: clamp(30px, 5.2vw, 46px); line-height: 1.1; font-weight: 700; margin: 0 0 14px; letter-spacing: -.01em; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 66ch; margin: 0; }
+  .meta { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+  .meta span b { color: var(--ink); font-weight: 600; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: rgba(10,9,15,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule); }
+  nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-top: 8px; padding-bottom: 8px; }
+  nav.toc a { flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); text-decoration: none; padding: 7px 12px; border-radius: 999px; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--ink); background: var(--surface-2); outline: none; }
+  section { padding: 56px 0 8px; scroll-margin-top: 56px; }
+  h2 { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin: 0 0 8px; }
+  h3.title { font-size: clamp(22px, 3.2vw, 30px); line-height: 1.2; margin: 0 0 16px; font-weight: 700; }
+  h4 { font-size: 16px; margin: 28px 0 8px; font-weight: 700; }
+  p { max-width: 75ch; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card h4 { margin-top: 0; }
+  .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+  .card.good { border-left: 3px solid var(--good); }
+  .card.warn { border-left: 3px solid var(--warn); }
+  .card.change { border-left: 3px solid var(--accent); }
+  .card.brand { border-left: 3px solid var(--brand); }
+  .callout { border: 1px solid var(--brand-deep); background: linear-gradient(135deg, rgba(201,182,238,.10), rgba(201,182,238,.03)); border-radius: 14px; padding: 22px 24px; margin: 8px 0 8px; }
+  .callout p { margin: 0; font-size: 16.5px; max-width: none; }
+  ul.tight { padding-left: 20px; margin: 8px 0; }
+  ul.tight li { margin: 4px 0; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+  .chip.impl { color: var(--good); border-color: rgba(99,200,156,.4); background: rgba(99,200,156,.08); }
+  .chip.part { color: var(--warn); border-color: rgba(217,164,65,.4); background: rgba(217,164,65,.08); }
+  .chip.demo { color: var(--brand); border-color: rgba(201,182,238,.4); background: rgba(201,182,238,.08); }
+  .chip.none { color: var(--off); border-color: var(--line); background: var(--surface-2); }
+  .chip.unv { color: var(--warn); border-color: rgba(217,164,65,.35); background: transparent; border-style: dashed; }
+  .chip.def { color: var(--muted); border-color: var(--line); background: transparent; }
+  .chip.chg { color: var(--accent); border-color: rgba(255,122,77,.45); background: rgba(255,122,77,.08); }
+  .tag { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; margin: 12px 0 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 720px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--rule); }
+  th { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--surface); position: sticky; top: 0; }
+  tr:last-child td { border-bottom: none; }
+  td.id { font-family: var(--mono); font-size: 12px; color: var(--brand); white-space: nowrap; }
+  td .note { display: block; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  /* Pipelines */
+  .pipes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 8px; }
+  .pipe { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .pipe > .label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
+  .step { position: relative; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 22px; }
+  .step:last-child { margin-bottom: 0; }
+  .step:not(:last-child)::after { content: ""; position: absolute; left: 22px; bottom: -18px; width: 2px; height: 14px; background: var(--line); }
+  .step b { display: block; font-weight: 600; }
+  .step .sub { color: var(--muted); font-size: 12.5px; }
+  .step.k-good { border-color: rgba(99,200,156,.45); }
+  .step.k-chg { border-color: rgba(255,122,77,.55); }
+  .step.k-off { border-style: dashed; color: var(--muted); }
+  .step.k-warn { border-color: rgba(217,164,65,.5); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 12.5px; color: var(--muted); margin: 14px 0 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+  /* Change detail */
+  details.change { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; margin: 10px 0; }
+  details.change summary { cursor: pointer; padding: 14px 18px; font-weight: 600; list-style: none; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  details.change summary::-webkit-details-marker { display: none; }
+  details.change summary::before { content: "▸"; color: var(--accent); }
+  details.change[open] summary::before { content: "▾"; }
+  details.change .body { padding: 0 18px 16px; }
+  dl.kv { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 8px 18px; margin: 0; font-size: 14px; }
+  dl.kv dt { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+  dl.kv dd { margin: 0; }
+  @media (max-width: 620px) { dl.kv { grid-template-columns: 1fr; } dl.kv dt { padding-top: 8px; } }
+  .basis { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; margin-right: 6px; }
+  .basis.doc { background: rgba(99,200,156,.12); color: var(--good); }
+  .basis.inf { background: rgba(217,164,65,.12); color: var(--warn); }
+  .basis.ask { background: rgba(255,122,77,.12); color: var(--accent); }
+  /* Roadmap */
+  .stages { display: grid; gap: 14px; }
+  .stage { display: grid; grid-template-columns: 56px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .stage .letter { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: var(--brand-deep); color: var(--brand); }
+  .stage h4 { margin: 2px 0 6px; }
+  .q { counter-increment: q; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 16px 60px; position: relative; }
+  .q::before { content: counter(q); position: absolute; left: 18px; top: 15px; width: 28px; height: 28px; border-radius: 8px; background: var(--brand-deep); color: var(--brand); font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .qs { counter-reset: q; display: grid; gap: 10px; }
+  .q b { display: block; margin-bottom: 4px; }
+  .stat { font-size: 30px; font-weight: 700; line-height: 1; }
+  .stat-label { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  footer { border-top: 1px solid var(--rule); margin-top: 64px; padding: 28px 0 48px; color: var(--muted); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">VITALIQ · Implementation update · November 29, 2026</p>
+    <h1>VITALIQ — Implementation Update &amp; Original Architecture Alignment</h1>
+    <p class="lede">Where we are, what changed, and how we move toward the original system design.</p>
+    <div class="meta">
+      <span>Companion to <b>Vitaliq System Map — Build Review and Development Plan</b> (Nov 27, 2026), <code>docs/system-map.html</code></span>
+      <span>Mobile repo <b>chorvs-art/vitaliqapp</b> · branch <code>feat/health-connect-integration</code> · commit <code>55cf44b</code></span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#summary">Summary</a>
+    <a href="#original">Original design</a>
+    <a href="#built">What we built</a>
+    <a href="#architecture">Architecture today</a>
+    <a href="#changes">What changed</a>
+    <a href="#fit">How it fits</a>
+    <a href="#requirements">Requirements</a>
+    <a href="#forward">Way forward</a>
+    <a href="#discussion">Team discussion</a>
+    <a href="#verification">Verification notes</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ============================================================ SUMMARY -->
+<section id="summary">
+  <h2>Summary</h2>
+  <h3 class="title">A working foundation, built inside the original design</h3>
+  <div class="callout">
+    <p>We have built the first working foundation of VITALIQ: real Android health data now flows through a personal-baseline engine and an evidence-grounded explanation layer into the app. We now want to use that foundation to continue toward the broader system architecture originally proposed in the System Map.</p>
+  </div>
+  <p>The System Map remains the intended long-term direction unless the team agrees otherwise. Several pieces were built differently from the System Map — on the phone instead of a server, with different statistical parameters, with fixed explanation templates instead of a model. Those differences are listed openly below, together with what is documented about why they happened, what we can only infer, and what needs a team decision.</p>
+  <div class="grid g3" style="margin-top:20px">
+    <div class="card good"><div class="stat">5</div><div class="stat-label">engineering tasks completed (Tasks 01–05)</div></div>
+    <div class="card good"><div class="stat">7</div><div class="stat-label">Health Connect record types read with explicit permissions</div></div>
+    <div class="card good"><div class="stat">63 / 63</div><div class="stat-label">automated tests passing (19 intelligence · 20 interpretation · 24 integration)</div></div>
+    <div class="card change"><div class="stat">16</div><div class="stat-label">differences from the System Map, each listed below</div></div>
+    <div class="card warn"><div class="stat">0</div><div class="stat-label">backend, database, LLM or RAG components built so far</div></div>
+  </div>
+</section>
+
+<!-- ============================================================ ORIGINAL -->
+<section id="original">
+  <h2>1 · Original system design</h2>
+  <h3 class="title">What the System Map proposes</h3>
+  <p class="muted">Summarised from <code>docs/system-map.html</code>, which was read for this document and is unchanged. Where this summary and the System Map differ, the System Map is correct.</p>
+
+  <div class="grid g2">
+    <div class="card brand">
+      <h4>Data sources</h4>
+      <ul class="tight">
+        <li>Apple Health (HealthKit) and Android Health Connect, read on the device on app open and in the background</li>
+        <li>Fitbit, Garmin, Oura through server-side OAuth pulls, nightly and on demand</li>
+        <li>Vitaliq Watch (Xiaomi Vela) over the Bluetooth pairing</li>
+        <li>Phone pedometer for steps</li>
+        <li>Eight readings: resting HR, HRV, respiratory rate, skin temperature, sleep duration, sleep consistency, steps, active minutes</li>
+      </ul>
+    </div>
+    <div class="card brand">
+      <h4>Backend</h4>
+      <ul class="tight">
+        <li>Python FastAPI API; nightly worker</li>
+        <li>PostgreSQL with pgvector; <code>readings</code> partitioned by month; <code>daily_metrics</code>, <code>baselines</code>, <code>findings</code>, <code>explanations</code>, <code>kb_chunks</code>, <code>shares</code>, <code>invites</code>, <code>audit_log</code> and more</li>
+        <li>Vendor tokens and model keys server-side only</li>
+        <li>Object storage, backups, server-side security controls</li>
+      </ul>
+    </div>
+    <div class="card brand">
+      <h4>Intelligence (nightly, 03:00 local)</h4>
+      <ul class="tight">
+        <li>Pull new readings; log a gap if none arrived; drop low-confidence reads</li>
+        <li>Require 14+ days of a metric before judging anything</li>
+        <li>Rolling baseline: <b>mean and SD over 42 days</b></li>
+        <li>A deviation must hold <b>three days or more</b></li>
+        <li><b>Three or more metrics</b> together form a pattern; otherwise a single-metric note, no alert</li>
+        <li>Retrieve curated references (RAG) → model explains the structured finding → safety gate → fall back to written text if the gate fails → store, notify, render</li>
+      </ul>
+    </div>
+    <div class="card brand">
+      <h4>Product experience</h4>
+      <ul class="tight">
+        <li>Expo / React Native app: Today, Metrics, Insights / Coach, Log, You</li>
+        <li>Notifications, family sharing with invite codes, accounts, subscriptions</li>
+        <li>Xiaomi Vela watch app as a demonstration</li>
+        <li>27 functional (FR) and 29 non-functional (NFR) requirements</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ BUILT -->
+<section id="built">
+  <h2>2 · What we built</h2>
+  <h3 class="title">Tasks 01–05</h3>
+  <p>All work is in the mobile repository. The Xiaomi Vela watch repository (<a href="https://github.com/FajiSource/vitaliq">FajiSource/vitaliq</a>) was not changed.</p>
+  <div class="grid g2">
+    <div class="card good">
+      <h4>Task 01 · Health Connect initialisation</h4>
+      <p class="small">Native integration through <code>react-native-health-connect</code> 4.1.3, <code>expo-dev-client</code> and <code>expo-build-properties</code> (minSdk 26). Availability and initialisation checks, iOS/web fallback, a development-only diagnostics screen. Verified on a physical Android phone (SDK available, client initialised).</p>
+    </div>
+    <div class="card good">
+      <h4>Task 02 · Permissions and real data retrieval</h4>
+      <p class="small">Read-only permissions for seven record types, requested only from a button, with partial grants. 30-day paginated reads, normalisation with UTC offset, origin, device and recording method, and provenance classes (synthetic, manual, wearable, unknown). Missing values stay <code>null</code>. Daily steps come from Health Connect aggregation per local day. Verified on a phone with Health Connect Toolbox data.</p>
+    </div>
+    <div class="card good">
+      <h4>Task 03 · On-device intelligence</h4>
+      <p class="small">Pure TypeScript engine (<code>src/health/intelligence/</code>): daily observations per source stream, median/MAD baselines, modified Z-score deviations, persistence and same-date co-occurrence. Synthetic records excluded; manual entries kept out of automatic baselines; sources never merged.</p>
+    </div>
+    <div class="card good">
+      <h4>Task 04 · Evidence-grounded interpretation</h4>
+      <p class="small">Structured interpretations (<code>src/health/interpretation/</code>) for deviations, co-occurrences, baseline states and no-findings, each linked to the engine output it explains. Seven curated references (summaries from abstracts), data-quality warnings, limitations, and a deterministic wording safety check that withholds failing text. No LLM, no RAG.</p>
+    </div>
+    <div class="card good">
+      <h4>Task 05 · Integration and demonstration</h4>
+      <p class="small">Shared <code>HealthDataProvider</code>; live Health Connect pipeline; engine demonstration on synthetic fixtures; sample design preview. Today, Metrics, the deterministic Coach and Evidence read the same results. Sample content is labelled or hidden in live mode.</p>
+    </div>
+    <div class="card warn">
+      <h4>Not yet verified</h4>
+      <ul class="tight small">
+        <li>Records from a real Xiaomi wearable, end to end</li>
+        <li>Baselines built from weeks of real personal data</li>
+        <li>Full Task 05 behaviour on a physical device (reported as physically verified by the team; not re-checked for this document)</li>
+      </ul>
+    </div>
+  </div>
+
+  <h4>Statistical implementation (Task 03, <code>src/health/intelligence/config.ts</code>)</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Parameter</th><th>System Map</th><th>Implemented</th></tr></thead>
+      <tbody>
+        <tr><td>Baseline window</td><td>42 days, rolling</td><td>21 completed local calendar days before the evaluation window <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Evaluation</td><td>Today, nightly</td><td>The last 3 completed days; today is never scored <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Minimum history</td><td>14+ days of the metric</td><td>14 distinct days with a valid value inside the window <span class="chip impl">Kept</span></td></tr>
+        <tr><td>Centre / spread</td><td>Mean and standard deviation</td><td>Median and median absolute deviation (MAD) <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Deviation score</td><td>Outside the band</td><td>Modified Z-score, 0.6745 × (x − median) / MAD, flagged at |z| ≥ 3.5; MAD of 0 is reported unscorable <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Persistence</td><td>Held three days or more</td><td>Same direction on at least 2 of the 3 evaluated days <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Pattern</td><td>Three or more metrics together</td><td>At least 2 distinct metrics deviating on the same date <span class="chip chg">Changed</span></td></tr>
+        <tr><td>Low-confidence reads</td><td>Dropped (off wrist, poor contact)</td><td>Implausible values, synthetic and manual records excluded; off-wrist detection not implemented <span class="chip part">Partial</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ ARCHITECTURE -->
+<section id="architecture">
+  <h2>3 · Current implemented architecture</h2>
+  <h3 class="title">The proposed system and the prototype, side by side</h3>
+  <p>The prototype is a working foundation, not a replacement for the System Map. On the left is the original target; on the right, what runs today.</p>
+
+  <div class="pipes">
+    <div class="pipe">
+      <div class="label" style="color:var(--brand)">System Map · target</div>
+      <div class="step"><b>HealthKit · Health Connect · vendor APIs · watch · phone</b><span class="sub">On-device reads plus server OAuth pulls</span></div>
+      <div class="step"><b>FastAPI ingestion → PostgreSQL</b><span class="sub">readings, daily_metrics, gaps, connections</span></div>
+      <div class="step"><b>Nightly worker</b><span class="sub">42-day mean/SD baseline, 3-day hold, 3+ metric pattern</span></div>
+      <div class="step"><b>RAG over kb_chunks → model → safety gate</b><span class="sub">Written-text fallback when the gate fails</span></div>
+      <div class="step"><b>Stored findings and explanations</b><span class="sub">Versioned by model and prompt; notifications</span></div>
+      <div class="step"><b>Phone app and watch</b><span class="sub">Today, Metrics, Insights, Coach, family</span></div>
+    </div>
+    <div class="pipe">
+      <div class="label" style="color:var(--good)">Implemented · prototype</div>
+      <div class="step k-warn"><b>Android Health Connect only</b><span class="sub"><code>health-connect.android.ts</code> · read on app launch, foreground return, or button</span></div>
+      <div class="step k-good"><b>Normalisation and provenance, in memory</b><span class="sub"><code>normalize.ts</code> · no server, no database</span></div>
+      <div class="step k-chg"><b>On-device engine</b><span class="sub"><code>intelligence/</code> · 21-day median/MAD, 2-of-3 persistence, 2+ metric co-occurrence</span></div>
+      <div class="step k-chg"><b>Deterministic templates → wording safety check</b><span class="sub"><code>interpretation/</code> · static curated references, no RAG, no model</span></div>
+      <div class="step k-good"><b>Shared in-memory provider</b><span class="sub"><code>state/health-data.tsx</code> · nothing persisted</span></div>
+      <div class="step k-good"><b>Today · Metrics · Coach · Evidence</b><span class="sub">Notifications, family and accounts remain sample screens</span></div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i style="border-color:var(--good)"></i>Built as proposed in function</span>
+    <span><i style="border-color:var(--accent)"></i>Built differently from the System Map</span>
+    <span><i style="border-color:var(--warn)"></i>Built partially</span>
+  </div>
+
+  <h4>Main modules</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Module</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><code>src/health/health-connect.android.ts</code></td><td>Availability, permission check and request, paginated reads, per-day step aggregation. <code>health-connect.ts</code> is the iOS/web fallback (reports unsupported).</td></tr>
+        <tr><td><code>src/health/normalize.ts</code></td><td>Turns records into one reading shape; assigns provenance; missing values as <code>null</code>.</td></tr>
+        <tr><td><code>src/health/intelligence/</code></td><td><code>analyzeReadReport</code> (live) and <code>analyzeHealth</code> (fixtures) → <code>IntelligenceReport</code>: streams, baselines, evaluations, deviations, persistence, co-occurrences, exclusions.</td></tr>
+        <tr><td><code>src/health/interpretation/</code></td><td><code>interpret</code> → <code>InterpretationReport</code>; <code>references.ts</code> (R01–R07); <code>safety.ts</code> wording rules; every item keeps <code>derivedFrom</code>.</td></tr>
+        <tr><td><code>src/health/pipeline.ts</code></td><td><code>runLivePipeline</code> (Health Connect functions injected; never requests permissions) and <code>runEngineDemo</code> (fixtures only). <code>activeHealth</code> returns only the selected mode's result.</td></tr>
+        <tr><td><code>src/state/health-data.tsx</code></td><td><code>HealthDataProvider</code>: mode, separate live and demo slots, <code>refresh</code>, <code>requestAccess</code>, <code>setMode</code>; re-checks permissions on foreground return and clears revoked data.</td></tr>
+        <tr><td><code>src/health/coach.ts</code></td><td>Keyword classification into five question types; answers assembled only from interpretation fields.</td></tr>
+        <tr><td><code>src/health/dashboard.ts</code></td><td>Metric rows and honest status text built from the engine report.</td></tr>
+        <tr><td><code>src/health/evidence.ts</code></td><td>Resolves reference IDs from route parameters against the curated library.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>Three experience modes</h4>
+  <div class="grid g3">
+    <div class="card good"><h4>Live (default)</h4><p class="small">The user's own Health Connect records, analysed on the phone. Shows honest states: unavailable, read access needed, no data, baseline not yet established, ready, error.</p></div>
+    <div class="card warn"><h4>Engine demonstration</h4><p class="small">Synthetic Task 03 fixtures run through the real engines, labelled <b>DEMONSTRATION DATA — SYNTHETIC FIXTURES</b>. Fixed historical fixture date (2026-06-30). Never calls Health Connect.</p></div>
+    <div class="card brand"><h4>Sample preview</h4><p class="small">The original hand-written scenarios, labelled <b>SAMPLE DESIGN PREVIEW — NOT CONNECTED HEALTH DATA</b>. Unsafe sample wording was neutralised.</p></div>
+  </div>
+  <p class="small muted">Separation: live and demo results are held in separate slots and only the selected mode's result is exposed (<code>activeHealth</code>); switching to live discards the demo result and re-reads; the Coach thread resets per mode. Integration tests S9–S14 check this.</p>
+</section>
+
+<!-- ============================================================ CHANGES -->
+<section id="changes">
+  <h2>4 · What changed during implementation</h2>
+  <h3 class="title">Every material difference, and what we know about why</h3>
+  <p>Each change below says where its reason comes from, using three labels:</p>
+  <p>
+    <span class="basis doc">Documented</span> stated in the Task 01–05 implementation briefs the team wrote.
+    <span class="basis inf">Inferred</span> a reading of the implementation; not a recorded decision.
+    <span class="basis ask">Needs discussion</span> requires agreement with the original architecture contributor.
+  </p>
+  <p class="small muted">No change below has been approved as a revision to the System Map. Where the briefs specified a parameter, they did not record why it differs from the System Map; we do not claim a reason that was not written down.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>System Map</th><th>Implemented</th><th>In short</th></tr></thead>
+      <tbody>
+        <tr><td>Multiple data sources</td><td>Android Health Connect first</td><td>First working real-data ingestion path</td></tr>
+        <tr><td>FastAPI backend</td><td>Local TypeScript processing</td><td>No backend before the intelligence workflow is validated</td></tr>
+        <tr><td>PostgreSQL</td><td>In-memory app state</td><td>No accounts or server persistence yet</td></tr>
+        <tr><td>Nightly worker</td><td>Launch, foreground and button refresh</td><td>No server scheduler exists</td></tr>
+        <tr><td>Mean and SD</td><td>Median and MAD</td><td>Different statistical method</td></tr>
+        <tr><td>42-day baseline</td><td>21 completed days</td><td>Task 03 configuration</td></tr>
+        <tr><td>Held three days or more</td><td>2 of 3 evaluated days</td><td>Task 03 configuration</td></tr>
+        <tr><td>Three or more metrics together</td><td>Two or more distinct metrics</td><td>Task 03 co-occurrence rule</td></tr>
+        <tr><td>RAG reference retrieval</td><td>Static curated library</td><td>No vector retrieval</td></tr>
+        <tr><td>Model explanation</td><td>Deterministic templates</td><td>Predictable, structured, testable</td></tr>
+        <tr><td>Generative Coach</td><td>Keyword-based Coach</td><td>Five supported question types</td></tr>
+        <tr><td>Stored, versioned explanations</td><td>Shared in-memory report</td><td>No persistence</td></tr>
+        <tr><td>Eight readings incl. sleep consistency and active minutes</td><td>Seven record types; general HR added; sleep split into session and asleep time</td><td>Health Connect record types</td></tr>
+        <tr><td>Single-metric deviation: note only, no alert</td><td>Single-metric deviations shown as interpretation cards</td><td>Presentation choice</td></tr>
+        <tr><td>Pattern explained with possible contributing factors</td><td>No contributing factors are suggested</td><td>Task 04 safety rules</td></tr>
+        <tr><td>Readiness score on Today</td><td>Not computed in live mode</td><td>The engine has no readiness model</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="change" open>
+    <summary>Data sources: Android Health Connect first <span class="chip chg">Scope</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Five ingestion paths: HealthKit, Health Connect, vendor APIs, the Vela watch, the phone pedometer.</dd>
+      <dt>Now</dt><dd>Health Connect only. iOS and web report live data as unsupported.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Task 01 followed a Health Connect feasibility study and set Android as the first ingestion path. The System Map itself names Health Connect as "the realistic path for Xiaomi bands, through Mi Fitness".</dd>
+      <dt>Benefits</dt><dd>One real data path proven end to end, with provenance, before multiplying sources.</dd>
+      <dt>Limitations</dt><dd>Violates NFR-26 (every feature on iOS and Android) for now. No vendor or watch sources.</dd>
+      <dt>Toward the original</dt><dd>Keep Health Connect as the Android adapter; add HealthKit as a second adapter that produces the same normalised reading shape; vendor APIs move server-side with the backend.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span> whether Android-first is acceptable for the hackathon.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Processing location: on the phone instead of FastAPI + nightly worker <span class="chip chg">Architecture</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Server-side analytics in Python (FastAPI, Pandas/NumPy) on a nightly schedule; <code>daily_metrics</code> served to the app (NFR-2: "never computed on device").</dd>
+      <dt>Now</dt><dd>Pure TypeScript engine on the phone, run on launch, on return to the foreground (permission change or data older than 30 minutes), or by button.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> The Task 03 and 04 briefs required no backend, database or cloud processing, and asked for a deterministic, testable pipeline first. <span class="basis inf">Inferred</span> This let the statistics be tested without infrastructure.</dd>
+      <dt>Benefits</dt><dd>Works offline; health records do not leave the phone; 63 deterministic tests run in Node.</dd>
+      <dt>Limitations</dt><dd>No history beyond the 30-day read window; recomputed on every read; no cohort processing; conflicts with NFR-2 and NFR-3.</dd>
+      <dt>Toward the original</dt><dd>Either port the rules to the Python worker, or keep the TypeScript engine as a shared specification and validate the Python port against the same fixtures. The provider can later read server findings instead of computing them.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span> whether analysis stays on-device, moves to the server, or runs in both places.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Storage: in-memory state instead of PostgreSQL <span class="chip chg">Architecture</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>PostgreSQL with partitioned readings, baselines, findings, explanations, shares, invites and an audit log.</dd>
+      <dt>Now</dt><dd>Results live in the <code>HealthDataProvider</code> for the session only. Nothing is written to disk.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Task briefs: "Do not persist health readings or analytics results." <span class="basis inf">Inferred</span> Without accounts there is nowhere appropriate to store them.</dd>
+      <dt>Benefits</dt><dd>Minimal privacy surface while the product is a prototype.</dd>
+      <dt>Limitations</dt><dd>No history across launches, no finding history, no family sharing or export.</dd>
+      <dt>Toward the original</dt><dd>Introduce the System Map tables with the backend; map <code>IntelligenceReport</code> to <code>daily_metrics</code>, <code>baselines</code> and <code>findings</code>, and <code>InterpretationReport</code> items to <code>explanations</code>.</dd>
+      <dt>Approval</dt><dd>Follows the System Map once the backend is built; no revision needed.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Baseline method: median and MAD over 21 days instead of mean and SD over 42 <span class="chip chg">Algorithm</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Rolling mean and SD over 42 days, chosen in the System Map because it "is explainable to a student and to a judge".</dd>
+      <dt>Now</dt><dd>Median and MAD over the 21 completed days before a 3-day evaluation window; at least 14 valid days; modified Z-score flagged at 3.5.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> These exact parameters were given as "proposed initial parameters" in the Task 03 brief, with a requirement that they stay in one revisable configuration. The brief did not record why they differ from the System Map. <span class="basis inf">Inferred</span> Median and MAD are less affected by single extreme values than mean and SD; a 21-day window needs less history before a baseline exists. This is not a confirmed historical reason.</dd>
+      <dt>Benefits</dt><dd>Robust to outliers; explicit handling when MAD is 0; every parameter in <code>config.ts</code>.</dd>
+      <dt>Limitations</dt><dd>Not validated on real long-term data; a shorter window reacts faster to lasting change and so may absorb slow shifts into the baseline.</dd>
+      <dt>Toward the original</dt><dd>Either keep median/MAD, or switch to 42-day mean/SD in <code>config.ts</code> and the scoring function. Any change must be re-tested against the fixtures and, ideally, compared on real data.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span> This is a change to the System Map's algorithm and needs the original contributor's agreement.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Persistence: 2 of 3 evaluated days instead of three days or more <span class="chip chg">Algorithm</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>A deviation must hold three days or more before it is raised ("one odd night is the sensor").</dd>
+      <dt>Now</dt><dd>Same-direction deviation on at least 2 of the last 3 completed days is "repeated". Single-day deviations are still shown, labelled as single-day.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Specified in the Task 03 brief. Reason for the difference not recorded.</dd>
+      <dt>Benefits</dt><dd>Distinguishes single-day, repeated, mixed-direction and insufficient-observation cases explicitly.</dd>
+      <dt>Limitations</dt><dd>Less strict than the System Map; single-day deviations are visible, which the System Map deliberately avoided.</dd>
+      <dt>Toward the original</dt><dd>Raise <code>persistenceMinDays</code> and widen <code>evaluationDays</code>; optionally show only repeated deviations, as FR-7 intends.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span></dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Pattern rule: two or more metrics instead of three or more <span class="chip chg">Algorithm</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Three or more metrics deviating together form a pattern (FR-8).</dd>
+      <dt>Now</dt><dd>Two or more distinct metrics on the same date form a co-occurrence; single-day or repeated. Two sleep measures count as one metric.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Specified in the Task 03 brief. Reason not recorded. <span class="basis inf">Inferred</span> With seven metrics, and some not supplied by every device, a three-metric rule may rarely fire.</dd>
+      <dt>Benefits</dt><dd>Detects pairs (for example resting HR up and HRV down); never implies cause.</dd>
+      <dt>Limitations</dt><dd>More sensitive than the System Map; more co-occurrences to explain.</dd>
+      <dt>Toward the original</dt><dd><code>coOccurrenceMinMetrics: 3</code> in <code>config.ts</code>.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span></dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Explanations: deterministic templates and a static library instead of RAG + model <span class="chip chg">Interpretation</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Retrieve curated references (pgvector), have a server-side model explain the structured finding, pass a safety gate, fall back to written text, store with model and prompt version.</dd>
+      <dt>Now</dt><dd>Fixed templates fill in the engine's numbers; seven curated references (R01–R07) attached by metric; a wording safety check withholds failing text; nothing stored.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> The Task 04 brief set this explicitly: "use deterministic, evidence-grounded explanation templates for this MVP… simple enough to support a future optional LLM integration."</dd>
+      <dt>Benefits</dt><dd>Every sentence is traceable and testable; this is effectively the System Map's "written text" fallback, already built and tested.</dd>
+      <dt>Limitations</dt><dd>Fixed phrasing; seven references; summaries come from abstracts, not full papers; the safety check is a prototype pattern-matcher.</dd>
+      <dt>Toward the original</dt><dd>Add RAG and a server-side model as the primary layer, consuming the same structured findings; keep the templates as the fallback and as the baseline for testing model output.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span> whether LLM and RAG are required for the hackathon submission.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Coach: keyword-based answers instead of a generative conversation <span class="chip chg">Interpretation</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>A student asks a question about their own readings and gets an answer (FR-13), answered by the model.</dd>
+      <dt>Now</dt><dd>Five question types (what changed, baseline comparison, repetition, meaning, limitations), answered from interpretation fields; unknown questions get a list of what it can answer.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Task 05 brief: deterministic, no LLM or backend.</dd>
+      <dt>Benefits</dt><dd>Cannot invent findings or readings; uses the same results as the dashboard.</dd>
+      <dt>Limitations</dt><dd>Not conversational; keyword matching can misclassify.</dd>
+      <dt>Toward the original</dt><dd>A model can phrase answers from the same structured context, with the deterministic answer as fallback.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span> together with the LLM question.</dd>
+    </dl></div>
+  </details>
+
+  <details class="change">
+    <summary>Metric set, contributing factors and readiness <span class="chip chg">Product</span></summary>
+    <div class="body"><dl class="kv">
+      <dt>Original intent</dt><dd>Eight readings including sleep consistency and active minutes; patterns explained "with possible contributing factors" (FR-9); a readiness score on Today.</dd>
+      <dt>Now</dt><dd>Seven Health Connect record types (general heart rate added; sleep split into session length and stage-derived time asleep); sleep consistency, active minutes and readiness are not computed; no contributing factors are suggested in live or demo mode.</dd>
+      <dt>Rationale</dt><dd><span class="basis doc">Documented</span> Task 02/03 briefs excluded active-minutes derivation and sleep consistency for now; the Task 04 brief forbids naming a cause without evidence. <span class="basis inf">Inferred</span> No readiness model was specified in any task.</dd>
+      <dt>Limitations</dt><dd>FR-9 is only partly met; Today has no single headline score in live mode.</dd>
+      <dt>Toward the original</dt><dd>Define readiness, sleep consistency and active minutes as engine metrics with validation; decide whether "possible contributing factors" can be shown without implying cause.</dd>
+      <dt>Approval</dt><dd><span class="basis ask">Needs discussion</span></dd>
+    </dl></div>
+  </details>
+</section>
+
+<!-- ============================================================ FIT -->
+<section id="fit">
+  <h2>5 · How the current work fits into the original system</h2>
+  <h3 class="title">What we keep when we build the full architecture</h3>
+  <div class="grid g2">
+    <div class="card good">
+      <h4>Health Connect integration → Android ingestion adapter</h4>
+      <p class="small">The System Map already reads Health Connect on the device. The current module becomes that adapter, unchanged in role. HealthKit becomes a sibling adapter producing the same normalised readings; vendor APIs stay server-side as planned. Provenance (synthetic, manual, wearable, unknown) carries through to the server's <code>readings.source</code> and quality flags.</p>
+    </div>
+    <div class="card warn">
+      <h4>Intelligence engine → reference implementation of the statistics layer</h4>
+      <p class="small">A working, tested prototype of baselines, deviations, persistence and multi-metric detection. Three options, not decided here: keep its rules as the basis; change its configuration to the System Map's 42-day mean/SD, 3-day and 3-metric rules; or port it into the nightly worker. In every case the 19 fixture tests become the acceptance suite for the port.</p>
+    </div>
+    <div class="card good">
+      <h4>Interpretation engine → safe baseline and fallback</h4>
+      <p class="small">Matches the System Map's "fall back to the written text". A future model must consume the structured findings and their <code>derivedFrom</code> links, never raw readings, and must pass the same safety rules. The curated library can seed <code>kb_chunks</code> if RAG is adopted.</p>
+    </div>
+    <div class="card good">
+      <h4>Shared provider → one interface for the UI</h4>
+      <p class="small">Screens already read a single interpretation report. The provider can later source that report from the API (server findings), from the phone, or a combination, without changing the screens.</p>
+    </div>
+    <div class="card brand">
+      <h4>Demonstration modes → keep for demos and testing</h4>
+      <p class="small">Engine demonstration and sample preview stay for hackathon presentations and controlled tests. Synthetic fixtures must never enter real personal data, here or in a future server pipeline.</p>
+    </div>
+    <div class="card brand">
+      <h4>Watch app → remains separate</h4>
+      <p class="small">The Vela app stays a separate demonstration (FR-18 demo only, FR-21 not planned in the System Map) unless the team revisits its integration scope.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ REQUIREMENTS -->
+<section id="requirements">
+  <h2>6 · Original requirements status</h2>
+  <h3 class="title">FR-1 to FR-27 and NFR-1 to NFR-29</h3>
+  <p class="small muted">Requirement text abridged from the System Map; numbering preserved. "Implemented" means it works in the current code, not that the System Map's server design behind it exists. Statuses:
+    <span class="chip impl">Implemented</span> <span class="chip part">Partially implemented</span> <span class="chip demo">UI/demo only</span> <span class="chip none">Not implemented</span> <span class="chip unv">Not verified</span> <span class="chip def">Deferred</span></p>
+
+  <h4>Functional requirements</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Requirement</th><th>Status</th><th>Evidence · remaining work</th></tr></thead>
+      <tbody>
+        <tr><td class="id">FR-1</td><td>Connect one or more sources; disconnect any</td><td><span class="chip part">Partial</span></td><td>Health Connect access granted in-app; revoked in Health Connect settings. Other sources are sample UI.<span class="note">Remaining: HealthKit, vendor sources, in-app disconnect.</span></td></tr>
+        <tr><td class="id">FR-2</td><td>State which readings each connected source supplies</td><td><span class="chip part">Partial</span></td><td>Live rows show each stream's provenance and device; the per-source coverage list is sample UI.<span class="note">Remaining: real per-source coverage.</span></td></tr>
+        <tr><td class="id">FR-3</td><td>Readings collected without manual logging</td><td><span class="chip part">Partial</span></td><td>Health Connect read on launch and foreground return.<span class="note">Remaining: background collection, other platforms.</span></td></tr>
+        <tr><td class="id">FR-4</td><td>Missing / off-wrist period recorded as a gap, never interpolated</td><td><span class="chip part">Partial</span></td><td>Missing days stay missing and are flagged in data-quality warnings; never interpolated.<span class="note">Remaining: off-wrist detection, persisted gap log.</span></td></tr>
+        <tr><td class="id">FR-5</td><td>Rolling personal baseline per metric from at least 14 days</td><td><span class="chip impl">Implemented</span></td><td><code>computeBaseline</code>: ≥14 valid days in a 21-day window.<span class="note">Method differs (median/MAD, 21 days vs mean/SD, 42 days) — see section 4.</span></td></tr>
+        <tr><td class="id">FR-6</td><td>Readings shown against that baseline, not a population threshold</td><td><span class="chip impl">Implemented</span></td><td>Today and Metrics rows show personal median and baseline state; no population ranges in live mode.</td></tr>
+        <tr><td class="id">FR-7</td><td>Deviation raised only once persisted across several days</td><td><span class="chip part">Partial</span></td><td>Persistence classified (2 of 3 days); single-day deviations are still shown, labelled.<span class="note">Decision needed on gating and the day count.</span></td></tr>
+        <tr><td class="id">FR-8</td><td>Three or more metrics deviating together reported as one pattern</td><td><span class="chip part">Partial</span></td><td>Co-occurrence at 2+ metrics, single-day or repeated.<span class="note">Threshold differs; decision needed.</span></td></tr>
+        <tr><td class="id">FR-9</td><td>Pattern explained in plain language with possible contributing factors</td><td><span class="chip part">Partial</span></td><td>Plain-language, non-causal explanations; no contributing factors suggested by design.<span class="note">Decision needed on how factors could be shown safely.</span></td></tr>
+        <tr><td class="id">FR-10</td><td>Every explanation passes a safety gate before shown</td><td><span class="chip impl">Implemented</span></td><td><code>safety.ts</code> validates every generated string; failing items are withheld. Prototype rules, not clinically validated; no model gate yet.</td></tr>
+        <tr><td class="id">FR-11</td><td>Each metric shows how reliably a wearable measures it</td><td><span class="chip part">Partial</span></td><td>Per-metric research context and limitations (R01–R07); sample reliability notes in sample mode.<span class="note">Remaining: per-device reliability grading.</span></td></tr>
+        <tr><td class="id">FR-12</td><td>Trends over 7, 30 and 90 days</td><td><span class="chip demo">UI/demo only</span></td><td>Range charts are sample UI. Live shows the latest values, a short sparkline and the last 3 evaluated days; reads cover 30 days.</td></tr>
+        <tr><td class="id">FR-13</td><td>Ask a question about one's own readings and get an answer</td><td><span class="chip part">Partial</span></td><td>Deterministic Coach answers five question types from the user's interpretation results.<span class="note">Remaining: open questions (model).</span></td></tr>
+        <tr><td class="id">FR-14</td><td>Health-change notifications delivered; cannot be switched off or paywalled</td><td><span class="chip demo">UI/demo only</span></td><td>Alerts screen shows sample content only, hidden in live mode. No delivery.</td></tr>
+        <tr><td class="id">FR-15</td><td>Day's detected activity shown as a timeline</td><td><span class="chip demo">UI/demo only</span></td><td>Log tab renders sample entries.</td></tr>
+        <tr><td class="id">FR-16</td><td>Share chosen metrics with family; revoke any time</td><td><span class="chip demo">UI/demo only</span></td><td>Family screen is labelled sample content. No backend.</td></tr>
+        <tr><td class="id">FR-17</td><td>Research behind each claim readable in the app</td><td><span class="chip impl">Implemented</span></td><td>Each interpretation links to its references on the Evidence screen (<code>resolveReferenceIds</code>); links open the source.</td></tr>
+        <tr><td class="id">FR-18</td><td>Paired watch shows readiness, sleep, heart, body, activity, pattern</td><td><span class="chip demo">UI/demo only</span></td><td>Separate Vela repo; phone watch preview uses sample readings. Not re-inspected for this document.</td></tr>
+        <tr><td class="id">FR-19</td><td>Create account, sign in, export and delete data</td><td><span class="chip none">Not implemented</span></td><td>No accounts or backend.</td></tr>
+        <tr><td class="id">FR-20</td><td>Works, with less, without a wearable</td><td><span class="chip unv">Not verified</span></td><td>Live mode shows honest no-data and partial states; phone-only steps via Health Connect not tested.</td></tr>
+        <tr><td class="id">FR-21</td><td>Watch sends readings to the phone over Bluetooth</td><td><span class="chip def">Deferred</span></td><td>"Not planned" in the System Map; unchanged.</td></tr>
+        <tr><td class="id">FR-22</td><td>Unreachable-period readings backfilled on next sync, in order, no duplicates</td><td><span class="chip part">Partial</span></td><td>Each read re-reads the full 30-day window, so late Health Connect records are included.<span class="note">Remaining: server sync store and de-duplication across sources.</span></td></tr>
+        <tr><td class="id">FR-23</td><td>State when each source last synced; never present stale readings as current</td><td><span class="chip part">Partial</span></td><td>Live shows the read time and each value's date; fake sync labels removed from live screens.<span class="note">Remaining: per-source sync status.</span></td></tr>
+        <tr><td class="id">FR-24</td><td>Light, dark or system appearance across the app</td><td><span class="chip impl">Implemented</span></td><td>Pre-existing; new components use the theme tokens.</td></tr>
+        <tr><td class="id">FR-25</td><td>Invite family with a short code, or join a circle</td><td><span class="chip demo">UI/demo only</span></td><td>Pre-existing sample flow.</td></tr>
+        <tr><td class="id">FR-26</td><td>Issued codes expire, work once, can be cancelled</td><td><span class="chip demo">UI/demo only</span></td><td>Client-side sample generator only.</td></tr>
+        <tr><td class="id">FR-27</td><td>See plans, prices and what is free on every plan</td><td><span class="chip demo">UI/demo only</span></td><td>Plans screen exists; no billing.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>Non-functional requirements</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Requirement</th><th>Status</th><th>Evidence · remaining work</th></tr></thead>
+      <tbody>
+        <tr><td class="id">NFR-1</td><td>Today readable from cold start under 2 s, offline from cache</td><td><span class="chip unv">Not verified</span></td><td>Not measured; no cache — live results need a fresh read.</td></tr>
+        <tr><td class="id">NFR-2</td><td>Chart range switch under 150 ms; data from <code>daily_metrics</code>, never computed on device</td><td><span class="chip none">Not implemented</span></td><td>Analysis currently runs on the device — a direct conflict to resolve (section 8).</td></tr>
+        <tr><td class="id">NFR-3</td><td>Nightly job completes for the cohort within 2 hours</td><td><span class="chip none">Not implemented</span></td><td>No server worker.</td></tr>
+        <tr><td class="id">NFR-4</td><td>Usable with no network; shows staleness</td><td><span class="chip part">Partial</span></td><td>All processing is local, so it works offline in principle (not tested); results are not kept across launches.</td></tr>
+        <tr><td class="id">NFR-5</td><td>Background collection under 2% battery</td><td><span class="chip def">Deferred</span></td><td>No background collection exists.</td></tr>
+        <tr><td class="id">NFR-6</td><td>No secret ships in the client</td><td><span class="chip impl">Implemented</span></td><td>No model keys or vendor secrets exist; repository audit found none.</td></tr>
+        <tr><td class="id">NFR-7</td><td>Tokens in the platform keystore</td><td><span class="chip def">Deferred</span></td><td>No tokens yet (no accounts).</td></tr>
+        <tr><td class="id">NFR-8</td><td>Every endpoint checks ownership server-side</td><td><span class="chip none">Not implemented</span></td><td>No API.</td></tr>
+        <tr><td class="id">NFR-9</td><td>Transport and storage encrypted</td><td><span class="chip none">Not implemented</span></td><td>No server or storage; health data stays in memory on the phone.</td></tr>
+        <tr><td class="id">NFR-10</td><td>Certificate pinning on the client</td><td><span class="chip none">Not implemented</span></td><td>No API calls.</td></tr>
+        <tr><td class="id">NFR-11</td><td>Authentication endpoints throttled</td><td><span class="chip none">Not implemented</span></td><td>No authentication.</td></tr>
+        <tr><td class="id">NFR-12</td><td>Every access to another person's data logged</td><td><span class="chip none">Not implemented</span></td><td>No sharing backend or audit log.</td></tr>
+        <tr><td class="id">NFR-13</td><td>Philippine Data Privacy Act compliance</td><td><span class="chip none">Not implemented</span></td><td>Only a prototype in-app disclosure (not legally reviewed). Health Connect's privacy-policy link opens the normal start screen. Legal advice still required.</td></tr>
+        <tr><td class="id">NFR-14</td><td>Family sharing opt-in and revocable</td><td><span class="chip demo">UI/demo only</span></td><td>Sample screen only.</td></tr>
+        <tr><td class="id">NFR-15</td><td>No interpretation shown without its boundary</td><td><span class="chip impl">Implemented</span></td><td>Every interpretation carries limitations; general notes include the escalation line; validated by tests.</td></tr>
+        <tr><td class="id">NFR-16</td><td>Accessible: labels, 44pt targets, 130% text</td><td><span class="chip unv">Not verified</span></td><td>New controls have labels and roles; no accessibility audit or large-text test done.</td></tr>
+        <tr><td class="id">NFR-17</td><td>Motion respects reduce-motion</td><td><span class="chip part">Partial</span></td><td>Existing animations honour the system setting; new components add none. Not audited.</td></tr>
+        <tr><td class="id">NFR-18</td><td>Readings survive a vendor outage</td><td><span class="chip part">Partial</span></td><td>A failed read shows an error and invents nothing; each metric is read independently. No retry with backoff, no stored data.</td></tr>
+        <tr><td class="id">NFR-19</td><td>Pilot scale: 5,000 students</td><td><span class="chip none">Not implemented</span></td><td>No server.</td></tr>
+        <tr><td class="id">NFR-20</td><td>Explanations reproducible (model and prompt version stored)</td><td><span class="chip part">Partial</span></td><td>Deterministic templates give the same text for the same input; nothing is stored or versioned.</td></tr>
+        <tr><td class="id">NFR-21</td><td>Backups restorable</td><td><span class="chip none">Not implemented</span></td><td>No database.</td></tr>
+        <tr><td class="id">NFR-22</td><td>Both apps build from a clean checkout in CI</td><td><span class="chip part">Partial</span></td><td>Typecheck, lint, tests and exports pass locally for the Expo app; no CI; Vela app not checked.</td></tr>
+        <tr><td class="id">NFR-23</td><td>Background collection batches its work</td><td><span class="chip part">Partial</span></td><td>Reads are paged (1,000 per page) on open/foreground; no schedule.</td></tr>
+        <tr><td class="id">NFR-24</td><td>Every inbound reading treated as untrusted and validated</td><td><span class="chip part">Partial</span></td><td>Normalisation rejects non-finite values, invalid timestamps and implausible values. No API schema yet.</td></tr>
+        <tr><td class="id">NFR-25</td><td>Losing one source degrades, never blocks</td><td><span class="chip part">Partial</span></td><td>Per-metric reads and partial permissions continue; only one source exists.</td></tr>
+        <tr><td class="id">NFR-26</td><td>Every shipped feature works on iOS and Android</td><td><span class="chip none">Not implemented</span></td><td>Live data is Android-only until HealthKit is added.</td></tr>
+        <tr><td class="id">NFR-27</td><td>Invite codes issued and checked server-side</td><td><span class="chip none">Not implemented</span></td><td>Client sample generator only.</td></tr>
+        <tr><td class="id">NFR-28</td><td>Both palettes meet 4.5:1 contrast</td><td><span class="chip unv">Not verified</span></td><td>New components use existing theme tokens; not measured.</td></tr>
+        <tr><td class="id">NFR-29</td><td>Nothing a subscription gates can affect safety</td><td><span class="chip impl">Implemented</span></td><td>No feature is gated; limits and escalation text are always shown. Must be re-checked once billing exists.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ FORWARD -->
+<section id="forward">
+  <h2>7 · Proposed way forward</h2>
+  <h3 class="title">Toward the original system, building on what works</h3>
+  <p>A proposed sequence, subject to the team decisions in section 8. Stages marked "hackathon" are suggested for the submission; the rest are production work.</p>
+  <div class="stages">
+    <div class="stage"><div class="letter">A</div><div>
+      <h4>Validate the existing foundation <span class="chip impl">Hackathon</span></h4>
+      <ul class="tight small">
+        <li>Read real wearable-originated Health Connect data (Xiaomi through Mi Fitness) and confirm how its provenance and device metadata arrive.</li>
+        <li>Collect several weeks of real data and check baselines and pattern detection against it.</li>
+        <li>Test Health Connect reliability on more than one phone.</li>
+        <li>Fix the privacy-policy route that Health Connect opens, and draft a reviewed disclosure.</li>
+        <li>Record which measurements each device really supplies.</li>
+      </ul>
+    </div></div>
+    <div class="stage"><div class="letter">B</div><div>
+      <h4>Complete the multi-platform data-source layer</h4>
+      <ul class="tight small">
+        <li>HealthKit adapter producing the existing normalised reading shape (needed for NFR-26).</li>
+        <li>Keep Health Connect as the Android adapter.</li>
+        <li>Vendor sources (Fitbit, Garmin, Oura) where justified, server-side as the System Map specifies.</li>
+        <li>One source and normalisation model across adapters; gap tracking and per-source sync status (FR-4, FR-22, FR-23).</li>
+      </ul>
+    </div></div>
+    <div class="stage"><div class="letter">C</div><div>
+      <h4>Introduce the proposed backend (if still approved)</h4>
+      <ul class="tight small">
+        <li>FastAPI and PostgreSQL with the System Map tables; accounts and authentication; source connections; sync orchestration; server-side security (NFR-6 to NFR-12); data lifecycle, export and deletion (FR-19).</li>
+        <li><b>Stays on the phone:</b> the Health Connect and HealthKit adapters, normalisation (as client-side validation before upload), the provider and screens.</li>
+        <li><b>May move to the server:</b> daily aggregation, baselines, findings and explanation storage.</li>
+      </ul>
+    </div></div>
+    <div class="stage"><div class="letter">D</div><div>
+      <h4>Implement the original intelligence infrastructure</h4>
+      <ul class="tight small">
+        <li>Scheduled nightly analytics over stored history; <code>daily_metrics</code>, <code>baselines</code> and <code>findings</code> with reproducible inputs.</li>
+        <li>Agree the parameters (42-day mean/SD vs 21-day median/MAD; 3-day vs 2-of-3; 3+ vs 2+ metrics) before porting.</li>
+        <li>Do not discard the Task 03 rules: use the existing fixtures as the acceptance tests for any port or parameter change, and compare both versions on real data before switching.</li>
+      </ul>
+    </div></div>
+    <div class="stage"><div class="letter">E</div><div>
+      <h4>Expand interpretation</h4>
+      <ul class="tight small">
+        <li>Grow the curated corpus beyond seven abstract-level references, with full-text review.</li>
+        <li>RAG over <code>kb_chunks</code> if the corpus justifies it; a server-side model consuming structured findings only.</li>
+        <li>Safety gate in front of every model output, with the current templates as the deterministic fallback; store explanations with model and prompt versions (NFR-20).</li>
+        <li>A model must not diagnose, invent measurements or claim causal links between metrics.</li>
+      </ul>
+    </div></div>
+    <div class="stage"><div class="letter">F</div><div>
+      <h4>Product delivery</h4>
+      <ul class="tight small">
+        <li>Notifications (FR-14), family sharing and invite codes (FR-16, FR-25, FR-26, NFR-12, NFR-14, NFR-27), accounts, export and deletion (FR-19), subscriptions (FR-27, NFR-29).</li>
+        <li>Privacy and legal review (NFR-13), accessibility and contrast audit (NFR-16, NFR-28), CI builds (NFR-22), backups and scale (NFR-19, NFR-21).</li>
+        <li>The Vela watch app stays separate unless the team revisits its integration scope.</li>
+      </ul>
+    </div></div>
+  </div>
+</section>
+
+<!-- ============================================================ DISCUSSION -->
+<section id="discussion">
+  <h2>8 · Team discussion and alignment</h2>
+  <h3 class="title">Questions for the original architecture contributor and the team</h3>
+  <p>Tasks 01–05 gave us a working foundation, and we want the next stages to follow the System Map. Where we built something differently, we would rather agree the direction together than let the prototype quietly become the design. None of these questions has an agreed answer yet.</p>
+  <div class="qs">
+    <div class="q"><b>Is the FastAPI / PostgreSQL architecture still the approved target?</b><span class="muted small">And if so, does analysis move to the nightly worker, stay on the phone, or run in both? (NFR-2 currently forbids on-device computation.)</span></div>
+    <div class="q"><b>Is Android-first acceptable for now, or must HealthKit be implemented immediately?</b><span class="muted small">NFR-26 requires every feature on both platforms.</span></div>
+    <div class="q"><b>Median/MAD over 21 days, or the System Map's mean/SD over 42 days?</b><span class="muted small">Both are configurable; whichever is chosen should be validated on real data.</span></div>
+    <div class="q"><b>Keep the 2-of-3 persistence rule, or require three or more days as originally designed?</b><span class="muted small">Related: should single-day deviations be shown at all (FR-7)?</span></div>
+    <div class="q"><b>Should a pattern require three metrics, or remain at two or more?</b></div>
+    <div class="q"><b>Should LLM and RAG be mandatory for the final product, and for the hackathon submission?</b><span class="muted small">If yes, which provider, and does the current template layer remain the fallback?</span></div>
+    <div class="q"><b>Which original requirements are mandatory for the hackathon submission?</b></div>
+    <div class="q"><b>Which requirements are future production features?</b></div>
+    <div class="q"><b>Should readiness, sleep consistency and active minutes return, and how should they be defined?</b></div>
+    <div class="q"><b>Can "possible contributing factors" (FR-9) be shown without implying cause?</b></div>
+  </div>
+</section>
+
+<!-- ============================================================ VERIFICATION -->
+<section id="verification">
+  <h2>9 · Verification notes</h2>
+  <h3 class="title">What this document rests on</h3>
+  <div class="grid g2">
+    <div class="card good">
+      <h4>Checked for this document</h4>
+      <ul class="tight small">
+        <li>The System Map's text, algorithm flowchart, data tables, stack table and all 56 requirements (<code>docs/system-map.html</code>).</li>
+        <li>The mobile repository at commit <code>55cf44b</code>: module layout, configuration values and exported functions named here.</li>
+        <li>Automated tests as last run: 19/19, 20/20, 24/24; typecheck and lint passing.</li>
+      </ul>
+    </div>
+    <div class="card warn">
+      <h4>Not independently verified here</h4>
+      <ul class="tight small">
+        <li>Physical-device behaviour of Task 05 (reported by the team).</li>
+        <li>The Vela watch repository (not available locally; not re-inspected).</li>
+        <li>Real Xiaomi wearable data and long-term baselines (not yet done).</li>
+        <li>The reasons behind the Task 03 parameter choices beyond what the task briefs state.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    VITALIQ · Implementation Update &amp; Original Architecture Alignment · November 29, 2026 · Companion to the Vitaliq System Map (November 27, 2026). VITALIQ is a prototype and not a medical device.
+  </div>
+</footer>
+</body>
+</html>
