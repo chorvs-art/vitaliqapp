@@ -52,7 +52,9 @@
             "targetSdkVersion": 36
           }
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
