@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { Check, ClipboardPaste, Copy, RefreshCw, Share2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, Share, TextInput, View } from 'react-native';
@@ -6,19 +7,30 @@ import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
+import type { MetricKey } from '@/lib/database.types';
+import { supabaseConfigured } from '@/lib/supabase';
+import { issueInvite, redeemInvite } from '@/sync/sharing';
+import { useAuth } from '@/state/auth';
 import { useColors } from '@/state/theme';
 
-/** No O/0, I/1 or L: these get read aloud and typed in by hand. */
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/**
+ * Mirrors the server's alphabet in supabase/migrations/0003_sharing.sql: no
+ * O/0, I/1 or L, because these codes get read aloud and typed in by hand.
+ * It is used ONLY to tidy up what the student types - the app never generates a
+ * code. Issuing and checking both happen server-side (NFR-27).
+ */
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LEN = 8;
 
-function makeCode() {
-  let out = '';
-  for (let i = 0; i < LEN; i++) out += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-  return out;
-}
+/**
+ * What a new invite grants before the owner narrows it. The server rejects an
+ * invite that grants nothing, and per-viewer narrowing happens on the Family
+ * screen once the code has been redeemed.
+ */
+const DEFAULT_SHARE_METRICS: MetricKey[] = ['restingHeartRate', 'hrvRmssd', 'sleepSession', 'steps'];
 
 const pretty = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 const normalise = (raw: string) =>
@@ -47,16 +59,35 @@ export function InviteSheet({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { status } = useAuth();
   const [mode, setMode] = useState<Mode>('invite');
-  const [code, setCode] = useState(makeCode);
+  const [code, setCode] = useState<string | null>(null);
+  const [issuing, setIssuing] = useState(false);
+  const [issueError, setIssueError] = useState<string | null>(null);
 
-  // Each opening starts on Invite with a fresh code; a stale code helps no one.
+  // Sharing needs an account: a code has to exist somewhere both phones can
+  // check it. Without one the sheet says so rather than showing a code that
+  // would do nothing.
+  const canShare = supabaseConfigured && status === 'signed-in';
+
+  const requestCode = async () => {
+    setIssuing(true);
+    setIssueError(null);
+    const result = await issueInvite(DEFAULT_SHARE_METRICS);
+    setIssuing(false);
+    if (result.ok) setCode(result.value.code);
+    else setIssueError(result.error);
+  };
+
+  // Each opening starts on Invite with no code; one is requested on demand so
+  // simply opening the sheet does not burn an invite from the server's cap.
   const [wasOpen, setWasOpen] = useState(visible);
   if (visible !== wasOpen) {
     setWasOpen(visible);
     if (visible) {
       setMode('invite');
-      setCode(makeCode());
+      setCode(null);
+      setIssueError(null);
     }
   }
 
@@ -84,7 +115,7 @@ export function InviteSheet({
               Family circle
             </AppText>
             <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-              Codes last 24 hours and work once.
+              Codes expire after 7 days and work once.
             </AppText>
           </View>
           <Pressable
@@ -146,9 +177,16 @@ export function InviteSheet({
         </View>
 
         {mode === 'invite' ? (
-          <InvitePanel code={code} onRegenerate={() => setCode(makeCode())} onShared={() => onInvited(code)} />
+          <InvitePanel
+            code={code}
+            canShare={canShare}
+            issuing={issuing}
+            error={issueError}
+            onRequest={() => void requestCode()}
+            onShared={() => code && onInvited(code)}
+          />
         ) : (
-          <JoinPanel onDone={onClose} />
+          <JoinPanel onDone={onClose} canShare={canShare} />
         )}
       </Animated.View>
     </Modal>
@@ -157,15 +195,58 @@ export function InviteSheet({
 
 function InvitePanel({
   code,
-  onRegenerate,
+  canShare,
+  issuing,
+  error,
+  onRequest,
   onShared,
 }: {
-  code: string;
-  onRegenerate: () => void;
+  code: string | null;
+  canShare: boolean;
+  issuing: boolean;
+  error: string | null;
+  onRequest: () => void;
   onShared: () => void;
 }) {
   const colors = useColors();
   const [copied, setCopied] = useState(false);
+
+  if (!canShare) {
+    return (
+      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.md }}>
+        <AppText variant="heading">Sharing needs an account</AppText>
+        <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
+          A code has to live somewhere both phones can check it, so family sharing is the one
+          part of Vitaliq that cannot work on this phone alone. Your readings stay local either
+          way.
+        </AppText>
+        <Button
+          label="Go to sign in"
+          onPress={() => {
+            router.navigate('/sign-in');
+          }}
+          style={{ marginTop: space.sm }}
+        />
+      </View>
+    );
+  }
+
+  if (!code) {
+    return (
+      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.md }}>
+        <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
+          A new code grants resting heart rate, HRV, sleep and steps. You can narrow it per person
+          once they have joined, and revoke it at any time.
+        </AppText>
+        {error ? (
+          <AppText variant="caption" color={colors.accentText} accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+        <Button label="Create an invite code" busy={issuing} onPress={onRequest} />
+      </View>
+    );
+  }
 
   const copy = async () => {
     try {
@@ -225,7 +306,7 @@ function InvitePanel({
       <Pressable
         role="button"
         aria-label="Generate a new code"
-        onPress={onRegenerate}
+        onPress={onRequest}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
@@ -249,10 +330,11 @@ function InvitePanel({
   );
 }
 
-function JoinPanel({ onDone }: { onDone: () => void }) {
+function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean }) {
   const colors = useColors();
   const [value, setValue] = useState('');
-  const [state, setState] = useState<'idle' | 'bad' | 'sent'>('idle');
+  const [state, setState] = useState<'idle' | 'bad' | 'sent' | 'busy'>('idle');
+  const [message, setMessage] = useState<string | null>(null);
   const ready = value.length === LEN;
 
   const paste = async () => {
@@ -260,20 +342,48 @@ function JoinPanel({ onDone }: { onDone: () => void }) {
       const text = await Clipboard.getStringAsync();
       setValue(normalise(text));
       setState('idle');
+      setMessage(null);
     } catch {
       // Reading the clipboard can be refused; typing still works.
     }
   };
 
-  const submit = () => {
-    if (!ready) return;
-    // A real build checks the code on the server. Sample codes starting with Z are the
-    // rejected case, so the error state is reachable in a demo.
-    if (value.startsWith('Z')) {
+  if (!canShare) {
+    return (
+      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.md }}>
+        <AppText variant="heading">Joining needs an account</AppText>
+        <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
+          The code is checked on the server, so you need to be signed in before you can join
+          another person&apos;s circle.
+        </AppText>
+        <Button
+          label="Go to sign in"
+          onPress={() => {
+            router.navigate('/sign-in');
+          }}
+          style={{ marginTop: space.sm }}
+        />
+      </View>
+    );
+  }
+
+  /**
+   * The code is checked by redeem_invite() on the server, which also applies
+   * the rate limit and creates the share. Its error text is deliberately the
+   * same for every failure reason, so it is shown as-is rather than being
+   * turned into a more specific message here.
+   */
+  const submit = async () => {
+    if (!ready || state === 'busy') return;
+    setState('busy');
+    setMessage(null);
+    const result = await redeemInvite(value);
+    if (result.ok) {
+      setState('sent');
+    } else {
       setState('bad');
-      return;
+      setMessage(result.error);
     }
-    setState('sent');
   };
 
   if (state === 'sent') {
@@ -380,7 +490,10 @@ function JoinPanel({ onDone }: { onDone: () => void }) {
 
       {state === 'bad' ? (
         <AppText variant="captionStrong" color={colors.accentText} accessibilityLiveRegion="polite">
-          That code has expired or has already been used. Ask them for a new one.
+          {/* The server answers the same way for expired, used, unknown and
+              your-own codes, on purpose: a specific reason would let someone
+              work out which codes exist. */}
+          {message ?? 'That code is not valid. Ask them for a new one.'}
         </AppText>
       ) : (
         <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
@@ -392,8 +505,8 @@ function JoinPanel({ onDone }: { onDone: () => void }) {
       <Pressable
         role="button"
         aria-label="Join this circle"
-        disabled={!ready}
-        onPress={submit}
+        disabled={!ready || state === 'busy'}
+        onPress={() => void submit()}
         style={({ pressed }) => ({
           marginTop: space.sm,
           height: 54,
@@ -401,10 +514,10 @@ function JoinPanel({ onDone }: { onDone: () => void }) {
           backgroundColor: colors.indigo,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: !ready ? 0.4 : pressed ? 0.85 : 1,
+          opacity: !ready || state === 'busy' ? 0.4 : pressed ? 0.85 : 1,
         })}>
         <AppText variant="heading" color={colors.onIndigo} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>
-          Join circle
+          {state === 'busy' ? 'Checking the code' : 'Join circle'}
         </AppText>
       </Pressable>
     </Animated.View>

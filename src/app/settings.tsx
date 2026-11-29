@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleUserRound,
   Contrast,
+  CreditCard,
   Download,
   FileText,
   Globe,
@@ -17,14 +18,18 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { ALERTS, SOURCES } from '@/data/sample';
+import { exportHealthData } from '@/export/csv';
 import { liveStatusShort } from '@/health/dashboard';
+import { activeAnalysis, activeInterpretation } from '@/health/pipeline';
+import { requireSupabase, supabaseConfigured } from '@/lib/supabase';
+import { useAuth } from '@/state/auth';
 import { useHealthData } from '@/state/health-data';
 import { useAppState } from '@/state/app-state';
 import { APPEARANCE_OPTIONS, useColors, useTheme, type Appearance } from '@/state/theme';
@@ -39,8 +44,71 @@ export default function SettingsScreen() {
   const colors = useColors();
   const app = useAppState();
   const health = useHealthData();
+  const auth = useAuth();
   const sample = health.mode === 'sample-preview';
   const [units, setUnits] = useState<'metric' | 'imperial'>('metric');
+  const [exporting, setExporting] = useState(false);
+
+  const analysis = activeAnalysis(health.active);
+  const interpretation = activeInterpretation(health.active);
+
+  /**
+   * Exports whatever the engine has computed right now. It deliberately does
+   * not require an account: the data is on the phone, so the export works
+   * offline.
+   */
+  const onExport = async () => {
+    if (!analysis) {
+      Alert.alert(
+        'Nothing to export yet',
+        'Vitaliq has not analysed any of your readings yet. Connect a source, or switch to a demonstration mode to see the format.',
+      );
+      return;
+    }
+    setExporting(true);
+    const result = await exportHealthData(analysis, interpretation);
+    setExporting(false);
+    if (!result.ok) Alert.alert('Export failed', result.reason);
+  };
+
+  /**
+   * FR-19. Two-step on purpose: the first alert explains what happens, the
+   * second is the irreversible confirmation. The server keeps a 30-day grace
+   * period and revokes every share immediately.
+   */
+  const onDeleteAccount = () => {
+    if (!supabaseConfigured || auth.status !== 'signed-in') {
+      Alert.alert(
+        'No account to delete',
+        'This phone has no Vitaliq account. Your readings are only on this device - removing the app removes them.',
+      );
+      return;
+    }
+    Alert.alert(
+      'Delete your account?',
+      'Family sharing stops straight away. Your account and readings are erased after 30 days, and you can cancel before then by signing in again.',
+      [
+        { text: 'Keep my account', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void requireSupabase()
+              .rpc('request_account_deletion')
+              .then(({ data, error }) => {
+                if (error) {
+                  Alert.alert('Could not start deletion', error.message);
+                  return;
+                }
+                const when = typeof data === 'string' ? new Date(data).toDateString() : 'in 30 days';
+                Alert.alert('Deletion scheduled', `Your data is erased on ${when}. Sign in before then to cancel.`);
+                void auth.signOut();
+              });
+          },
+        },
+      ],
+    );
+  };
 
   const toggles = [
     {
@@ -120,7 +188,12 @@ export default function SettingsScreen() {
             detail="Research and limits"
             onPress={() => router.navigate('/evidence')}
           />
-          <Row icon={Download} title="Export my data" detail="CSV" onPress={() => {}} />
+          <Row
+            icon={Download}
+            title="Export my data"
+            detail={exporting ? 'Preparing the file...' : analysis ? 'CSV, works offline' : 'Nothing analysed yet'}
+            onPress={() => void onExport()}
+          />
         </View>
       </View>
 
@@ -157,11 +230,33 @@ export default function SettingsScreen() {
         <View style={{ marginTop: space.sm }}>
           <Row
             icon={CircleUserRound}
+            title={auth.status === 'signed-in' ? 'Signed in' : 'Sign in'}
+            detail={
+              !supabaseConfigured
+                ? 'Not available in this build'
+                : auth.status === 'signed-in'
+                  ? (auth.email ?? 'This device')
+                  : 'Keeps your history on a new phone'
+            }
+            onPress={() => router.navigate('/sign-in')}
+          />
+          <Row
+            icon={CreditCard}
             title="Subscription"
             detail="Free plan"
             onPress={() => router.navigate('/subscription')}
           />
-          <Row icon={Globe} title="Language" detail="English" onPress={() => {}} />
+          <Row
+            icon={Globe}
+            title="Language"
+            detail="English only for now"
+            onPress={() =>
+              Alert.alert(
+                'English only for now',
+                'Filipino and Cebuano are planned. Nothing in Vitaliq is translated yet, so switching would only change the label.',
+              )
+            }
+          />
           <Row
             icon={Sparkles}
             title="Replay the introduction"
@@ -171,7 +266,13 @@ export default function SettingsScreen() {
               router.replace('/welcome');
             }}
           />
-          <Row icon={Trash2} title="Delete my account" detail="30-day grace period" destructive onPress={() => {}} />
+          <Row
+            icon={Trash2}
+            title="Delete my account"
+            detail="30-day grace period"
+            destructive
+            onPress={onDeleteAccount}
+          />
         </View>
       </View>
 
