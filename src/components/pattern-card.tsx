@@ -89,7 +89,7 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
             style={{ gap: space.lg }}>
             <View style={{ gap: space.sm }}>
               <AppText variant="label" caps color={colors.muted}>
-                Could be any of these
+                Hypothetical factors, not causes
               </AppText>
               {pattern.couldBe.map((reason) => (
                 <AppText key={reason} variant="body" color={colors.ink}>
@@ -100,7 +100,7 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
 
             <View style={{ gap: space.sm }}>
               <AppText variant="label" caps color={colors.muted}>
-                What you can do
+                Things to note
               </AppText>
               {pattern.suggested.map((step) => (
                 <AppText key={step} variant="body" style={{ lineHeight: 22 }}>
@@ -123,8 +123,8 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
 }
 
 /**
- * The common case, and worth saying out loud: nothing is drifting. An app that only
- * speaks up when something is wrong leaves you guessing on every quiet day.
+ * The common case, and worth saying out loud: no pattern was found. It is not a claim that
+ * every reading is normal or healthy, only that none moved together enough to count.
  */
 function NothingUnusual() {
   const colors = useColors();
@@ -140,11 +140,12 @@ function NothingUnusual() {
         gap: space.sm,
       }}>
       <AppText variant="label" caps color={colors.good} style={{ fontFamily: fonts.semibold }}>
-        Nothing unusual
+        No pattern found
       </AppText>
       <AppText variant="body" style={{ lineHeight: 23 }}>
-        All eight readings are sitting inside your normal range. Vitaliq will speak up when
-        several of them move together and stay there.
+        No readings moved together enough to count as a pattern. That is not a judgement that
+        everything is normal or healthy. Vitaliq speaks up when several readings move together
+        and stay there.
       </AppText>
     </View>
   );

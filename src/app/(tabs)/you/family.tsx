@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
+import { SourceBanner } from '@/components/health-ui';
 import { InviteSheet } from '@/components/invite-sheet';
 import { ProfileHeader } from '@/components/profile-header';
 import { YouSwitch } from '@/components/you-switch';
@@ -51,6 +52,8 @@ export default function FamilyScreen() {
           <YouSwitch active="family" />
         </>
       }>
+      {/* Family sharing has no backend; members and their readings are sample content. */}
+      <SourceBanner mode="sample-preview" note="Family members and their shared readings are made up for showing the design." />
       <View
         style={{
           marginHorizontal: PAGE_X,

@@ -6,18 +6,27 @@ import { AppText } from '@/components/ui/app-text';
 import { Divider } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { SCENARIOS } from '@/data/sample';
+import { ENGINE_DEMO_LABEL, SAMPLE_PREVIEW_LABEL, type ExperienceMode } from '@/health/pipeline';
 import { useAppState } from '@/state/app-state';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
+const MODES: { mode: ExperienceMode; label: string; blurb: string }[] = [
+  { mode: 'live', label: 'Live connected health data', blurb: 'Your own Health Connect records, analysed on this phone.' },
+  { mode: 'engine-demo', label: 'Engine demonstration', blurb: `${ENGINE_DEMO_LABEL}. Made-up records run through the real analysis.` },
+  { mode: 'sample-preview', label: 'Sample design preview', blurb: `${SAMPLE_PREVIEW_LABEL}. Hand-written screens for showing the design.` },
+];
+
 /**
- * Feeds the app a different set of readings so a change can be shown happening rather
- * than described. This stands in for the sync that will one day pull real readings in,
- * and it is the only place in the app where data is chosen by hand.
+ * Chooses what the app shows: live Health Connect data, the engine demonstration on synthetic
+ * fixtures, or the hand-written sample scenarios. This is the only place data is chosen by hand,
+ * and the choice is always shown on screen.
  */
 export function DemoSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { scenarioId, setScenario } = useAppState();
+  const { mode, setMode } = useHealthData();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -43,10 +52,10 @@ export function DemoSheet({ visible, onClose }: { visible: boolean; onClose: () 
           }}>
           <View style={{ flex: 1, gap: 4 }}>
             <AppText variant="title" role="heading" aria-level={1} style={{ fontSize: 20, lineHeight: 26 }}>
-              Sample readings
+              Data source
             </AppText>
             <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-              Swap in a different few days to see how Vitaliq reads them.
+              Choose what the app shows. Live data and demonstrations are never mixed.
             </AppText>
           </View>
           <Pressable
@@ -67,6 +76,48 @@ export function DemoSheet({ visible, onClose }: { visible: boolean; onClose: () 
         </View>
 
         <View style={{ paddingHorizontal: PAGE_X, marginTop: space.lg }}>
+          {MODES.map((m, i) => {
+            const on = m.mode === mode;
+            return (
+              <View key={m.mode}>
+                {i > 0 && <Divider />}
+                <Pressable
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={`${m.label}. ${m.blurb}`}
+                  onPress={() => {
+                    setMode(m.mode);
+                    if (m.mode !== 'sample-preview') onClose();
+                  }}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.md,
+                    minHeight: 64,
+                    paddingVertical: space.md,
+                    opacity: pressed ? 0.6 : 1,
+                  })}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="bodyStrong" style={{ fontFamily: on ? fonts.semibold : fonts.medium }}>
+                      {m.label}
+                    </AppText>
+                    <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+                      {m.blurb}
+                    </AppText>
+                  </View>
+                  {on ? <Check size={18} color={colors.good} strokeWidth={2.5} /> : null}
+                </Pressable>
+              </View>
+            );
+          })}
+          <Divider />
+        </View>
+
+        {mode === 'sample-preview' ? (
+        <View style={{ paddingHorizontal: PAGE_X, marginTop: space.lg }}>
+          <AppText variant="label" caps color={colors.muted}>
+            Sample scenarios
+          </AppText>
           {SCENARIOS.map((s, i) => {
             const on = s.id === scenarioId;
             return (
@@ -106,6 +157,7 @@ export function DemoSheet({ visible, onClose }: { visible: boolean; onClose: () 
             All three sets are made up for showing the app. Nothing here is a real person&apos;s health data.
           </AppText>
         </View>
+        ) : null}
       </View>
     </Modal>
   );

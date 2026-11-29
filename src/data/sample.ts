@@ -33,7 +33,7 @@ export const READINESS_WEEK = [62, 70, 54, 74, 86, 68, 78] as const;
 
 export const READINESS = {
   score: 78,
-  summary: 'Recovered well. Deep sleep ran 18 minutes above your average.',
+  summary: 'Readings sit close to their usual range. Deep sleep ran 18 minutes above average.',
   date: 'Mon 23 Nov',
   synced: 'Synced 2m ago',
 } as const;
@@ -248,7 +248,7 @@ export const METRIC_DETAIL: Record<MetricKey, MetricDetail> = {
       '90D': wave(13, 14.2, 0.45, 4, 14.2),
     },
     factors: [
-      { label: 'Coming down with something', effect: '+1.4 br/min', tone: 'bad' },
+      { label: 'Hypothetical: a change in routine', effect: '+1.4 br/min', tone: 'bad' },
       { label: 'Alcohol the night before', effect: '+0.8 br/min', tone: 'bad' },
       { label: 'Warm room', effect: '+0.5 br/min', tone: 'bad' },
       { label: 'A full night of sleep', effect: '-0.4 br/min', tone: 'good' },
@@ -446,12 +446,12 @@ export const PATTERN: Pattern = {
     { key: 'active', label: 'Active minutes', change: '-18%', direction: 'away', magnitude: 0.44 },
   ],
   reading:
-    'Separately none of these would stand out. Together, and held for three days, they say your body is working harder to recover than it usually does.',
-  couldBe: ['Not enough sleep', 'Coursework load', 'Physical strain', 'Coming down with something'],
+    'Separately none of these would stand out. Together, and held for three days, several sample readings moved away from their usual range at the same time. The readings alone cannot say why.',
+  couldBe: ['Hypothetical: shorter sleep', 'Hypothetical: a busy week', 'Hypothetical: harder exercise', 'Hypothetical: a change in routine'],
   suggested: [
-    'Keep an eye on the pattern for another day or two',
-    'Put recovery first: earlier night, lighter training',
-    'See a health professional if you feel unwell or this keeps up',
+    'See whether the pattern continues for another day or two',
+    'Note anything unusual about the past few days in the log',
+    'For any health concern, speak to a health professional',
   ],
   caution:
     'These readings describe a change from your own normal. They cannot tell you why it happened, and they are not a diagnosis.',
@@ -481,17 +481,16 @@ export const INSIGHTS: readonly Insight[] = [
     id: 'late-nights',
     category: 'Sleep',
     confidence: 'Strong · 21 nights',
-    title: 'Late nights cost you deep sleep',
-    body: 'After 1am, your deep sleep drops by 31%. That happened 4 times in 2 weeks.',
-    tryThis: 'Sleep by 00:30 before your 9am lectures.',
+    title: 'Late nights and deep sleep',
+    body: 'On nights after 1am, deep sleep was 31% lower. That happened 4 times in 2 weeks. This shows timing, not a cause.',
     basedOn: ['sleep', 'consistency'],
     evidence: 'Bloomfield et al. 2024',
   },
   {
     id: 'exam-week',
-    category: 'Stress',
+    category: 'Heart',
     confidence: 'Emerging · 4 days',
-    title: 'Exam week is showing in your HRV',
+    title: 'HRV and resting heart rate moved during exam week',
     body: 'HRV is down to 52 ms from 63 ms since Monday, and your resting heart rate is up 9 bpm.',
     basedOn: ['hrv', 'rhr', 'sleep'],
     evidence: 'Bloomfield et al. 2024',
@@ -500,8 +499,8 @@ export const INSIGHTS: readonly Insight[] = [
     id: 'training',
     category: 'Activity',
     confidence: 'Moderate · 12 sessions',
-    title: 'Training days help your sleep',
-    body: 'You sleep 22 minutes longer when you train before 7pm.',
+    title: 'Training days and sleep',
+    body: 'You slept 22 minutes longer on days you trained before 7pm. This shows timing, not a cause.',
     basedOn: ['sleep', 'active'],
   },
 ];
@@ -552,11 +551,11 @@ export const ASK_SUGGESTIONS = [
 /** Sample replies for the suggested questions. A real build streams these from the coach service. */
 export const ASK_REPLIES: Record<string, string> = {
   'Why was Wednesday’s sleep short?':
-    'You fell asleep at 01:42 before a 9am lecture. Coffee at 4:40pm pushed sleep later.',
+    'You fell asleep at 01:42 before a 9am lecture, and the log shows coffee at 4:40pm. I can tell you what happened, not why.',
   'What changed in the last three days?':
     'Five readings drifted from your normal together: resting heart rate up 9 bpm, HRV down 16%, sleep down 22%, respiratory rate up 2 br/min, activity down 18%. I can tell you what moved, not why.',
   'Am I ready for a hard workout?':
-    'Yes. Readiness is 78 and HRV is above average. Finish before 7pm.',
+    'Vitaliq does not judge readiness for exercise. In this sample, readiness is 78 and HRV sits above its average.',
   'How is exam week affecting me?':
     'HRV is down 11 ms since Monday. You are falling asleep 40 minutes later.',
 };
@@ -810,7 +809,7 @@ export const ALERTS: readonly AlertItem[] = [
     kind: 'summary',
     time: '07:48',
     title: 'Readiness 78 this morning',
-    body: 'Recovered well. Deep sleep ran 18 minutes above your average.',
+    body: 'Readings sit close to their usual range. Deep sleep ran 18 minutes above average.',
     unread: true,
   },
   {
@@ -902,15 +901,15 @@ const ILLNESS_PATTERN: Pattern = {
     { key: 'hrv', label: 'HRV', change: '-14%', direction: 'away', magnitude: 0.66 },
   ],
   reading:
-    'Skin temperature and respiratory rate rose together overnight, with your heart working harder. This combination appeared once before, the week you had a cold.',
-  couldBe: ['Fighting an infection', 'A very warm room', 'Alcohol the night before', 'Hard training yesterday'],
+    'Skin temperature change and respiratory rate rose together overnight, alongside resting heart rate. These sample readings moved at the same time; they do not show why.',
+  couldBe: ['Hypothetical: a very warm room', 'Hypothetical: alcohol the night before', 'Hypothetical: hard exercise the day before', 'Hypothetical: the watch worn differently'],
   suggested: [
-    'Rest today and skip hard training',
-    'Drink more water than usual',
-    'See a health professional if you feel unwell or this keeps up',
+    'See whether the readings return towards their usual range',
+    'Note anything unusual about the past day in the log',
+    'For any health concern, speak to a health professional',
   ],
   caution:
-    'Vitaliq cannot tell whether you are ill. These are skin and pulse readings from a watch, not a thermometer or a clinical test.',
+    'Vitaliq cannot tell why these readings changed. Skin temperature here is a change from the device baseline, not body temperature, and none of this is a clinical test.',
 };
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -918,7 +917,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'normal',
     label: 'Ordinary week',
     blurb: 'Everything sits inside your normal range.',
-    readiness: { score: 78, summary: 'Recovered well. Deep sleep ran 18 minutes above your average.' },
+    readiness: { score: 78, summary: 'Readings sit close to their usual range. Deep sleep ran 18 minutes above average.' },
     week: READINESS_WEEK,
     metrics: {},
     pattern: null,
@@ -927,7 +926,7 @@ export const SCENARIOS: readonly Scenario[] = [
     id: 'exam',
     label: 'Exam week',
     blurb: 'Five readings drift together over three days.',
-    readiness: { score: 54, summary: 'Three short nights in a row. Your body is still catching up.' },
+    readiness: { score: 54, summary: 'Three short nights in a row in this sample.' },
     week: [70, 66, 72, 58, 53, 51, 54],
     metrics: {
       rhr: { value: '69 bpm', note: '9 bpm above your normal' },
@@ -941,9 +940,9 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     id: 'illness',
-    label: 'Coming down with something',
+    label: 'Temperature and breathing shift',
     blurb: 'Temperature and breathing rise together overnight.',
-    readiness: { score: 41, summary: 'Your body is working hard at rest. Treat today as a recovery day.' },
+    readiness: { score: 41, summary: 'Several readings moved away from their usual range at rest.' },
     week: [74, 78, 72, 69, 64, 52, 41],
     metrics: {
       rhr: { value: '67 bpm', note: '7 bpm above your normal' },

@@ -6,7 +6,10 @@ import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimate
 import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { SourceBanner } from '@/components/health-ui';
 import { METRIC_DETAIL, SOURCES, WITHOUT_WEARABLE, type DataSource, type SourceState } from '@/data/sample';
+import { liveStatusShort } from '@/health/dashboard';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 /**
@@ -16,6 +19,7 @@ import { useColors } from '@/state/theme';
  */
 export default function ConnectScreen() {
   const colors = useColors();
+  const { mode, active } = useHealthData();
   const [states, setStates] = useState<Record<string, SourceState>>(
     Object.fromEntries(SOURCES.map((s) => [s.id, s.state])),
   );
@@ -38,6 +42,19 @@ export default function ConnectScreen() {
           fallback="/you"
         />
       }>
+      {/* The only verified source state: the live Health Connect check. */}
+      <View style={{ marginHorizontal: PAGE_X, marginTop: space.xl, gap: 4 }}>
+        <AppText variant="bodyStrong">
+          {mode === 'live' && active.mode === 'live' ? liveStatusShort(active.live) : 'Health Connect: live data not active'}
+        </AppText>
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+          Checked on this phone. Grant or change access from the Today screen or in Health Connect settings.
+        </AppText>
+      </View>
+      <SourceBanner
+        mode="sample-preview"
+        note="The coverage, sources and connection states below are illustrative. They are not verified connections."
+      />
       <View
         accessible
         accessibilityLabel={`${covered.size} of 8 readings covered by ${connected.length} connected sources`}

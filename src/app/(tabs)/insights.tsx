@@ -12,6 +12,7 @@ import {
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Divider, ScreenHeader, SectionLabel } from '@/components/ui/screen';
@@ -24,39 +25,63 @@ import {
   METRIC_DETAIL,
   type Insight,
 } from '@/data/sample';
+import { answerQuestion, COACH_SUGGESTIONS } from '@/health/coach';
+import { activeInterpretation } from '@/health/pipeline';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 type Message = { id: number; from: 'me' | 'coach'; text: string };
 
 const SEED_QUESTION = 'How is exam week affecting me?';
 
+/**
+ * The thread is keyed by experience mode, so switching mode starts a fresh thread and no answer
+ * from one mode stays visible in another.
+ */
 export default function InsightsScreen() {
+  const { mode } = useHealthData();
+  return <Coach key={mode} />;
+}
+
+function Coach() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   const nextId = useRef(2);
+  const { mode, active } = useHealthData();
+  // Sample preview keeps the original lookup replies. Live and engine-demo answer only from the
+  // Task 04 interpretation report, through answerQuestion, and never fall back to sample replies.
+  const sample = mode === 'sample-preview';
+  const interpretation = activeInterpretation(active);
   const [draft, setDraft] = useState('');
-  // Starts true: the seeded question below is being answered.
-  const [thinking, setThinking] = useState(true);
-  const [messages, setMessages] = useState<Message[]>([{ id: 1, from: 'me', text: SEED_QUESTION }]);
+  // In sample preview it starts true: the seeded question below is being answered.
+  const [thinking, setThinking] = useState(sample);
+  const [messages, setMessages] = useState<Message[]>(sample ? [{ id: 1, from: 'me', text: SEED_QUESTION }] : []);
 
-  const answer = useCallback((question: string) => {
+  const replyFor = (question: string): string => {
+    if (sample) return ASK_REPLIES[question] ?? ASK_FALLBACK;
+    return answerQuestion(question, {
+      mode: active.mode === 'engine-demo' ? 'engine-demo' : 'live',
+      phase: active.mode === 'live' ? (active.live?.phase ?? 'loading') : null,
+      interpretation,
+      statusMessage: active.mode === 'live' ? (active.live?.error ?? null) : null,
+    }).text;
+  };
+
+  // The answer is worked out when the question is asked; the delay only paces its display.
+  const answer = useCallback((text: string) => {
     const timer = setTimeout(() => {
-      setMessages((m) => [
-        ...m,
-        {
-          id: nextId.current++,
-          from: 'coach',
-          text: ASK_REPLIES[question] ?? ASK_FALLBACK,
-        },
-      ]);
+      setMessages((m) => [...m, { id: nextId.current++, from: 'coach', text }]);
       setThinking(false);
     }, 700);
     return () => clearTimeout(timer);
   }, []);
 
-  // The mockup opens with a question already asked. Answer it so the thread is not left hanging.
-  useEffect(() => answer(SEED_QUESTION), [answer]);
+  // The sample mockup opens with a question already asked. Answer it so the thread is not left hanging.
+  useEffect(() => {
+    if (!sample) return;
+    return answer(ASK_REPLIES[SEED_QUESTION] ?? ASK_FALLBACK);
+  }, [answer, sample]);
 
   const ask = (text: string) => {
     const q = text.trim();
@@ -64,7 +89,7 @@ export default function InsightsScreen() {
     setMessages((m) => [...m, { id: nextId.current++, from: 'me', text: q }]);
     setDraft('');
     setThinking(true);
-    answer(q);
+    answer(replyFor(q));
   };
 
   return (
@@ -77,18 +102,29 @@ export default function InsightsScreen() {
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => messages.length > 1 && scroll.current?.scrollToEnd({ animated: true })}
         contentContainerStyle={{ paddingBottom: space.lg }}>
-        <ScreenHeader title="Ai Insights" subtitle="Patterns from your last 30 days." />
+        <ScreenHeader
+          title="Ai Insights"
+          subtitle={sample ? 'Patterns from your last 30 days.' : 'Explanations of your analysed results. Deterministic, on this phone.'}
+        />
+        <SourceBanner mode={mode} />
 
-        <View
-          style={{
-            paddingHorizontal: PAGE_X,
-            marginTop: space.xxl,
-            gap: space.lg,
-          }}>
-          {INSIGHTS.map((i) => (
-            <InsightCard key={i.id} insight={i} />
-          ))}
-        </View>
+        {sample ? (
+          <View
+            style={{
+              paddingHorizontal: PAGE_X,
+              marginTop: space.xxl,
+              gap: space.lg,
+            }}>
+            {INSIGHTS.map((i) => (
+              <InsightCard key={i.id} insight={i} />
+            ))}
+          </View>
+        ) : (
+          <>
+            {active.mode === 'live' && !interpretation ? <LiveStatusCard live={active.live} /> : null}
+            {interpretation ? <InterpretationList items={interpretation.items} /> : null}
+          </>
+        )}
 
         <View
           style={{
@@ -98,7 +134,7 @@ export default function InsightsScreen() {
           }}>
           <SectionLabel>Ask Vitaliq</SectionLabel>
           <View style={{ alignItems: 'flex-start', marginTop: space.xs }}>
-            {ASK_SUGGESTIONS.map((q) => (
+            {(sample ? ASK_SUGGESTIONS : COACH_SUGGESTIONS).map((q) => (
               <Pressable
                 key={q}
                 role="button"
@@ -163,7 +199,7 @@ export default function InsightsScreen() {
             ))}
             {thinking && (
               <AppText variant="caption" color={colors.muted} accessibilityLiveRegion="polite">
-                Vitaliq is reading your last 30 days
+                {sample ? 'Vitaliq is reading your last 30 days' : 'Checking your interpretation results'}
               </AppText>
             )}
           </View>
@@ -194,7 +230,7 @@ export default function InsightsScreen() {
             value={draft}
             onChangeText={setDraft}
             onSubmitEditing={() => ask(draft)}
-            placeholder="Ask about sleep, stress, training"
+            placeholder={sample ? 'Ask about sleep, stress, training' : 'Ask what changed, your baseline or the limits'}
             placeholderTextColor={colors.muted}
             returnKeyType="send"
             aria-label="Ask Vitaliq"

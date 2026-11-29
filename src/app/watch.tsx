@@ -69,8 +69,9 @@ export default function WatchScreen() {
           <AppText variant="title" role="heading" aria-level={1} style={{ fontSize: 22, lineHeight: 28 }}>
             {WATCH.name}
           </AppText>
+          {/* The faces below render sample readings; the watch is not connected in this build. */}
           <AppText variant="caption" color={colors.muted}>
-            {WATCH.status}
+            Watch face preview · sample readings, not connected health data
           </AppText>
         </View>
       </View>

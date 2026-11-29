@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { ReliabilityNote, SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
@@ -23,14 +24,119 @@ import {
   type MetricKey,
   type Range,
 } from '@/data/sample';
+import { metricRows } from '@/health/dashboard';
+import { activeAnalysis, type ActiveHealth } from '@/health/pipeline';
+import { valueText } from '@/health/interpretation/interpret';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 const RANGES: Range[] = ['7D', '30D', '90D'];
 const CHART_H = 220;
 const GUTTER = 56;
 
+/** Live and engine-demo show the real Task 03 streams; only sample preview shows the sample design. */
 export default function MetricsScreen() {
+  const { mode, active } = useHealthData();
+  if (mode !== 'sample-preview') return <HealthMetrics key={mode} active={active} />;
+  return <SampleMetrics />;
+}
+
+const EVAL_LABEL = { deviation: 'Deviation', within_baseline: 'Within baseline', missing: 'No observation', not_scored: 'Not scored' } as const;
+
+function HealthMetrics({ active }: { active: ActiveHealth }) {
   const colors = useColors();
+  const analysis = activeAnalysis(active);
+  const rows = analysis ? metricRows(analysis) : [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const streamId = rows.some((r) => r.streamId === picked) ? picked : (rows[0]?.streamId ?? null);
+  const a = analysis?.streams.find((x) => x.stream.id === streamId) ?? null;
+  const row = rows.find((r) => r.streamId === streamId) ?? null;
+  return (
+    <Screen header={<ScreenHeader title="Metrics" />}>
+      <SourceBanner mode={active.mode} />
+      {active.mode === 'live' && (!analysis || active.live?.phase !== 'ready') ? <LiveStatusCard live={active.live} /> : null}
+      {rows.length ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          role="radiogroup"
+          aria-label="Measurement"
+          contentContainerStyle={{ paddingHorizontal: PAGE_X, gap: 8, paddingTop: space.xl }}>
+          {rows.map((r) => (
+            <Chip key={r.streamId} label={r.label} selected={r.streamId === streamId} onPress={() => setPicked(r.streamId)} />
+          ))}
+        </ScrollView>
+      ) : analysis ? (
+        <AppText variant="caption" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.xl, lineHeight: 19 }}>
+          No eligible measurements. Nothing is shown in their place.
+        </AppText>
+      ) : null}
+      {a && row ? (
+        <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.sm }}>
+          <AppText variant="title" style={{ fontSize: 22, lineHeight: 28 }}>
+            {row.label}
+          </AppText>
+          <AppText variant="caption" color={colors.muted}>
+            {row.sourceText}
+          </AppText>
+          <AppText variant="value" style={{ marginTop: space.sm }}>
+            {row.latest ? row.latest.text : 'No value'}
+          </AppText>
+          {row.latest ? (
+            <AppText variant="caption" color={colors.muted}>
+              Most recent day with a value: {row.latest.date}
+            </AppText>
+          ) : null}
+          <View style={{ marginTop: space.lg, gap: 4 }}>
+            <SectionLabel>Personal baseline</SectionLabel>
+            <AppText variant="body" style={{ lineHeight: 22 }}>
+              {row.baselineText}
+            </AppText>
+            {a.baseline.mad !== null && a.baseline.status === 'baseline_ready' ? (
+              <AppText variant="caption" color={colors.muted}>
+                Median absolute deviation {valueText(a.stream.basis, a.baseline.mad)}
+              </AppText>
+            ) : null}
+            <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+              Baseline window {a.baseline.window.start} to {a.baseline.window.end}
+              {a.baseline.reason ? `. ${a.baseline.reason}` : ''}
+            </AppText>
+          </View>
+          {a.stream.baselineEligible ? (
+            <View style={{ marginTop: space.lg }}>
+              <SectionLabel>Last completed days</SectionLabel>
+              {a.evaluation.map((e) => (
+                <View key={e.date}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md, minHeight: 44, alignItems: 'center' }}>
+                    <AppText variant="caption" color={colors.muted}>
+                      {e.date}
+                    </AppText>
+                    <AppText variant="captionStrong" color={e.status === 'deviation' ? colors.accentText : colors.ink} style={{ flexShrink: 1, textAlign: 'right' }}>
+                      {e.observed === null ? EVAL_LABEL[e.status] : `${valueText(a.stream.basis, e.observed)} · ${EVAL_LABEL[e.status]}`}
+                      {e.modifiedZ === null ? '' : ` · modified Z ${e.modifiedZ.toFixed(2)}`}
+                    </AppText>
+                  </View>
+                  <Divider />
+                </View>
+              ))}
+              <AppText variant="caption" color={colors.muted} style={{ marginTop: space.md, lineHeight: 19 }}>
+                {a.persistence.explanation}
+              </AppText>
+            </View>
+          ) : null}
+          <AppText variant="caption" color={colors.muted} style={{ marginTop: space.lg, lineHeight: 19 }}>
+            {a.stream.days.length} days with records in the window. Days without records are left out, never filled in.
+          </AppText>
+        </View>
+      ) : null}
+      <SafetyNote />
+    </Screen>
+  );
+}
+
+function SampleMetrics() {
+  const colors = useColors();
+  const { mode } = useHealthData();
   const params = useLocalSearchParams<{ metric?: string }>();
   const fromLink = (p?: string): MetricKey | null => (p && p in METRIC_DETAIL ? (p as MetricKey) : null);
   const [metric, setMetric] = useState<MetricKey>(fromLink(params.metric) ?? 'sleep');
@@ -57,6 +163,7 @@ export default function MetricsScreen() {
 
   return (
     <Screen header={<ScreenHeader title="Metrics" />}>
+      <SourceBanner mode={mode} />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
