@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashOverlay } from '@/components/splash-overlay';
 import { AppStateProvider } from '@/state/app-state';
+import { HealthDataProvider } from '@/state/health-data';
 import { ThemeProvider, useTheme } from '@/state/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -37,7 +38,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AppStateProvider>
-          <Shell ready={ready} />
+          <HealthDataProvider>
+            <Shell ready={ready} />
+          </HealthDataProvider>
         </AppStateProvider>
       </ThemeProvider>
     </SafeAreaProvider>

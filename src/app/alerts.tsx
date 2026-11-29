@@ -6,7 +6,9 @@ import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, space } from '@/constants/theme';
+import { SourceBanner } from '@/components/health-ui';
 import { ALERT_KIND_LABEL, ALERT_PREFS, ALERTS, type AlertItem } from '@/data/sample';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 /**
@@ -16,24 +18,38 @@ import { useColors } from '@/state/theme';
  */
 export default function AlertsScreen() {
   const colors = useColors();
+  // The alert list is sample content. It is only shown, labelled, in sample preview.
+  const { mode } = useHealthData();
+  const sample = mode === 'sample-preview';
   const [read, setRead] = useState<Set<string>>(new Set());
   const [prefs, setPrefs] = useState<Record<string, boolean>>(
     Object.fromEntries(ALERT_PREFS.map((p) => [p.kind, true])),
   );
 
-  const unread = ALERTS.filter((a) => a.unread && !read.has(a.id)).length;
+  const unread = sample ? ALERTS.filter((a) => a.unread && !read.has(a.id)).length : 0;
 
   return (
     <Screen
       header={
         <SubScreenHeader
           title="Notifications"
-          subtitle={unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'}
+          subtitle={
+            !sample ? 'No alerts are generated from your data yet.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
+          }
           fallback="/"
         />
       }>
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
-        {ALERTS.map((a, i) => (
+      <SourceBanner
+        mode={mode}
+        note={
+          sample
+            ? 'These notifications are made up for showing the design.'
+            : 'Alerts are not generated from analysed data in this build. Sample alerts appear only in the sample design preview.'
+        }
+      />
+      {sample ? (
+        <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
+          {ALERTS.map((a, i) => (
           <View key={a.id}>
             {i > 0 && <Divider />}
             <AlertRow
@@ -43,8 +59,9 @@ export default function AlertsScreen() {
             />
           </View>
         ))}
-        <Divider />
-      </View>
+          <Divider />
+        </View>
+      ) : null}
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>What Vitaliq may send</SectionLabel>

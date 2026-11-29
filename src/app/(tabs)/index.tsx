@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { DemoSheet } from '@/components/demo-sheet';
+import { HealthMetricList, InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { PatternCard } from '@/components/pattern-card';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
@@ -21,11 +22,14 @@ import {
   WEEK_LABELS,
   type Scenario,
 } from '@/data/sample';
+import { activeAnalysis, activeInterpretation, type ActiveHealth } from '@/health/pipeline';
 import { useAppState } from '@/state/app-state';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 export default function TodayScreen() {
   const { onboarded, scenario } = useAppState();
+  const { mode, active } = useHealthData();
   const [demo, setDemo] = useState(false);
 
   // First run opens the welcome flow instead of a screen full of numbers with no context.
@@ -33,12 +37,30 @@ export default function TodayScreen() {
 
   return (
     <>
-      <Screen header={<ScreenHeader action={<AlertsButton />} />}>
-        <ReadinessBlock scenario={scenario} onOpenDemo={() => setDemo(true)} />
-        <WeekBars week={scenario.week} />
-        <PatternCard pattern={scenario.pattern} />
-        <MetricList scenario={scenario} />
-        <InsightCard />
+      <Screen header={<ScreenHeader action={<AlertsButton sample={mode === 'sample-preview'} />} />}>
+        <SourceBanner
+          mode={mode}
+          note={
+            mode === 'sample-preview'
+              ? `Showing the "${scenario.label}" sample. These readings are made up for showing the design.`
+              : mode === 'engine-demo'
+                ? 'Synthetic fixtures run through the real analysis. Fixture date: historical demonstration date, not today.'
+                : null
+          }
+          onChange={() => setDemo(true)}
+        />
+        {mode === 'sample-preview' ? (
+          <>
+            {/* Existing sample design, unchanged and labelled above. */}
+            <ReadinessBlock scenario={scenario} onOpenDemo={() => setDemo(true)} />
+            <WeekBars week={scenario.week} />
+            <PatternCard pattern={scenario.pattern} />
+            <MetricList scenario={scenario} />
+            <InsightCard />
+          </>
+        ) : (
+          <HealthToday active={active} />
+        )}
         <FamilyRow />
         <SafetyNote />
       </Screen>
@@ -47,9 +69,54 @@ export default function TodayScreen() {
   );
 }
 
-function AlertsButton() {
+/**
+ * Live and engine-demo modes: real Task 03 / Task 04 results only. No readiness score (the engine
+ * does not compute one), no week bars, no sample interpretations.
+ */
+function HealthToday({ active }: { active: ActiveHealth }) {
   const colors = useColors();
-  const unread = ALERTS.filter((a) => a.unread).length;
+  const analysis = activeAnalysis(active);
+  const interpretation = activeInterpretation(active);
+  const headline = interpretation
+    ? interpretation.items.filter((i) => i.kind === 'co_occurrence' || i.kind === 'deviation' || i.kind === 'no_findings')
+    : [];
+  return (
+    <>
+      {active.mode === 'live' ? <LiveStatusCard live={active.live} /> : null}
+      {active.mode === 'engine-demo' && active.demo ? (
+        <AppText variant="caption" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.md, lineHeight: 19 }}>
+          Historical demonstration fixture date: {active.demo.fixtureDate}. Evaluated days:{' '}
+          {active.demo.analysis.evaluationDates.join(', ')}.
+        </AppText>
+      ) : null}
+      {headline.length ? (
+        <>
+          <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
+            <SectionLabel>Findings</SectionLabel>
+          </View>
+          <InterpretationList items={headline} limit={4} />
+        </>
+      ) : null}
+      {analysis ? <HealthMetricList analysis={analysis} title="Your measurements" /> : null}
+      {interpretation ? (
+        <Pressable
+          role="link"
+          aria-label="Open coach to ask about these results"
+          onPress={() => router.navigate('/insights')}
+          style={({ pressed }) => ({ marginHorizontal: PAGE_X, marginTop: space.xl, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+          <AppText variant="captionStrong" color={colors.indigo}>
+            Ask the coach about these results →
+          </AppText>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+function AlertsButton({ sample }: { sample: boolean }) {
+  const colors = useColors();
+  // Alerts are still sample content, so their unread badge only shows in sample preview.
+  const unread = sample ? ALERTS.filter((a) => a.unread).length : 0;
   return (
     <Pressable
       role="link"
@@ -303,7 +370,7 @@ function InsightCard() {
         variant="heading"
         color={colors.onIndigo}
         style={{ fontFamily: fonts.medium, fontSize: 19, lineHeight: 28 }}>
-        Falling asleep after 1am cut your deep sleep by 31% this fortnight.
+        Nights after 1am had 31% less deep sleep this fortnight. Timing, not a cause.
       </AppText>
       <Pressable
         role="link"

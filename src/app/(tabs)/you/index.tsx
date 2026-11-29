@@ -10,10 +10,14 @@ import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { ALERTS, SOURCES, WATCH } from '@/data/sample';
+import { liveStatusShort } from '@/health/dashboard';
+import { useHealthData } from '@/state/health-data';
 import { useAppState } from '@/state/app-state';
 import { useColors } from '@/state/theme';
 
 export default function YouScreen() {
+  const { mode, active } = useHealthData();
+  const sample = mode === 'sample-preview';
 
 
   return (
@@ -24,7 +28,7 @@ export default function YouScreen() {
           <YouSwitch active="profile" />
         </>
       }>
-      <WatchCard />
+      <WatchCard sample={sample} />
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>Your account</SectionLabel>
@@ -33,10 +37,20 @@ export default function YouScreen() {
           <LinkRow title="Subscription" detail="Free plan" to="/subscription" />
           <LinkRow
             title="Your data sources"
-            detail={`${SOURCES.filter((s) => s.state === 'connected').length} connected`}
+            detail={
+              sample
+                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected (sample)`
+                : active.mode === 'live'
+                  ? liveStatusShort(active.live)
+                  : 'Live data not active'
+            }
             to="/connect"
           />
-          <LinkRow title="Notifications" detail={`${ALERTS.filter((a) => a.unread).length} unread`} to="/alerts" />
+          <LinkRow
+            title="Notifications"
+            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread (sample)` : 'None from your data yet'}
+            to="/alerts"
+          />
           <LinkRow title="What this is based on" detail="Research and limits" to="/evidence" />
         </View>
       </View>
@@ -76,12 +90,14 @@ function LinkRow({ title, detail, to }: { title: string; detail: string; to: Hre
 }
 
 
-function WatchCard() {
+function WatchCard({ sample }: { sample: boolean }) {
   const colors = useColors();
+  // The watch is not connected in this build, so no sync or battery claim is made outside sample preview.
+  const status = sample ? `${WATCH.status} (sample)` : 'Watch face preview · not connected';
   return (
     <Pressable
       role="link"
-      aria-label={`${WATCH.name}. On wrist. ${WATCH.status}. Preview watch faces`}
+      aria-label={`${WATCH.name}. ${status}. Preview watch faces`}
       onPress={() => router.navigate('/watch')}
       style={({ pressed }) => ({
         opacity: pressed ? 0.85 : 1,
@@ -104,7 +120,7 @@ function WatchCard() {
           <OnWrist />
         </View>
         <AppText variant="caption" color={colors.onIndigoMuted}>
-          {WATCH.status}
+          {status}
         </AppText>
       </View>
     </Pressable>

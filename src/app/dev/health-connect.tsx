@@ -30,6 +30,7 @@ import type { DayEvaluation, IntelligenceReport, ObservationStream } from '@/hea
 import { dataContextFromRead, interpret } from '@/health/interpretation/interpret';
 import { citation, REFERENCE_IDS, REFERENCES } from '@/health/interpretation/references';
 import { runInterpretationSelfTests } from '@/health/interpretation/self-test';
+import { runIntegrationSelfTests } from '@/health/integration-self-test';
 import type { Interpretation } from '@/health/interpretation/types';
 import * as WebBrowser from 'expo-web-browser';
 import { useColors } from '@/state/theme';
@@ -677,7 +678,11 @@ function SelfTests() {
         label="Run algorithm self-tests"
         hint="Runs deterministic tests of the analysis engine and the interpretation layer"
         disabled={false}
-        onPress={() => setResults([...runSelfTests(), ...runInterpretationSelfTests()])}
+        onPress={() => {
+          const sync = [...runSelfTests(), ...runInterpretationSelfTests()];
+          setResults(sync);
+          runIntegrationSelfTests().then((integration) => setResults([...sync, ...integration]));
+        }}
       />
       {results ? (
         <>

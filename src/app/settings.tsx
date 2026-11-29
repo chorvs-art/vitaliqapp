@@ -24,6 +24,8 @@ import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { ALERTS, SOURCES } from '@/data/sample';
+import { liveStatusShort } from '@/health/dashboard';
+import { useHealthData } from '@/state/health-data';
 import { useAppState } from '@/state/app-state';
 import { APPEARANCE_OPTIONS, useColors, useTheme, type Appearance } from '@/state/theme';
 
@@ -36,6 +38,8 @@ const APPEARANCE_ICON: Record<Appearance, LucideIcon> = {
 export default function SettingsScreen() {
   const colors = useColors();
   const app = useAppState();
+  const health = useHealthData();
+  const sample = health.mode === 'sample-preview';
   const [units, setUnits] = useState<'metric' | 'imperial'>('metric');
 
   const toggles = [
@@ -95,13 +99,19 @@ export default function SettingsScreen() {
           <Row
             icon={Watch}
             title="Data sources"
-            detail={`${SOURCES.filter((s) => s.state === 'connected').length} connected`}
+            detail={
+              sample
+                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected (sample)`
+                : health.active.mode === 'live'
+                  ? liveStatusShort(health.active.live)
+                  : 'Live data not active'
+            }
             onPress={() => router.navigate('/connect')}
           />
           <Row
             icon={Bell}
             title="Notifications"
-            detail={`${ALERTS.filter((a) => a.unread).length} unread`}
+            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread (sample)` : 'None from your data yet'}
             onPress={() => router.navigate('/alerts')}
           />
           <Row
