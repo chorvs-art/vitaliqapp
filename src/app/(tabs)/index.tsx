@@ -28,9 +28,15 @@ import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 export default function TodayScreen() {
-  const { onboarded, scenario } = useAppState();
+  const { onboarded, loading, scenario } = useAppState();
   const { mode, active } = useHealthData();
   const [demo, setDemo] = useState(false);
+
+  // Preferences are read from the keystore on launch, and `onboarded` is false
+  // until that read lands. Redirecting during it would send a returning student
+  // back through the welcome flow on every cold start, so wait for the read.
+  // The splash overlay is still up at this point, so this renders nothing.
+  if (loading) return null;
 
   // First run opens the welcome flow instead of a screen full of numbers with no context.
   if (!onboarded) return <Redirect href="/welcome" />;
