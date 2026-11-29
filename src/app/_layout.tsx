@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashOverlay } from '@/components/splash-overlay';
 import { AppStateProvider } from '@/state/app-state';
+import { AuthProvider } from '@/state/auth';
 import { HealthDataProvider } from '@/state/health-data';
 import { ThemeProvider, useTheme } from '@/state/theme';
 
@@ -37,11 +38,15 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AppStateProvider>
-          <HealthDataProvider>
-            <Shell ready={ready} />
-          </HealthDataProvider>
-        </AppStateProvider>
+        {/* AuthProvider wraps AppStateProvider: preferences mirror to the
+            account, so app state needs to know whether there is a session. */}
+        <AuthProvider>
+          <AppStateProvider>
+            <HealthDataProvider>
+              <Shell ready={ready} />
+            </HealthDataProvider>
+          </AppStateProvider>
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
