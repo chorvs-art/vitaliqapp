@@ -13,6 +13,7 @@ import {
   Sun,
   Trash2,
   Watch,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -163,6 +164,20 @@ export default function SettingsScreen() {
           <Row icon={Trash2} title="Delete my account" detail="30-day grace period" destructive onPress={() => {}} />
         </View>
       </View>
+
+      {__DEV__ ? (
+        <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
+          <SectionLabel>Developer</SectionLabel>
+          <View style={{ marginTop: space.sm }}>
+            <Row
+              icon={Wrench}
+              title="Health Connect diagnostics"
+              detail="Development builds only"
+              onPress={() => router.navigate('/dev/health-connect')}
+            />
+          </View>
+        </View>
+      ) : null}
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
         <AppText variant="caption" color={colors.muted}>
