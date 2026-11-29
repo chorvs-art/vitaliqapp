@@ -45,3 +45,15 @@ example
 # Editor / AI tool config
 .vscode/
 .claude/
+
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Android signing and build artifacts
+*.keystore
+*.jks
+*.apk
+*.aab
