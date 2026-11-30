@@ -25,10 +25,12 @@ import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { ALERTS, SOURCES } from '@/data/sample';
+import { exportAccountData } from '@/export/account-export';
 import { exportHealthData } from '@/export/csv';
 import { liveStatusShort } from '@/health/dashboard';
 import { activeAnalysis, activeInterpretation } from '@/health/pipeline';
 import { requireSupabase, supabaseConfigured } from '@/lib/supabase';
+import { DISCLOSURE } from '@/sync/health-sync-policy';
 import { useAuth } from '@/state/auth';
 import { useHealthData } from '@/state/health-data';
 import { useAppState } from '@/state/app-state';
@@ -48,6 +50,7 @@ export default function SettingsScreen() {
   const sample = health.mode === 'sample-preview';
   const [units, setUnits] = useState<'metric' | 'imperial'>('metric');
   const [exporting, setExporting] = useState(false);
+  const [exportingAccount, setExportingAccount] = useState(false);
 
   const analysis = activeAnalysis(health.active);
   const interpretation = activeInterpretation(health.active);
@@ -71,6 +74,14 @@ export default function SettingsScreen() {
     if (!result.ok) Alert.alert('Export failed', result.reason);
   };
 
+  /** FR-19, NFR-13: everything the server holds, not only what this phone computed. */
+  const onAccountExport = async () => {
+    setExportingAccount(true);
+    const result = await exportAccountData();
+    setExportingAccount(false);
+    if (!result.ok) Alert.alert('Account export not available', result.message);
+  };
+
   /**
    * FR-19. Two-step on purpose: the first alert explains what happens, the
    * second is the irreversible confirmation. The server keeps a 30-day grace
@@ -80,13 +91,13 @@ export default function SettingsScreen() {
     if (!supabaseConfigured || auth.status !== 'signed-in') {
       Alert.alert(
         'No account to delete',
-        'This phone has no Vitaliq account. Your readings are only on this device - removing the app removes them.',
+        'This phone has no Vitaliq account. Your health readings remain in your connected health provider. Removing VITALIQ does not delete records stored in Health Connect.',
       );
       return;
     }
     Alert.alert(
       'Delete your account?',
-      'Family sharing stops straight away. Your account and readings are erased after 30 days, and you can cancel before then by signing in again.',
+      DISCLOSURE.deleteAccount,
       [
         { text: 'Keep my account', style: 'cancel' },
         {
@@ -101,7 +112,7 @@ export default function SettingsScreen() {
                   return;
                 }
                 const when = typeof data === 'string' ? new Date(data).toDateString() : 'in 30 days';
-                Alert.alert('Deletion scheduled', `Your data is erased on ${when}. Sign in before then to cancel.`);
+                Alert.alert('Deletion scheduled', `Your account is erased on ${when}. ${DISCLOSURE.deletionScheduledNote}`);
                 void auth.signOut();
               });
           },
@@ -194,6 +205,14 @@ export default function SettingsScreen() {
             detail={exporting ? 'Preparing the file...' : analysis ? 'CSV, works offline' : 'Nothing analysed yet'}
             onPress={() => void onExport()}
           />
+          {auth.status === 'signed-in' ? (
+            <Row
+              icon={Download}
+              title="Export what your account stores"
+              detail={exportingAccount ? 'Asking the server...' : 'JSON, everything the server holds'}
+              onPress={() => void onAccountExport()}
+            />
+          ) : null}
         </View>
       </View>
 
@@ -236,7 +255,7 @@ export default function SettingsScreen() {
                 ? 'Not available in this build'
                 : auth.status === 'signed-in'
                   ? (auth.email ?? 'This device')
-                  : 'Keeps your history on a new phone'
+                  : DISCLOSURE.settingsSignedOut
             }
             onPress={() => router.navigate('/sign-in')}
           />

@@ -2,6 +2,8 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
+import { API_BASE_URL, apiConfigured } from '@/api/config';
+import { runApiProbe, type ApiAuthStatus, type ApiProbeResult } from '@/api/probe';
 import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
@@ -32,6 +34,7 @@ import { citation, REFERENCE_IDS, REFERENCES } from '@/health/interpretation/ref
 import { runInterpretationSelfTests } from '@/health/interpretation/self-test';
 import { runIntegrationSelfTests } from '@/health/integration-self-test';
 import type { Interpretation } from '@/health/interpretation/types';
+import { DISCLOSURE } from '@/sync/health-sync-policy';
 import * as WebBrowser from 'expo-web-browser';
 import { useColors } from '@/state/theme';
 
@@ -253,6 +256,8 @@ function Diagnostics() {
           </AppText>
         </Pressable>
       </View>
+
+      <ApiConnection />
 
       <Disclosure />
 
@@ -515,7 +520,7 @@ function Intelligence({ report }: { report: HealthReadReport | null }) {
         Deterministic statistics on this phone: median and MAD baseline over {c.baselineDays} complete days (at least{' '}
         {c.minBaselineDays} with data), the last {c.evaluationDays} complete days scored with a modified Z-score, flagged
         at |{c.modifiedZThreshold}|. Prototype heuristics, not medical thresholds or a medical assessment. Synthetic and
-        manual records are excluded. Nothing is stored or uploaded.
+        manual records are excluded. Nothing here is stored or uploaded.
       </AppText>
 
       {!analysis ? (
@@ -862,6 +867,71 @@ function InterpretationCard({ item: i }: { item: Interpretation }) {
   );
 }
 
+const AUTH_STATUS_LABEL: Record<ApiAuthStatus, string> = {
+  accepted: 'Accepted',
+  rejected: 'Rejected (401)',
+  unavailable: 'Not checked or unavailable',
+  'signed-out': 'Not signed in',
+};
+
+/**
+ * Phone-to-backend connectivity check. Sends an empty request with the session token and no
+ * health data; only the reachability and the auth outcome are shown.
+ */
+function ApiConnection() {
+  const colors = useColors();
+  const [result, setResult] = useState<ApiProbeResult | null>(null);
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const run = () => {
+    setRunning(true);
+    setFailed(false);
+    runApiProbe()
+      .then(setResult)
+      .catch(() => setFailed(true))
+      .finally(() => setRunning(false));
+  };
+
+  return (
+    <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section, gap: space.sm }}>
+      <SectionLabel>Backend connection</SectionLabel>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+        Checks that this phone can reach the VITALIQ API and that it accepts your sign-in. It sends an empty request
+        with no health data, so nothing is uploaded or stored.
+      </AppText>
+      <KeyValue label="API URL" value={API_BASE_URL ?? 'Not configured'} tone={API_BASE_URL ? undefined : 'bad'} dense />
+      {result ? (
+        <>
+          <KeyValue
+            label="Backend reachable"
+            value={result.reachable ? 'Yes' : 'No'}
+            tone={result.reachable ? 'good' : 'bad'}
+            dense
+          />
+          <KeyValue
+            label="Authentication"
+            value={AUTH_STATUS_LABEL[result.authStatus]}
+            tone={result.authStatus === 'accepted' ? 'good' : result.authStatus === 'rejected' ? 'bad' : undefined}
+            dense
+          />
+        </>
+      ) : null}
+      {failed ? (
+        <AppText variant="caption" color={colors.accentText}>
+          The check could not be completed.
+        </AppText>
+      ) : null}
+      <ActionButton
+        label={running ? 'Checking…' : 'Check API connection'}
+        hint="Contacts the configured VITALIQ API without sending health data"
+        disabled={!apiConfigured || running}
+        onPress={run}
+      />
+    </View>
+  );
+}
+
 /** What is read and why, shown before anything is requested. A prototype disclosure, not a reviewed policy. */
 function Disclosure() {
   const colors = useColors();
@@ -882,8 +952,7 @@ function Disclosure() {
       ))}
       <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19, marginTop: space.sm }}>
         Read access only. Nothing is shared until you grant it in Health Connect, and you can grant some types and not
-        others. You can revoke access at any time in Health Connect settings. In this build, records are read on this
-        phone and kept in memory on this screen only. They are not uploaded to a VITALIQ server or any other service.
+        others. You can revoke access at any time in Health Connect settings. {DISCLOSURE.devScreen}
       </AppText>
       <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
         Prototype disclosure for development. It has not been reviewed as a production privacy policy.

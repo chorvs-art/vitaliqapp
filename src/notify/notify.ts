@@ -30,6 +30,7 @@ import { Platform } from 'react-native';
 import type { IntelligenceReport } from '@/health/intelligence/types';
 import type { InterpretationReport } from '@/health/interpretation/types';
 import { supabase } from '@/lib/supabase';
+import { HEALTH_SYNC_ENABLED } from '@/sync/health-sync-policy';
 
 /** Android channel for findings. Created before any token request (Android 13+). */
 const CHANNEL_ID = 'health-changes';
@@ -145,11 +146,14 @@ export function summariseForNotification(
 }
 
 /**
- * Mirrors a delivered notification into the account, when there is one, so it
- * appears on another device and in the notification list. Best-effort: delivery
- * already happened locally, so a failure here changes nothing the student sees.
+ * DEPRECATED - disabled pending the server ingestion API (see src/sync/health-sync-policy.ts).
+ *
+ * Mirrored a delivered notification into the account. A health_change notification's text is
+ * derived from the person's findings, so it is health data and must not leave the phone while
+ * health sync is disabled. No caller remains; the guard keeps any new caller inert.
  */
 export async function recordNotification(title: string, body: string): Promise<void> {
+  if (!HEALTH_SYNC_ENABLED) return;
   if (!supabase) return;
   try {
     await supabase.rpc('enqueue_notification', {

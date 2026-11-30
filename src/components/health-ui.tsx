@@ -9,6 +9,8 @@ import { Sparkline } from '@/components/ui/sparkline';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { experienceLabel, livePhaseMessage, metricRows, type MetricRowModel } from '@/health/dashboard';
 import { evidenceHref } from '@/health/evidence';
+import { readingFreshness } from '@/health/freshness';
+import type { HealthReadReport } from '@/health/health-data.types';
 import type { IntelligenceReport } from '@/health/intelligence/types';
 import { citation } from '@/health/interpretation/references';
 import type { Interpretation } from '@/health/interpretation/types';
@@ -63,6 +65,21 @@ export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; n
   );
 }
 
+/** FR-23 / NFR-4 / NFR-25: how current the readings are, and which source went quiet. */
+function FreshnessLine({ read }: { read: HealthReadReport }) {
+  const colors = useColors();
+  const f = readingFreshness(read, new Date());
+  return (
+    <AppText
+      variant="captionStrong"
+      color={f.stale ? colors.accentOnIndigo : colors.onIndigoMuted}
+      style={{ lineHeight: 19 }}
+      accessibilityRole={f.stale ? 'alert' : undefined}>
+      {f.text}
+    </AppText>
+  );
+}
+
 /** Live status with the only action that may request permissions: a button press. */
 export function LiveStatusCard({ live }: { live: LiveResult | null }) {
   const colors = useColors();
@@ -91,6 +108,7 @@ export function LiveStatusCard({ live }: { live: LiveResult | null }) {
           Read {new Date(live.read.readAt).toLocaleString()} · last 30 days
         </AppText>
       ) : null}
+      {live?.read ? <FreshnessLine read={live.read} /> : null}
       {action ? (
         <Pressable
           role="button"

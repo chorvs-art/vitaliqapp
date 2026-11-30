@@ -14,6 +14,8 @@
 import type { MetricKey } from '@/lib/database.types';
 import { requireSupabase } from '@/lib/supabase';
 
+import { groupStreamHistory, windowDays, type HistoryRange, type StreamHistory } from './server-results-format';
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const fail = (e: unknown): { ok: false; error: string } => ({
@@ -57,9 +59,17 @@ export async function issueInvite(
 }
 
 /**
- * Redeem someone else's code. The server answers with one generic message for
- * every failure - expired, already used, unknown, your own - so this cannot be
- * used to work out which codes exist. That message is shown as-is.
+ * Redeem someone else's code. Since migration 0013 the server answers expected
+ * failures with a status instead of an error, so the failed attempt is recorded
+ * and counted towards its rate limit:
+ *
+ *   'redeemed'     - owner_id and metrics are set.
+ *   'invalid'      - one generic answer for every reason (expired, already used,
+ *                    unknown, your own), so this cannot be used to work out
+ *                    which codes exist.
+ *   'rate_limited' - too many failed attempts in the last 15 minutes.
+ *
+ * Unexpected problems still arrive as errors and are shown as-is.
  */
 export async function redeemInvite(
   code: string,
@@ -68,7 +78,8 @@ export async function redeemInvite(
     const { data, error } = await requireSupabase().rpc('redeem_invite', { p_code: code });
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
-    if (!row?.owner_id) throw new Error('That code is not valid.');
+    if (row?.status === 'rate_limited') throw new Error('Too many attempts. Try again in 15 minutes.');
+    if (row?.status !== 'redeemed' || !row.owner_id || !row.metrics) throw new Error('That code is not valid.');
     return { ok: true, value: { ownerId: row.owner_id, metrics: row.metrics } };
   } catch (e) {
     return fail(e);
@@ -199,6 +210,40 @@ export async function readSharedMetrics(
     });
     if (error) throw error;
     return { ok: true, value: (data ?? []) as SharedPoint[] };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * A family member's per-stream daily values (0019). Same rules as readSharedMetrics: the share is
+ * re-checked and the read is logged on the server every time. Streams arrive numbered per metric
+ * with their provenance, never with the app or device that recorded them, and are never merged.
+ */
+export async function readSharedStreams(ownerId: string, range: HistoryRange, today = new Date()): Promise<Result<StreamHistory[]>> {
+  const days = windowDays(range, today);
+  try {
+    const { data, error } = await requireSupabase().rpc('get_shared_stream_metrics', {
+      p_owner: ownerId,
+      p_from: days[0],
+      p_to: days[days.length - 1],
+    });
+    if (error) throw error;
+    const rows = (data ?? []).map((r) => ({
+      series_id: `${r.metric}#${r.basis}#${r.stream_no}`,
+      // Only the provenance is known to the viewer; the label says which numbered stream it is.
+      stream_key: `${r.metric}|shared|${r.provenance}|no-origin|no-device|-`,
+      metric: r.metric,
+      basis: r.basis,
+      day: r.day,
+      value: r.value,
+      unit: r.unit,
+    }));
+    const streams = groupStreamHistory(rows, range, today).map((s) => ({
+      ...s,
+      source: `${s.source} · stream ${s.seriesId.split('#')[2]}`,
+    }));
+    return { ok: true, value: streams };
   } catch (e) {
     return fail(e);
   }

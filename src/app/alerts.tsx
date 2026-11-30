@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { AccountFindings, AccountNotifications } from '@/components/account-results';
 import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
@@ -34,7 +35,7 @@ export default function AlertsScreen() {
         <SubScreenHeader
           title="Notifications"
           subtitle={
-            !sample ? 'No alerts are generated from your data yet.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
+            !sample ? 'What Vitaliq has sent to your account.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
           }
           fallback="/"
         />
@@ -44,7 +45,7 @@ export default function AlertsScreen() {
         note={
           sample
             ? 'These notifications are made up for showing the design.'
-            : 'Alerts are not generated from analysed data in this build. Sample alerts appear only in the sample design preview.'
+            : 'Notifications and findings here come from your account. Health readings are not uploaded from this build, so the server usually has nothing to analyse yet.'
         }
       />
       {sample ? (
@@ -61,7 +62,12 @@ export default function AlertsScreen() {
         ))}
           <Divider />
         </View>
-      ) : null}
+      ) : (
+        <>
+          <AccountNotifications />
+          <AccountFindings />
+        </>
+      )}
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>What Vitaliq may send</SectionLabel>

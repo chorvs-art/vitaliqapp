@@ -1,5 +1,16 @@
 /**
- * Pushes on-device engine output into Supabase.
+ * DEPRECATED - UNAVAILABLE pending the FastAPI ingestion API.
+ *
+ * This direct phone-to-Supabase health upload is not the system map's architecture (wearable
+ * sources -> FastAPI ingestion -> PostgreSQL + pgvector -> server worker -> phone). It is
+ * disabled by src/sync/health-sync-policy.ts: pushHealthData returns before touching the
+ * database, and nothing in the app calls it. Known defects, kept for reference until the
+ * server contract replaces this file: non-wearable provenance was uploaded as 'unknown',
+ * every reading was labelled quality 'ok', daily_metrics collapsed separate streams per
+ * metric/day, and explanations upserted into a table granted insert only.
+ * Do not re-enable it or build a replacement direct uploader.
+ *
+ * Original description: pushes on-device engine output into Supabase.
  *
  * Architecture rule this file must not break: the engine is the computer of
  * record. Nothing here recalculates a median, a deviation or an explanation.
@@ -17,6 +28,7 @@ import type { Database } from '@/lib/database.types';
 import type { HealthReadReport, NormalizedReading } from '@/health/health-data.types';
 import type { IntelligenceReport } from '@/health/intelligence/types';
 import type { InterpretationReport } from '@/health/interpretation/types';
+import { HEALTH_SYNC_DISABLED_REASON, HEALTH_SYNC_ENABLED } from './health-sync-policy';
 
 type Client = SupabaseClient<Database>;
 
@@ -347,6 +359,8 @@ export async function pushHealthData(args: {
   interpretation: InterpretationReport | null;
   engineVersion?: string;
 }): Promise<PushOutcome> {
+  // Disabled: return before any database call, whatever the caller passes.
+  if (!HEALTH_SYNC_ENABLED) return { ...empty(), problems: [HEALTH_SYNC_DISABLED_REASON] };
   const { db, userId, read, analysis, interpretation, engineVersion = '1' } = args;
   const out = empty();
 

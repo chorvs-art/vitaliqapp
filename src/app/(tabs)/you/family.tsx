@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
+import { AccountSharing } from '@/components/account-sharing';
 import { SourceBanner } from '@/components/health-ui';
 import { InviteSheet } from '@/components/invite-sheet';
 import { ProfileHeader } from '@/components/profile-header';
@@ -16,6 +17,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { FAMILY, SHARE_OPTIONS, type FamilyMember } from '@/data/sample';
 import { useAppState } from '@/state/app-state';
+import { useAuth } from '@/state/auth';
 import { useColors } from '@/state/theme';
 
 type Option = (typeof SHARE_OPTIONS)[number];
@@ -37,6 +39,9 @@ export default function FamilyScreen() {
   const [inviting, setInviting] = useState(false);
   /** Codes handed out but not yet used. They see nothing until they join and you pick. */
   const [pending, setPending] = useState<string[]>([]);
+  /** Bumped on each new invite so the account section reloads its code list. */
+  const [inviteCount, setInviteCount] = useState(0);
+  const { status } = useAuth();
 
   const toggleOption = (id: string, option: Option) =>
     setSharing((s) => ({
@@ -52,8 +57,9 @@ export default function FamilyScreen() {
           <YouSwitch active="family" />
         </>
       }>
-      {/* Family sharing has no backend; members and their readings are sample content. */}
-      <SourceBanner mode="sample-preview" note="Family members and their shared readings are made up for showing the design." />
+      <AccountSharing refreshKey={inviteCount} />
+      {/* The circle below is the design preview; the section above is the real account data. */}
+      <SourceBanner mode="sample-preview" note="The circle below is made up for showing the design. Real sharing is listed above." />
       <View
         style={{
           marginHorizontal: PAGE_X,
@@ -102,7 +108,8 @@ export default function FamilyScreen() {
           ))}
         </View>
 
-        {pending.map((code) => (
+        {/* Signed in, codes are listed from the account above; this local list is the preview. */}
+        {(status === 'signed-in' ? [] : pending).map((code) => (
           <View
             key={code}
             accessible
@@ -171,7 +178,10 @@ export default function FamilyScreen() {
       <InviteSheet
         visible={inviting}
         onClose={() => setInviting(false)}
-        onInvited={(code) => setPending((p) => (p.includes(code) ? p : [...p, code]))}
+        onInvited={(code) => {
+          setPending((p) => (p.includes(code) ? p : [...p, code]));
+          setInviteCount((n) => n + 1);
+        }}
       />
     </Screen>
   );

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { supabaseConfigured } from '@/lib/supabase';
+import { DISCLOSURE } from '@/sync/health-sync-policy';
 import { useAuth } from '@/state/auth';
 import { useColors } from '@/state/theme';
 
@@ -47,9 +48,7 @@ export default function SignInScreen() {
         <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl, gap: space.md }}>
           <AppText variant="heading">This build has no account server</AppText>
           <AppText variant="body" color={colors.muted}>
-            Your readings, baselines and findings are all worked out on this phone, so the app
-            works without one. Signing in only adds history that survives a new phone, and
-            sharing with family.
+            {DISCLOSURE.noServer}
           </AppText>
         </View>
       </Screen>
@@ -67,8 +66,7 @@ export default function SignInScreen() {
             </AppText>
           </View>
           <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-            Your readings sync after each read. Signing out stops the sync and leaves the data on
-            this phone; it does not delete anything.
+            {DISCLOSURE.signedIn}
           </AppText>
           <Button
             label="Sign out"
@@ -91,7 +89,7 @@ export default function SignInScreen() {
             title={stage === 'email' ? 'Sign in' : 'Check your email'}
             subtitle={
               stage === 'email'
-                ? 'Keeps your history when you change phone, and lets you share with family.'
+                ? DISCLOSURE.signInSubtitle
                 : `We sent a six-digit code to ${address}.`
             }
             fallback="/settings"
