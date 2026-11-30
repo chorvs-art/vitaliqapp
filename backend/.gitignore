@@ -1,0 +1,25 @@
+# Python virtual environment
+.venv/
+
+# Bytecode and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Coverage output
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Real environment files. Only .env.example is committed.
+.env
+.env.*
+!.env.example
