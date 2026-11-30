@@ -1,0 +1,28 @@
+-- VITALIQ 0010 - no direct client access to raw readings
+--
+-- Forward-only. Privileges only; no data is touched and no policy is dropped.
+--
+-- 0006 granted `authenticated` SELECT, INSERT and DELETE on public.readings so
+-- the phone could upload raw readings directly (src/sync/push.ts). That upload
+-- is disabled (Task 06A, src/sync/health-sync-policy.ts) and the architecture
+-- makes the FastAPI ingestion API the only way health readings enter the
+-- database. While the grant exists, any signed-in client can still write (and
+-- delete) its own raw readings through the Supabase Data API, bypassing every
+-- API rule: provenance checks, synthetic/manual rejection, stream identity,
+-- fingerprints and batch idempotency.
+--
+-- Consumers checked before revoking:
+--   * INSERT: only src/sync/push.ts (disabled) upserts into readings.
+--   * SELECT: no mobile code reads readings (charts read daily_metrics, and the
+--     sharing RPCs in 0003 read daily_metrics). Nothing needs it.
+--   * DELETE: no mobile code deletes readings. Account deletion goes through
+--     request_account_deletion() and purge_expired_accounts(), which run as the
+--     owner and are unaffected.
+--
+-- Effect: `authenticated`, `anon` and PUBLIC hold no privilege on the parent.
+-- (Partitions are handled by 0009.) The 0002 policies for `authenticated` are
+-- left in place: they grant nothing without a privilege, and keeping them means
+-- a future, deliberate re-grant still gets owner-only rows rather than none.
+-- vitaliq_ingest (0008) keeps SELECT and INSERT; the API is unaffected.
+
+revoke all on table public.readings from public, anon, authenticated;
