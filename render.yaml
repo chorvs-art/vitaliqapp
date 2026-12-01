@@ -1,0 +1,71 @@
+# VITALIQ staging — two services from one image.
+#
+# Render reads this blueprint from the repository root. Railway, Fly and any other Docker host
+# need the same two processes; only the file that declares them differs:
+#
+#   API     uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers
+#   Worker  python -m app.worker
+#
+# `sync: false` means the value is NOT in this file and NOT in git: it is typed into the host's
+# secret store once, by the developer. Every database URL, token and client secret is marked that
+# way. Nothing here is a secret, so this file is safe to commit.
+#
+# Order of work is deploy/staging/README.md. Create the staging Supabase project and run
+# migrations 0001-0026, 02_roles.sql and 03_verify.sql BEFORE the first deploy: the API's
+# /readyz checks that the ingestion schema is usable and will report not-ready without it.
+
+services:
+  # ------------------------------------------------------------------ API
+  - type: web
+    name: vitaliq-api
+    runtime: docker
+    plan: starter
+    region: singapore # closest Render region to the Philippines
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    # Liveness only: /healthz touches no database, so a database blip does not cycle the service.
+    healthCheckPath: /healthz
+    autoDeployTrigger: off # staging is promoted deliberately, never on every push to the branch
+    envVars:
+      - key: VITALIQ_ENVIRONMENT
+        value: production # there is no "staging" value; production is the strict setting
+      - key: VITALIQ_AUTH_MODE
+        value: jwks # asymmetric Supabase signing keys; no shared secret to store
+      - key: VITALIQ_AUTH_JWT_AUDIENCE
+        value: authenticated
+      - key: VITALIQ_DATABASE_POOL_MAX_SIZE
+        value: "5"
+      - key: VITALIQ_DATABASE_CONNECT_TIMEOUT_SECONDS
+        value: "5"
+      # The native app sends no Origin, so CORS stays off until a browser client exists.
+      - key: VITALIQ_CORS_ALLOW_ORIGINS
+        value: "[]"
+      # https://<staging-ref>.supabase.co — issuer and JWKS URL are derived from it.
+      - key: VITALIQ_SUPABASE_URL
+        sync: false
+      # vitaliq_api login. Transaction pooler is fine here. Include sslmode=verify-full.
+      - key: VITALIQ_DATABASE_URL
+        sync: false
+
+  # ------------------------------------------------------------------ worker
+  - type: worker
+    name: vitaliq-worker
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    # Overrides the image's default CMD. One pass every 300 s; --once for a scheduler instead.
+    dockerCommand: python -m app.worker
+    autoDeployTrigger: off
+    envVars:
+      - key: VITALIQ_ENVIRONMENT
+        value: production
+      # vitaliq_worker_login, and it MUST be a session connection: the direct connection or
+      # Supabase's session pooler. The pass lock is a session advisory lock and the transaction
+      # pooler will not hold it, so two workers could run at once.
+      - key: VITALIQ_WORKER_DATABASE_URL
+        sync: false
+      # Only when Expo push security is enabled. Leave unset otherwise.
+      - key: VITALIQ_EXPO_PUSH_ACCESS_TOKEN
+        sync: false

@@ -1,0 +1,19 @@
+# Keep the build context small and keep anything secret or test-only out of the image.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+tests/
+scripts/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+.git/
+.gitignore
