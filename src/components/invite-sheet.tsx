@@ -99,7 +99,7 @@ export function InviteSheet({
       <Animated.View
         layout={LinearTransition.duration(duration.base)}
         style={{
-          backgroundColor: colors.nav,
+          backgroundColor: colors.card,
           borderTopLeftRadius: radius.sheet,
           borderTopRightRadius: radius.sheet,
           paddingBottom: insets.bottom + space.lg,
@@ -219,7 +219,7 @@ function InvitePanel({
         <AppText variant="heading">Sharing needs an account</AppText>
         <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
           A code has to live somewhere both phones can check it, so family sharing is the one
-          part of Vitaliq that cannot work on this phone alone. Your readings stay local either
+          part of VitaliQ that cannot work on this phone alone. Your readings stay local either
           way.
         </AppText>
         <Button
@@ -263,7 +263,7 @@ function InvitePanel({
 
   const share = () => {
     Share.share({
-      message: `Join my Vitaliq family circle with this code: ${pretty(code)}. It works once and lasts 24 hours.`,
+      message: `Join my VitaliQ family circle with this code: ${pretty(code)}. It works once and lasts 24 hours.`,
     })
       .then(onShared)
       .catch(() => {});
@@ -421,7 +421,7 @@ function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean
             alignSelf: 'stretch',
             height: 54,
             borderRadius: radius.pill,
-            backgroundColor: colors.indigo,
+            backgroundColor: colors.accent,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.85 : 1,
@@ -514,7 +514,7 @@ function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean
           marginTop: space.sm,
           height: 54,
           borderRadius: radius.pill,
-          backgroundColor: colors.indigo,
+          backgroundColor: colors.accent,
           alignItems: 'center',
           justifyContent: 'center',
           opacity: !ready || state === 'busy' ? 0.4 : pressed ? 0.85 : 1,
@@ -553,7 +553,7 @@ function SheetButton({
         alignItems: 'center',
         justifyContent: 'center',
         gap: space.sm,
-        backgroundColor: tone === 'primary' ? colors.indigo : 'transparent',
+        backgroundColor: tone === 'primary' ? colors.accent : 'transparent',
         borderWidth: tone === 'primary' ? 0 : 1,
         borderColor: tone === 'good' ? colors.good : colors.outline,
         opacity: pressed ? 0.75 : 1,

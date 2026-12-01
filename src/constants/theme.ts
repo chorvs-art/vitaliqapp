@@ -1,5 +1,5 @@
 /**
- * Vitaliq design tokens. Every color, font, radius and spacing value in the app
+ * VitaliQ design tokens. Every color, font, radius and spacing value in the app
  * comes from this file. Nothing is hardcoded in components.
  *
  * Brief (anti-slop-design step 1)
@@ -13,7 +13,8 @@
  *   does not. Every number is set with tabular figures so a column cannot dance as it updates.
  * - Palette: one flat signal, iris `#6650FF`, grown out of the old brand indigo rather than
  *   replacing it. Mint marks "inside your baseline", amber marks a caveat, red marks an error.
- *   No gradients on UI surfaces, no glow, no glass.
+ *   No gradients on UI surfaces, no glow, no glass. Each measurement family also has an identity
+ *   hue (`hue*`), used only to fill its icon badge and mini-chart, never for text or status.
  * - Shape: cards 16, sheets 28, chips and buttons pill, chart bars 2, avatars circle.
  * - Depth: a hairline edge, never a shadow. The two are never combined.
  * - Dark is the primary scheme: it is what the companion watch shows, so the phone and the
@@ -33,6 +34,8 @@ const light = {
   outline: '#D5D4E0',
   /** Instrument rules behind charts and metric grids. Sits below `hairline` in weight. */
   gridline: '#ECECF3',
+  /** A tile or card. Light keeps a hairline on it; dark separates by fill alone. */
+  card: '#FFFFFF',
 
   // brand
   /** The deep panel surface. Named `indigo` since the first build; it is the iris at full depth. */
@@ -71,6 +74,16 @@ const light = {
   /** Something failed or is about to be destroyed. Never the signal colour. */
   danger: '#BE2C1E',
 
+  // measurement identity: icon badge and mini-chart fills only. Each clears 3:1 against `card`
+  // and against `onHue`. Heart is magenta-leaning so it never reads as `danger`.
+  hueSleep: '#6A55F0',
+  hueHeart: '#C2387F',
+  hueBreath: '#0E7F91',
+  hueTemp: '#C2580A',
+  hueSteps: '#2F64E0',
+  /** The glyph drawn on a `hue*` badge. */
+  onHue: '#FFFFFF',
+
   // baseline band on metric charts: where this person's readings normally sit
   band: '#EFEEF7',
   bandLine: '#CFCDE0',
@@ -107,6 +120,7 @@ const dark: Palette = {
   hairline: '#1E1E28',
   outline: '#2B2B38',
   gridline: '#191921',
+  card: '#17171F',
 
   indigo: '#1A1733',
   indigoSoft: '#4D3F8C',
@@ -133,6 +147,13 @@ const dark: Palette = {
   switchOff: '#343444',
   warn: '#E8B13C',
   danger: '#FF7A6B',
+
+  hueSleep: '#9686FF',
+  hueHeart: '#F0679E',
+  hueBreath: '#2CC8D8',
+  hueTemp: '#F59342',
+  hueSteps: '#6A97FF',
+  onHue: '#0D0D14',
 
   band: '#15151F',
   bandLine: '#2E2E3E',
@@ -162,6 +183,23 @@ export const colors: Palette = light;
  * chrome - no heading, button or surface in the app is ever a gradient.
  */
 export const logoGradient = ['#C3BBFF', '#8E7BFF', '#6650FF', '#3A23C9'] as const;
+
+/**
+ * The VITALIQ mascot: an original purple dinosaur. Identical in both schemes, like the watch
+ * tokens, because a character does not change colour with the theme. The green is a leaf green,
+ * deliberately apart from the `good` status mint, so the mascot never reads as a status.
+ */
+export const mascotPalette = {
+  body: '#6E5BFF',
+  shade: '#5141D6',
+  belly: '#BDB2FF',
+  muzzle: '#CFC7FF',
+  plate: '#8FD14F',
+  eye: '#FFFFFF',
+  pupil: '#1B1838',
+  mouth: '#2A1F66',
+  watchFace: '#A99BFF',
+} as const;
 
 /** Pixel-art student palette (Today screen illustration). */
 export const pixelPalette = {
@@ -206,6 +244,8 @@ export const radius = {
   bar: 2,
   tag: 8,
   card: 16,
+  /** Tiles and top-level cards in the redesigned screens. `card` stays for inner blocks. */
+  tile: 24,
   /** Bottom sheets and the splash panel, where the corner is the whole silhouette. */
   sheet: 28,
   pill: 999,
@@ -215,6 +255,18 @@ export const radius = {
 export const HAIRLINE = 1;
 /** Horizontal page margin used by every screen. */
 export const PAGE_X = 24;
+/** Page margin on screens with a two-column tile grid: 24 leaves tiles too narrow on a 360dp phone. */
+export const PAGE_X_GRID = 16;
+/** Gap between tiles in a grid, both directions. */
+export const GRID_GAP = 12;
+
+/** Icon sizes. `badge` is the diameter of the filled circle behind a metric glyph. */
+export const icon = {
+  sm: 16,
+  md: 20,
+  lg: 24,
+  badge: 38,
+} as const;
 /** Minimum touch target, in points. */
 export const TOUCH = 44;
 /** State-change duration, in ms. Short and ease-out; nothing in the app bounces. */

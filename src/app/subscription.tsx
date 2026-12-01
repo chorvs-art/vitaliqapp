@@ -24,7 +24,7 @@ export default function SubscriptionScreen() {
       header={
         <SubScreenHeader
           title="Plans"
-          subtitle="Vitaliq is useful for free. Paying buys more history and more detail, never your own safety."
+          subtitle="VitaliQ is useful for free. Paying buys more history and more detail, never your own safety."
           fallback="/settings"
         />
       }>
@@ -49,9 +49,10 @@ export default function SubscriptionScreen() {
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <View
           style={{
-            borderRadius: radius.card,
+            borderRadius: radius.tile,
             borderWidth: 1,
             borderColor: colors.outline,
+            backgroundColor: colors.card,
             padding: space.xl,
             gap: space.md,
           }}>
@@ -101,17 +102,17 @@ function PlanCard({ plan, current, onChoose }: { plan: Plan; current: boolean; o
   return (
     <View
       style={{
-        borderRadius: radius.card,
+        borderRadius: radius.tile,
         borderWidth: featured ? 2 : 1,
         borderColor: featured ? colors.accent : colors.outline,
-        backgroundColor: featured ? colors.chipFill : colors.paper,
+        backgroundColor: featured ? colors.accentSoft : colors.card,
         padding: space.xl,
         gap: space.md,
       }}>
       <AppText
         variant="label"
         caps
-        color={featured ? colors.accentText : colors.indigo}
+        color={featured ? colors.accentText : colors.muted}
         style={{ fontFamily: fonts.semibold }}>
         {plan.kicker}
       </AppText>
@@ -190,8 +191,8 @@ function CampusCard({ plan }: { plan: Plan }) {
     <View
       style={{
         marginTop: space.md,
-        borderRadius: radius.card,
-        backgroundColor: colors.indigo,
+        borderRadius: radius.tile,
+        backgroundColor: colors.card,
         padding: space.xl,
         gap: space.md,
       }}>
@@ -202,7 +203,7 @@ function CampusCard({ plan }: { plan: Plan }) {
             width: 44,
             height: 44,
             borderRadius: 22,
-            backgroundColor: colors.indigoSoft,
+            backgroundColor: colors.accentSoft,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
@@ -214,15 +215,15 @@ function CampusCard({ plan }: { plan: Plan }) {
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-        <AppText variant="hero" color={colors.onIndigo} style={{ fontSize: 40, lineHeight: 46 }}>
+        <AppText variant="hero" color={colors.ink} style={{ fontSize: 40, lineHeight: 46 }}>
           {plan.price}
         </AppText>
-        <AppText variant="caption" color={colors.onIndigoMuted}>
+        <AppText variant="caption" color={colors.muted}>
           / {plan.period}
         </AppText>
       </View>
 
-      <AppText variant="body" color={colors.onIndigoMuted} style={{ lineHeight: 22 }}>
+      <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
         {plan.blurb}
       </AppText>
 
@@ -232,7 +233,7 @@ function CampusCard({ plan }: { plan: Plan }) {
             <View style={{ paddingTop: 3 }}>
               <Check size={15} color={colors.score} strokeWidth={2.4} />
             </View>
-            <AppText variant="body" color={colors.onIndigo} style={{ flex: 1, lineHeight: 22 }}>
+            <AppText variant="body" color={colors.ink} style={{ flex: 1, lineHeight: 22 }}>
               {f}
             </AppText>
           </View>
@@ -250,19 +251,19 @@ function CampusCard({ plan }: { plan: Plan }) {
           paddingHorizontal: space.xl,
           borderRadius: radius.pill,
           borderWidth: 1,
-          borderColor: colors.onIndigoMuted,
+          borderColor: colors.outline,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.sm,
           opacity: pressed ? 0.7 : 1,
         })}>
-        <AppText variant="heading" color={colors.onIndigo} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>
+        <AppText variant="heading" color={colors.ink} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>
           {plan.cta}
         </AppText>
-        <ArrowRight size={17} color={colors.onIndigo} strokeWidth={2.2} />
+        <ArrowRight size={17} color={colors.ink} strokeWidth={2.2} />
       </Pressable>
 
-      <AppText variant="caption" color={colors.onIndigoMuted} style={{ lineHeight: 19, marginTop: space.xs }}>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19, marginTop: space.xs }}>
         A university never sees one student&rsquo;s readings. Any reporting is aggregate, and only
         where that has been agreed separately.
       </AppText>

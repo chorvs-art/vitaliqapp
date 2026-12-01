@@ -33,6 +33,13 @@ const variants = {
     lineHeight: 46,
     letterSpacing: -1.4,
   },
+  /** The title of a tab's root screen ("Health", "Metrics"). Pushed screens keep `title`. */
+  screenTitle: {
+    fontFamily: fonts.displaySemibold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.9,
+  },
   title: {
     fontFamily: fonts.displaySemibold,
     fontSize: 26,

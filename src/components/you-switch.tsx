@@ -42,7 +42,7 @@ export function YouSwitch({ active }: { active: Section }) {
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radius.pill,
-              backgroundColor: on ? colors.paper : 'transparent',
+              backgroundColor: on ? colors.card : 'transparent',
               borderWidth: on ? 1 : 0,
               borderColor: colors.outline,
             }}>

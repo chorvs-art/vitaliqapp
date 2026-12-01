@@ -8,7 +8,7 @@ import { RELIABILITY_LABEL, SAFETY, type Reliability } from '@/data/sample';
 import { useColors } from '@/state/theme';
 
 /**
- * The boundary line. Anywhere Vitaliq interprets a reading rather than just showing it,
+ * The boundary line. Anywhere VitaliQ interprets a reading rather than just showing it,
  * this says what the app is and is not. Plain text under a rule, not a coloured warning
  * box: a banner that looks like an alert gets tuned out, and this needs to be read.
  */

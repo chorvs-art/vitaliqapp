@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Vitaliq",
+    "name": "VitaliQ",
     "slug": "vitaliqapp",
     "owner": "maswehttams-team",
     "version": "1.0.0",
@@ -54,7 +54,8 @@
         }
       ],
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,

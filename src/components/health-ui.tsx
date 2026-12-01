@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { ChevronDown, RotateCw } from 'lucide-react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { Divider, SectionLabel } from '@/components/ui/screen';
+import { Button } from '@/components/ui/button';
+import { Disclosure } from '@/components/ui/disclosure';
+import { Card, Divider, SectionLabel } from '@/components/ui/screen';
 import { Sparkline } from '@/components/ui/sparkline';
-import { fonts, HAIRLINE, PAGE_X, radius, space } from '@/constants/theme';
+import { fonts, HAIRLINE, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { experienceLabel, livePhaseMessage, metricRows, type MetricRowModel } from '@/health/dashboard';
 import { evidenceHref } from '@/health/evidence';
 import { readingFreshness } from '@/health/freshness';
@@ -16,40 +18,47 @@ import { citation } from '@/health/interpretation/references';
 import type { Interpretation } from '@/health/interpretation/types';
 import type { ExperienceMode, LiveResult } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
-import { useColors } from '@/state/theme';
+import { useColors, useTheme } from '@/state/theme';
 
 /**
  * Shared pieces for screens that show health results. Everything here renders fields of the
  * real Task 03 / Task 04 reports, never sample data.
  */
 
-/** Which data the screen is showing. Always visible, so no mode can be mistaken for another. */
+/**
+ * Which data the screen is showing: a compact pill with the mode label, and the note under it.
+ * Always visible, so no mode can be mistaken for another. The label and note are never shortened
+ * or folded away; only their styling is quiet. The pill and note are one accessible element, and
+ * the Change button stays a separate one so it remains reachable.
+ */
 export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; note?: string | null; onChange?: () => void }) {
-  const colors = useColors();
+  const { colors, scheme } = useTheme();
   const demo = mode !== 'live';
+  const tint = demo ? colors.accentText : colors.good;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${experienceLabel(mode)}${note ? `. ${note}` : ''}`}
-      style={{
-        marginHorizontal: PAGE_X,
-        marginTop: space.lg,
-        paddingHorizontal: space.lg,
-        paddingVertical: space.md,
-        borderRadius: radius.card,
-        borderWidth: HAIRLINE,
-        borderColor: demo ? colors.accent : colors.hairline,
-        backgroundColor: demo ? colors.accentSoft : colors.elevated,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-      }}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="label" caps color={demo ? colors.accentText : colors.good} style={{ fontFamily: fonts.semibold }}>
-          {experienceLabel(mode)}
-        </AppText>
+    <View style={{ marginHorizontal: PAGE_X, marginTop: space.lg, flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
+      <View accessible accessibilityLabel={`${experienceLabel(mode)}${note ? `. ${note}` : ''}`} style={{ flex: 1, gap: space.xs }}>
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.sm,
+            minHeight: 32,
+            paddingHorizontal: space.md,
+            paddingVertical: 6,
+            borderRadius: radius.pill,
+            borderWidth: HAIRLINE,
+            borderColor: demo ? colors.accent : scheme === 'light' ? colors.hairline : 'transparent',
+            backgroundColor: demo ? colors.accentSoft : colors.card,
+          }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />
+          <AppText variant="label" caps color={tint} style={{ fontFamily: fonts.semibold, flexShrink: 1 }}>
+            {experienceLabel(mode)}
+          </AppText>
+        </View>
         {note ? (
-          <AppText variant="caption" color={colors.muted} style={{ lineHeight: 18 }}>
+          <AppText variant="stamp" color={colors.muted} style={{ paddingHorizontal: space.xs }}>
             {note}
           </AppText>
         ) : null}
@@ -86,7 +95,7 @@ function FreshnessLine({ read }: { read: HealthReadReport }) {
   return (
     <AppText
       variant="stamp"
-      color={f.stale ? colors.warn : colors.onIndigoMuted}
+      color={f.stale ? colors.warn : colors.muted}
       style={{ lineHeight: 19 }}
       accessibilityRole={f.stale ? 'alert' : undefined}>
       {f.text}
@@ -94,12 +103,46 @@ function FreshnessLine({ read }: { read: HealthReadReport }) {
   );
 }
 
-/** Live status with the only action that may request permissions: a button press. */
-export function LiveStatusCard({ live }: { live: LiveResult | null }) {
+/**
+ * Live status with the only action that may request permissions: a button press.
+ *
+ * `compactWhenReady` folds the card into one line ("Read … · Read again") once the phase is
+ * `ready`, for Health where the readings themselves are on screen. Every other phase keeps the
+ * full card, and the freshness line (with its stale alert) always shows.
+ */
+export function LiveStatusCard({ live, compactWhenReady = false }: { live: LiveResult | null; compactWhenReady?: boolean }) {
   const colors = useColors();
   const { requestAccess, refresh, busy } = useHealthData();
   const msg = livePhaseMessage(live);
   const phase = live?.phase ?? 'loading';
+  if (compactWhenReady && phase === 'ready' && live?.read) {
+    return (
+      <View style={{ marginHorizontal: PAGE_X, marginTop: space.lg, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <AppText variant="stamp" color={colors.muted} style={{ flex: 1 }}>
+            Read {new Date(live.read.readAt).toLocaleString()} · last 30 days
+          </AppText>
+          <Pressable
+            role="button"
+            aria-label="Read again"
+            aria-disabled={busy}
+            disabled={busy}
+            onPress={refresh}
+            style={({ pressed }) => ({
+              width: TOUCH,
+              height: TOUCH,
+              marginRight: -10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: busy ? 0.45 : pressed ? 0.6 : 1,
+            })}>
+            {busy ? <ActivityIndicator size="small" color={colors.muted} /> : <RotateCw size={18} color={colors.link} strokeWidth={2} />}
+          </Pressable>
+        </View>
+        <FreshnessLine read={live.read} />
+      </View>
+    );
+  }
   const action =
     phase === 'permission-required'
       ? { label: 'Grant read access', run: requestAccess }
@@ -107,43 +150,30 @@ export function LiveStatusCard({ live }: { live: LiveResult | null }) {
         ? { label: 'Read again', run: refresh }
         : null;
   return (
-    <View
+    <Card
       accessible={!action}
       accessibilityLiveRegion="polite"
-      style={{ marginHorizontal: PAGE_X, marginTop: space.lg, padding: space.xl, borderRadius: radius.card, backgroundColor: colors.indigo, gap: space.sm }}>
-      <AppText variant="heading" color={colors.onIndigo}>
-        {msg.title}
-      </AppText>
-      <AppText variant="caption" color={colors.onIndigoMuted} style={{ lineHeight: 19 }}>
+      style={{ marginHorizontal: PAGE_X, marginTop: space.lg, padding: space.xl, gap: space.sm }}>
+      <AppText variant="heading">{msg.title}</AppText>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
         {msg.body}
       </AppText>
       {live?.read ? (
-        <AppText variant="stamp" color={colors.onIndigoMuted}>
+        <AppText variant="stamp" color={colors.muted}>
           Read {new Date(live.read.readAt).toLocaleString()} · last 30 days
         </AppText>
       ) : null}
       {live?.read ? <FreshnessLine read={live.read} /> : null}
       {action ? (
-        <Pressable
-          role="button"
-          aria-label={action.label}
-          disabled={busy}
+        <Button
+          label={busy ? 'Working…' : action.label}
+          accessibilityLabel={action.label}
+          busy={busy}
           onPress={action.run}
-          style={({ pressed }) => ({
-            marginTop: space.sm,
-            height: 48,
-            borderRadius: radius.pill,
-            backgroundColor: colors.buttonOnIndigo,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: busy ? 0.5 : pressed ? 0.85 : 1,
-          })}>
-          <AppText variant="bodyStrong" color={colors.buttonOnIndigoText}>
-            {busy ? 'Working…' : action.label}
-          </AppText>
-        </Pressable>
+          style={{ marginTop: space.sm }}
+        />
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -155,13 +185,19 @@ const KIND: Record<Interpretation['kind'], string> = {
   no_findings: 'No findings',
 };
 
-/** One Task 04 interpretation. Withheld items show only that they are unavailable. */
-export function InterpretationCard({ item: i }: { item: Interpretation }) {
+/**
+ * One Task 04 interpretation. Withheld items show only that they are unavailable.
+ *
+ * `compact` shows just the kind and title, and the rest opens from that header: the Health screen
+ * lists findings at a glance and the reader opens the one they care about. Every field is still
+ * there one tap down, and the explanation and limitations one tap further.
+ */
+export function InterpretationCard({ item: i, compact = false }: { item: Interpretation; compact?: boolean }) {
   const colors = useColors();
-  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(!compact);
   if (i.status === 'withheld') {
     return (
-      <Card>
+      <Card style={{ gap: 2 }}>
         <AppText variant="label" caps color={colors.accentText}>
           Explanation unavailable
         </AppText>
@@ -172,62 +208,63 @@ export function InterpretationCard({ item: i }: { item: Interpretation }) {
     );
   }
   const finding = i.kind === 'deviation' || i.kind === 'co_occurrence';
-  return (
-    <Card>
+  const heading = (
+    <>
       <AppText variant="label" caps color={finding ? colors.accentText : colors.muted} style={{ fontFamily: fonts.semibold }}>
         {KIND[i.kind]}
       </AppText>
       <AppText variant="bodyStrong" style={{ marginTop: 2 }}>
         {i.title}
       </AppText>
-      <AppText variant="caption" style={{ lineHeight: 19 }}>
-        {i.summary}
-      </AppText>
-      {i.comparison ? <Field label="Compared with your baseline" text={i.comparison} /> : null}
-      {i.persistenceText ? <Field label="Persistence" text={i.persistenceText} /> : null}
-      <Pressable
-        role="button"
-        aria-expanded={open}
-        aria-label={open ? 'Hide explanation and limitations' : 'Show explanation and limitations'}
-        onPress={() => setOpen((v) => !v)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space.sm, minHeight: 32 }}>
-        <AppText variant="captionStrong" color={colors.link}>
-          {open ? 'Hide' : 'What this means and its limits'}
-        </AppText>
-        <ChevronDown size={14} color={colors.link} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
-      </Pressable>
-      {open ? (
-        <View style={{ gap: space.xs }}>
-          {i.whatChanged && i.whatChanged !== i.summary ? <Field label="What changed" text={i.whatChanged} /> : null}
-          <Field label="What you should understand" text={i.understand} />
-          {i.limitations.length ? <Field label="Limitations" text={i.limitations.join(' ')} /> : null}
-          {i.dataQuality.length ? <Field label="Data quality" text={i.dataQuality.map((w) => w.message).join(' ')} /> : null}
-          {i.sources.length ? (
-            <Field label="Source" text={[...new Set(i.sources.map((s) => `${s.provenanceLabel}${s.origins.length ? ` (${s.origins.join(', ')})` : ''}`))].join('; ')} />
-          ) : null}
-        </View>
-      ) : null}
-      {i.referenceIds.length ? (
+    </>
+  );
+  return (
+    <Card style={{ gap: 2 }}>
+      {compact ? (
         <Pressable
-          role="link"
-          aria-label={`Open the research behind this: ${i.referenceIds.map(citation).join(', ')}`}
-          onPress={() => router.navigate(evidenceHref(i.referenceIds))}
-          style={{ marginTop: space.sm, minHeight: 32, justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={colors.link}>
-            Research context: {i.referenceIds.map(citation).join(', ')} →
-          </AppText>
+          role="button"
+          aria-expanded={expanded}
+          aria-label={`${KIND[i.kind]}. ${i.title}. ${expanded ? 'Hide summary' : 'Show summary'}`}
+          onPress={() => setExpanded((v) => !v)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+          <View style={{ flex: 1, gap: 2 }}>{heading}</View>
+          <ChevronDown size={18} color={colors.muted} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
         </Pressable>
+      ) : (
+        heading
+      )}
+      {expanded ? (
+        <>
+          <AppText variant="caption" style={{ lineHeight: 19, marginTop: compact ? space.xs : 0 }}>
+            {i.summary}
+          </AppText>
+          {i.comparison ? <Field label="Compared with your baseline" text={i.comparison} /> : null}
+          {i.persistenceText ? <Field label="Persistence" text={i.persistenceText} /> : null}
+          <Disclosure
+            label="What this means and its limits"
+            accessibilityLabel={{ closed: 'Show explanation and limitations', open: 'Hide explanation and limitations' }}>
+            {i.whatChanged && i.whatChanged !== i.summary ? <Field label="What changed" text={i.whatChanged} /> : null}
+            <Field label="What you should understand" text={i.understand} />
+            {i.limitations.length ? <Field label="Limitations" text={i.limitations.join(' ')} /> : null}
+            {i.dataQuality.length ? <Field label="Data quality" text={i.dataQuality.map((w) => w.message).join(' ')} /> : null}
+            {i.sources.length ? (
+              <Field label="Source" text={[...new Set(i.sources.map((s) => `${s.provenanceLabel}${s.origins.length ? ` (${s.origins.join(', ')})` : ''}`))].join('; ')} />
+            ) : null}
+          </Disclosure>
+          {i.referenceIds.length ? (
+            <Pressable
+              role="link"
+              aria-label={`Open the research behind this: ${i.referenceIds.map(citation).join(', ')}`}
+              onPress={() => router.navigate(evidenceHref(i.referenceIds))}
+              style={{ minHeight: 44, justifyContent: 'center' }}>
+              <AppText variant="captionStrong" color={colors.link}>
+                Research context: {i.referenceIds.map(citation).join(', ')} →
+              </AppText>
+            </Pressable>
+          ) : null}
+        </>
       ) : null}
     </Card>
-  );
-}
-
-function Card({ children }: { children: ReactNode }) {
-  const colors = useColors();
-  return (
-    <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: HAIRLINE, borderColor: colors.hairline, backgroundColor: colors.elevated, gap: 2 }}>
-      {children}
-    </View>
   );
 }
 
@@ -244,12 +281,12 @@ function Field({ label, text }: { label: string; text: string }) {
 }
 
 /** Interpretations in Task 04 order: co-occurrences, deviations, no findings, baseline states. */
-export function InterpretationList({ items, limit }: { items: Interpretation[]; limit?: number }) {
+export function InterpretationList({ items, limit, compact }: { items: Interpretation[]; limit?: number; compact?: boolean }) {
   const shown = typeof limit === 'number' ? items.slice(0, limit) : items;
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.lg, gap: space.md }}>
       {shown.map((i) => (
-        <InterpretationCard key={i.id} item={i} />
+        <InterpretationCard key={i.id} item={i} compact={compact} />
       ))}
     </View>
   );

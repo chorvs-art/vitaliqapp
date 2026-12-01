@@ -14,7 +14,7 @@ import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 /**
- * What the interpretations rest on. Vitaliq reads several wearable readings together and
+ * What the interpretations rest on. VitaliQ reads several wearable readings together and
  * says what changed, so it owes the student the studies behind that and the limits on them.
  */
 export default function EvidenceScreen() {
@@ -30,7 +30,7 @@ export default function EvidenceScreen() {
       header={
         <SubScreenHeader
           title="What this is based on"
-          subtitle="Vitaliq reads your own history first. Where it leans on published research, here it is."
+          subtitle="VitaliQ reads your own history first. Where it leans on published research, here it is."
           fallback="/insights"
         />
       }>
@@ -39,17 +39,17 @@ export default function EvidenceScreen() {
           marginHorizontal: PAGE_X,
           marginTop: space.xxl,
           padding: space.xl,
-          borderRadius: radius.card,
-          backgroundColor: colors.indigo,
+          borderRadius: radius.tile,
+          backgroundColor: colors.card,
           gap: space.md,
         }}>
-        <AppText variant="label" caps color={colors.accentOnIndigo} style={{ fontFamily: fonts.semibold }}>
+        <AppText variant="label" caps color={colors.accentText} style={{ fontFamily: fonts.semibold }}>
           The boundary
         </AppText>
-        <AppText variant="body" color={colors.onIndigo} style={{ lineHeight: 24 }}>
+        <AppText variant="body" color={colors.ink} style={{ lineHeight: 24 }}>
           {SAFETY.long}
         </AppText>
-        <AppText variant="bodyStrong" color={colors.accentOnIndigo} style={{ lineHeight: 22 }}>
+        <AppText variant="bodyStrong" color={colors.accentText} style={{ lineHeight: 22 }}>
           {SAFETY.urgent}
         </AppText>
       </View>
@@ -106,7 +106,7 @@ function CuratedReferenceCard({ reference: r }: { reference: EvidenceReference }
   const colors = useColors();
   const open = () => WebBrowser.openBrowserAsync(r.url).catch(() => {});
   return (
-    <View style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, padding: space.xl, gap: space.sm }}>
+    <View style={{ borderRadius: radius.tile, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card, padding: space.xl, gap: space.sm }}>
       <AppText variant="label" caps color={colors.muted}>
         {r.id} · {citation(r.id)}
       </AppText>
@@ -159,11 +159,11 @@ function SampleReadingNotes() {
         <SectionLabel>How to read your numbers</SectionLabel>
         <View style={{ marginTop: space.md, gap: space.lg }}>
           <Point title="Your normal, not a chart's normal">
-            Every reading is judged against the band Vitaliq learned from your own last six weeks.
+            Every reading is judged against the band VitaliQ learned from your own last six weeks.
             A healthy resting heart rate for you is not the same as for anyone else.
           </Point>
           <Point title="One reading proves nothing">
-            Vitaliq only calls a pattern when several readings move together and hold for days.
+            VitaliQ only calls a pattern when several readings move together and hold for days.
             A single odd morning is almost always the sensor or the night, not you.
           </Point>
           <Point title="Some readings are rougher than others">
@@ -172,7 +172,7 @@ function SampleReadingNotes() {
           </Point>
           <Point title="Association is not cause">
             Research can show that short sleep and higher stress turn up together in students.
-            It cannot show that one caused the other, and neither can Vitaliq.
+            It cannot show that one caused the other, and neither can VitaliQ.
           </Point>
         </View>
       </View>
@@ -200,9 +200,10 @@ function ReferenceCard({ reference }: { reference: Reference }) {
   return (
     <View
       style={{
-        borderRadius: radius.card,
+        borderRadius: radius.tile,
         borderWidth: 1,
         borderColor: colors.hairline,
+        backgroundColor: colors.card,
         padding: space.xl,
         gap: space.sm,
       }}>

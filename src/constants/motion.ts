@@ -2,7 +2,7 @@
  * Motion tokens. Like the colour and type tokens, nothing animates on a number written
  * at the call site - duration, distance and stagger all come from here.
  *
- * The rule this file encodes: motion in Vitaliq explains a change, it does not decorate.
+ * The rule this file encodes: motion in VitaliQ explains a change, it does not decorate.
  * A block rises as it arrives so the eye knows where the screen starts and in what order
  * to read it; a row presses in so a tap feels answered; a bar grows so you can see it is
  * a measurement being drawn rather than an image. Nothing loops, nothing bounces, and

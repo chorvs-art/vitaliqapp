@@ -1,15 +1,15 @@
 import { router, type Href } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { Bell, BookOpen, ChevronRight, CreditCard, Database, Settings, Users, Watch, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { ProfileHeader } from '@/components/profile-header';
 import { YouSwitch } from '@/components/you-switch';
 import { AppText } from '@/components/ui/app-text';
-import { VitaliqMark } from '@/components/ui/logo';
-import { Reveal } from '@/components/ui/motion';
-import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
+import { IconBadge } from '@/components/ui/icon-badge';
+import { PressScale, Reveal } from '@/components/ui/motion';
+import { Card, Divider, Screen, SectionTitle } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
-import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { fonts, PAGE_X, space, TOUCH } from '@/constants/theme';
 import { ALERTS, SOURCES, WATCH } from '@/data/sample';
 import { liveStatusShort } from '@/health/dashboard';
 import { useHealthData } from '@/state/health-data';
@@ -19,7 +19,6 @@ import { useColors } from '@/state/theme';
 export default function YouScreen() {
   const { mode, active } = useHealthData();
   const sample = mode === 'sample-preview';
-
 
   return (
     <Screen
@@ -33,12 +32,13 @@ export default function YouScreen() {
         <WatchCard sample={sample} />
       </Reveal>
 
-      <Reveal index={1} style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-        <SectionLabel>Your account</SectionLabel>
-        <View style={{ marginTop: space.sm }}>
-          <LinkRow title="Settings" detail="Appearance, units, preferences" to="/settings" />
-          <LinkRow title="Subscription" detail="Free plan" to="/subscription" />
+      <Reveal index={1} style={{ marginTop: space.xxl }}>
+        <SectionTitle title="Account" />
+        <Card style={{ marginHorizontal: PAGE_X, paddingVertical: space.xs, gap: 0 }}>
+          <LinkRow Icon={Settings} title="Settings" to="/settings" />
+          <LinkRow Icon={CreditCard} title="Subscription" detail="Free plan" to="/subscription" />
           <LinkRow
+            Icon={Database}
             title="Your data sources"
             detail={
               sample
@@ -50,12 +50,13 @@ export default function YouScreen() {
             to="/connect"
           />
           <LinkRow
+            Icon={Bell}
             title="Notifications"
             detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread` : 'None from your data yet'}
             to="/alerts"
           />
-          <LinkRow title="What this is based on" detail="Research and limits" to="/evidence" />
-        </View>
+          <LinkRow Icon={BookOpen} title="What this is based on" detail="Research and limits" to="/evidence" last />
+        </Card>
       </Reveal>
 
       <Reveal index={2}>
@@ -65,90 +66,79 @@ export default function YouScreen() {
   );
 }
 
-function LinkRow({ title, detail, to }: { title: string; detail: string; to: Href }) {
+/** One row of the grouped account card: icon, title, a short status, chevron. */
+function LinkRow({ Icon, title, detail, to, last }: { Icon: LucideIcon; title: string; detail?: string; to: Href; last?: boolean }) {
   const colors = useColors();
   return (
     <View>
       <Pressable
         role="link"
-        aria-label={`${title}, ${detail}`}
+        aria-label={detail ? `${title}, ${detail}` : title}
         onPress={() => router.navigate(to)}
         style={({ pressed }) => ({
-          minHeight: 64,
+          minHeight: 60,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
           gap: space.md,
           opacity: pressed ? 0.6 : 1,
         })}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <AppText variant="caption" color={colors.muted}>
-            {detail}
-          </AppText>
-          <ChevronRight size={16} color={colors.muted} />
+        <IconBadge Icon={Icon} color={colors.chipFill} glyph={colors.ink} size={32} />
+        {/* Detail sits under the title, not beside it: live statuses such as
+            "Health Connect: 7 of 7 record types granted" are long enough to crush a side-by-side title. */}
+        <View style={{ flex: 1, gap: 2, paddingVertical: space.sm }}>
+          <AppText variant="bodyStrong">{title}</AppText>
+          {detail ? (
+            <AppText variant="caption" color={colors.muted}>
+              {detail}
+            </AppText>
+          ) : null}
         </View>
+        <ChevronRight size={16} color={colors.muted} />
       </Pressable>
-      <Divider />
+      {last ? null : <Divider inset={32 + space.md} />}
     </View>
   );
 }
-
 
 function WatchCard({ sample }: { sample: boolean }) {
   const colors = useColors();
   // The watch is not connected in this build, so no sync or battery claim is made outside sample preview.
   const status = sample ? WATCH.status : 'Watch face preview · not connected';
   return (
-    <Pressable
+    <PressScale
       role="link"
       aria-label={`${WATCH.name}. ${status}. Preview watch faces`}
       onPress={() => router.navigate('/watch')}
-      style={({ pressed }) => ({
-        opacity: pressed ? 0.85 : 1,
-        marginHorizontal: PAGE_X,
-        marginTop: space.xxl,
-        paddingVertical: space.xl,
-        paddingHorizontal: space.xl,
-        borderRadius: radius.card,
-        backgroundColor: colors.indigo,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-      })}>
-      <VitaliqMark width={52} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-          <AppText variant="heading" color={colors.onIndigo} style={{ fontFamily: fonts.bold }}>
-            {WATCH.name}
+      style={{ marginHorizontal: PAGE_X, marginTop: space.xxl }}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg }}>
+        <IconBadge Icon={Watch} color={colors.accent} glyph={colors.onIndigo} size={44} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+            <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
+              {WATCH.name}
+            </AppText>
+            {/* No watch is connected outside sample preview, so it cannot be "on wrist". */}
+            {sample ? <OnWrist /> : null}
+          </View>
+          <AppText variant="stamp" color={colors.muted}>
+            {status}
           </AppText>
-          {/* No watch is connected outside sample preview, so it cannot be "on wrist". */}
-          {sample ? <OnWrist /> : null}
         </View>
-        <AppText variant="caption" color={colors.onIndigoMuted}>
-          {status}
-        </AppText>
-      </View>
-    </Pressable>
+        <ChevronRight size={18} color={colors.muted} />
+      </Card>
+    </PressScale>
   );
 }
 
 function OnWrist() {
   const colors = useColors();
   return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <View
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: colors.goodBright,
-          }}
-        />
-        <AppText variant="label" caps color={colors.goodBright} style={{ fontSize: 11, fontFamily: fonts.semibold }}>
-          On wrist
-        </AppText>
-      </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.good }} />
+      <AppText variant="label" caps color={colors.good} style={{ fontFamily: fonts.semibold }}>
+        On wrist
+      </AppText>
+    </View>
   );
 }
 
@@ -160,16 +150,14 @@ function FamilyCard({ sample }: { sample: boolean }) {
   const colors = useColors();
   const { familyMonitoring, set } = useAppState();
   return (
-    <View
+    <Card
       style={{
         marginHorizontal: PAGE_X,
-        marginTop: space.section,
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.hairline,
+        marginTop: space.xxl,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingRight: space.xl,
+        padding: 0,
+        paddingRight: space.lg,
       }}>
       <Pressable
         role="link"
@@ -180,30 +168,25 @@ function FamilyCard({ sample }: { sample: boolean }) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.md,
-          paddingVertical: space.xl,
-          paddingLeft: space.xl,
-          paddingRight: space.md,
+          minHeight: TOUCH + 28,
+          padding: space.lg,
           opacity: pressed ? 0.6 : 1,
         })}>
-        <VitaliqMark width={48} />
-        <View style={{ flex: 1, gap: 4 }}>
+        <IconBadge Icon={Users} color={colors.accent} glyph={colors.onIndigo} size={44} />
+        <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
             Family Health Monitoring
           </AppText>
-          <AppText variant="caption" color={colors.muted}>
+          <AppText variant="stamp" color={colors.muted}>
             Share only what you pick
           </AppText>
         </View>
       </Pressable>
       {sample ? (
-        <Toggle
-          label="Family Health Monitoring"
-          value={familyMonitoring}
-          onValueChange={(v) => set('familyMonitoring', v)}
-        />
+        <Toggle label="Family Health Monitoring" value={familyMonitoring} onValueChange={(v) => set('familyMonitoring', v)} />
       ) : (
-        <ChevronRight size={20} color={colors.ink} />
+        <ChevronRight size={18} color={colors.muted} />
       )}
-    </View>
+    </Card>
   );
 }

@@ -184,13 +184,13 @@ function ProviderRow({
                         minHeight: 48,
                         borderRadius: radius.pill,
                         borderWidth: 1,
-                        borderColor: colors.indigo,
-                        backgroundColor: filled ? colors.indigo : 'transparent',
+                        borderColor: colors.accent,
+                        backgroundColor: filled ? colors.accent : 'transparent',
                         alignItems: 'center',
                         justifyContent: 'center',
                         opacity: busy || needsReading ? 0.4 : pressed ? 0.7 : 1,
                       })}>
-                      <AppText variant="captionStrong" color={filled ? colors.onIndigo : colors.indigo}>
+                      <AppText variant="captionStrong" color={filled ? colors.onIndigo : colors.accentText}>
                         {busy ? 'Saving…' : label}
                       </AppText>
                     </Pressable>

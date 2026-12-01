@@ -160,7 +160,7 @@ export async function exportHealthData(
     }
 
     await Sharing.shareAsync(file.uri, {
-      dialogTitle: 'Export your Vitaliq readings',
+      dialogTitle: 'Export your VitaliQ readings',
       // Android only for the intent type; on iOS a mimeType can append a second
       // extension, so the dialog title carries the meaning instead.
       mimeType: 'text/csv',

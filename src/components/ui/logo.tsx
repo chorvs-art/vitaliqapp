@@ -11,7 +11,7 @@ export function VitaliqMark({ width = 40 }: { width?: number }) {
   const id = useId().replace(/:/g, '');
   const height = (width * 480) / 900;
   return (
-    <Svg width={width} height={height} viewBox="0 0 900 480" accessibilityLabel="Vitaliq" role="img">
+    <Svg width={width} height={height} viewBox="0 0 900 480" accessibilityLabel="VitaliQ" role="img">
       <Defs>
         <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="860" y2="0">
           <Stop offset="0" stopColor={logoGradient[0]} />
@@ -42,7 +42,7 @@ export function VitaliqMark({ width = 40 }: { width?: number }) {
 export function Wordmark({ size = 34 }: { size?: number }) {
   const colors = useColors();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline' }} accessibilityLabel="Vitaliq" accessible>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline' }} accessibilityLabel="VitaliQ" accessible>
       <AppText
         color={colors.accentOnIndigo}
         style={{

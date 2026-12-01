@@ -78,7 +78,7 @@ export default function SettingsScreen() {
     if (!analysis) {
       Alert.alert(
         'Nothing to export yet',
-        'Vitaliq has not analysed any of your readings yet. Connect a source, or switch to a demonstration mode to see the format.',
+        'VitaliQ has not analysed any of your readings yet. Connect a source, or switch to a demonstration mode to see the format.',
       );
       return;
     }
@@ -128,7 +128,7 @@ export default function SettingsScreen() {
     if (!supabaseConfigured || auth.status !== 'signed-in') {
       Alert.alert(
         'No account to delete',
-        'This phone has no Vitaliq account. Your health readings remain in your connected health provider. Removing VITALIQ does not delete records stored in Health Connect.',
+        'This phone has no VitaliQ account. Your health readings remain in your connected health provider. Removing VITALIQ does not delete records stored in Health Connect.',
       );
       return;
     }
@@ -307,14 +307,14 @@ export default function SettingsScreen() {
             onPress={() =>
               Alert.alert(
                 'English only for now',
-                'Filipino and Cebuano are planned. Nothing in Vitaliq is translated yet, so switching would only change the label.',
+                'Filipino and Cebuano are planned. Nothing in VitaliQ is translated yet, so switching would only change the label.',
               )
             }
           />
           <Row
             icon={Sparkles}
             title="Replay the introduction"
-            detail="How Vitaliq reads your data"
+            detail="How VitaliQ reads your data"
             onPress={() => {
               app.replayOnboarding();
               router.replace('/welcome');
@@ -350,7 +350,7 @@ export default function SettingsScreen() {
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
         <AppText variant="caption" color={colors.muted}>
-          Vitaliq 1.0.0 · sample data
+          VitaliQ 1.0.0 · sample data
         </AppText>
       </View>
     </Screen>

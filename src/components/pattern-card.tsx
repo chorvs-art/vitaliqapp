@@ -9,7 +9,7 @@ import { Divider } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, HAIRLINE, PAGE_X, radius, space } from '@/constants/theme';
 import { type Pattern, type PatternChange } from '@/data/sample';
-import { useColors } from '@/state/theme';
+import { useColors, useTheme } from '@/state/theme';
 
 /**
  * Several readings drifting from their personal normal at the same time.
@@ -19,7 +19,7 @@ import { useColors } from '@/state/theme';
  * The rail is read from a centre tick: left of it means below normal, right means above.
  */
 export function PatternCard({ pattern }: { pattern: Pattern | null }) {
-  const colors = useColors();
+  const { colors, scheme } = useTheme();
   const [open, setOpen] = useState(false);
 
   if (!pattern) return <NothingUnusual />;
@@ -29,11 +29,11 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
       layout={LinearTransition.duration(duration.base)}
       style={{
         marginHorizontal: PAGE_X,
-        marginTop: space.section,
-        borderRadius: radius.card,
+        marginTop: space.md,
+        borderRadius: radius.tile,
         borderWidth: HAIRLINE,
-        borderColor: colors.hairline,
-        backgroundColor: colors.elevated,
+        borderColor: scheme === 'light' ? colors.hairline : 'transparent',
+        backgroundColor: colors.card,
         overflow: 'hidden',
       }}>
       <View style={{ padding: space.xl, gap: space.xs }}>
@@ -128,16 +128,17 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
  * every reading is normal or healthy, only that none moved together enough to count.
  */
 function NothingUnusual() {
-  const colors = useColors();
+  const { colors, scheme } = useTheme();
   return (
     <View
       style={{
         marginHorizontal: PAGE_X,
-        marginTop: space.section,
-        paddingVertical: space.xl,
-        borderTopWidth: HAIRLINE,
-        borderBottomWidth: HAIRLINE,
-        borderColor: colors.hairline,
+        marginTop: space.md,
+        padding: space.xl,
+        borderRadius: radius.tile,
+        borderWidth: HAIRLINE,
+        borderColor: scheme === 'light' ? colors.hairline : 'transparent',
+        backgroundColor: colors.card,
         gap: space.sm,
       }}>
       <AppText variant="label" caps color={colors.good} style={{ fontFamily: fonts.semibold }}>
@@ -145,7 +146,7 @@ function NothingUnusual() {
       </AppText>
       <AppText variant="body" style={{ lineHeight: 23 }}>
         No readings moved together enough to count as a pattern. That is not a judgement that
-        everything is normal or healthy. Vitaliq speaks up when several readings move together
+        everything is normal or healthy. VitaliQ speaks up when several readings move together
         and stay there.
       </AppText>
     </View>

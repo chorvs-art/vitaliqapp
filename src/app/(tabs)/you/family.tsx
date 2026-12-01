@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react-native';
+import { Plus, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -11,8 +11,8 @@ import { YouSwitch } from '@/components/you-switch';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Chip } from '@/components/ui/chip';
-import { VitaliqMark } from '@/components/ui/logo';
-import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
+import { IconBadge } from '@/components/ui/icon-badge';
+import { Card, Divider, Screen } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
@@ -61,26 +61,21 @@ export default function FamilyScreen() {
       <AccountSharing refreshKey={inviteCount} />
       {/* The circle below is the design preview; the section above is the real account data. */}
       <SourceBanner mode="sample-preview" note="The circle below is made up for showing the design. Real sharing is listed above." />
-      <View
+      <Card
         style={{
           marginHorizontal: PAGE_X,
-          marginTop: space.xxl,
-          padding: space.xl,
-          borderRadius: radius.card,
-          backgroundColor: colors.indigo,
+          marginTop: space.lg,
+          padding: space.lg,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space.md,
         }}>
-        <VitaliqMark width={52} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <AppText
-            variant="heading"
-            color={colors.onIndigo}
-            style={{ fontFamily: fonts.bold, fontSize: 16, lineHeight: 22 }}>
+        <IconBadge Icon={Users} color={colors.accent} glyph={colors.onIndigo} size={44} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
             Family Health Monitoring
           </AppText>
-          <AppText variant="caption" color={colors.onIndigoMuted}>
+          <AppText variant="stamp" color={colors.muted}>
             Share only what you pick
           </AppText>
         </View>
@@ -90,11 +85,13 @@ export default function FamilyScreen() {
           onValueChange={(v) => set('familyMonitoring', v)}
           onColor={colors.goodBright}
         />
-      </View>
+      </Card>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-        <SectionLabel>Your circle</SectionLabel>
-        <View style={{ marginTop: space.sm, opacity: familyMonitoring ? 1 : 0.5 }}>
+      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl, gap: space.sm }}>
+        <AppText variant="heading" role="heading" aria-level={2}>
+          Your circle
+        </AppText>
+        <Card style={{ paddingVertical: 0, opacity: familyMonitoring ? 1 : 0.5 }}>
           {FAMILY.map((m) => (
             <MemberRow
               key={m.id}
@@ -105,9 +102,10 @@ export default function FamilyScreen() {
               disabled={!familyMonitoring}
               onEdit={() => setEditing(editing === m.id ? null : m.id)}
               onToggle={(o) => toggleOption(m.id, o)}
+              last={m === FAMILY[FAMILY.length - 1]}
             />
           ))}
-        </View>
+        </Card>
 
         {/* Signed in, codes are listed from the account above; this local list is the preview. */}
         {(status === 'signed-in' ? [] : pending).map((code) => (
@@ -159,7 +157,7 @@ export default function FamilyScreen() {
           aria-label="Invite a family member, or join with a code"
           onPress={() => setInviting(true)}
           style={({ pressed }) => ({
-            marginTop: space.xxl,
+            marginTop: space.lg,
             height: 56,
             borderRadius: radius.pill,
             borderWidth: 1,
@@ -196,6 +194,7 @@ function MemberRow({
   disabled,
   onEdit,
   onToggle,
+  last,
 }: {
   member: FamilyMember;
   sees: string;
@@ -204,6 +203,7 @@ function MemberRow({
   disabled: boolean;
   onEdit: () => void;
   onToggle: (o: Option) => void;
+  last: boolean;
 }) {
   const colors = useColors();
   return (
@@ -292,7 +292,7 @@ function MemberRow({
           ))}
         </Animated.View>
       ) : null}
-      <Divider />
+      {last ? null : <Divider />}
     </Animated.View>
   );
 }

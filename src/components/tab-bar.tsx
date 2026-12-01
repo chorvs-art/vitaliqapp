@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { ChartNoAxesColumn, List, Sparkle, Target, UserRound, type LucideIcon } from 'lucide-react-native';
+import { ChartNoAxesColumn, HeartPulse, List, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,9 +9,8 @@ import { fonts, HAIRLINE } from '@/constants/theme';
 import { useColors } from '@/state/theme';
 
 const TABS: { name: string; label: string; Icon: LucideIcon }[] = [
-  { name: 'index', label: 'Today', Icon: Target },
+  { name: 'index', label: 'Health', Icon: HeartPulse },
   { name: 'metrics', label: 'Metrics', Icon: ChartNoAxesColumn },
-  { name: 'insights', label: 'Insights', Icon: Sparkle },
   { name: 'log', label: 'Log', Icon: List },
   { name: 'you', label: 'You', Icon: UserRound },
 ];
@@ -29,7 +28,7 @@ function TabItem({
 }) {
   const colors = useColors();
   // Active state is a short rule on the bar's own top edge plus the signal colour. No pill,
-  // no fill: the bar is a rule of five, and the rule marks which one you are reading.
+  // no fill: the bar is a rule of four, and the rule marks which one you are reading.
   const tint = focused ? colors.accentText : colors.muted;
   return (
     <Pressable
@@ -75,7 +74,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const [keyboardUp, setKeyboardUp] = useState(false);
 
-  // Hide the bar while typing so the Ask Vitaliq input is not squeezed.
+  // Hide the bar while typing so the Ask VitaliQ input is not squeezed.
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () =>
       setKeyboardUp(true),
@@ -98,7 +97,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       role="tablist"
       style={{
         flexDirection: 'row',
-        backgroundColor: colors.nav,
+        backgroundColor: colors.card,
         borderTopWidth: HAIRLINE,
         borderTopColor: colors.hairline,
         paddingTop: 10,

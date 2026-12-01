@@ -13,7 +13,7 @@ import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 /**
- * Everything Vitaliq has told this student, and what it is allowed to tell them.
+ * Everything VitaliQ has told this student, and what it is allowed to tell them.
  * Health-change alerts sit at the top and cannot be switched off: a notification that
  * something in your body shifted is not a premium feature.
  */
@@ -35,7 +35,7 @@ export default function AlertsScreen() {
         <SubScreenHeader
           title="Notifications"
           subtitle={
-            !sample ? 'What Vitaliq has sent to your account.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
+            !sample ? 'What VitaliQ has sent to your account.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
           }
           fallback="/"
         />
@@ -70,7 +70,7 @@ export default function AlertsScreen() {
       )}
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-        <SectionLabel>What Vitaliq may send</SectionLabel>
+        <SectionLabel>What VitaliQ may send</SectionLabel>
         <View style={{ marginTop: space.sm }}>
           {ALERT_PREFS.map((p) => (
             <View key={p.kind}>

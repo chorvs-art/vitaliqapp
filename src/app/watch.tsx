@@ -111,7 +111,7 @@ export default function WatchScreen() {
               width: i === page ? 18 : 6,
               height: 6,
               borderRadius: 3,
-              backgroundColor: i === page ? colors.indigo : colors.bar,
+              backgroundColor: i === page ? colors.accent : colors.bar,
             }}
           />
         ))}
