@@ -14,6 +14,7 @@ import {
   type HealthMetricKey,
   type HealthReadReport,
   type MetricReadResult,
+  type NormalizedReading,
   type PermissionReport,
   type PermissionState,
 } from './health-data.types';
@@ -27,8 +28,11 @@ import {
   normalizeSkinTemperature,
   normalizeSleep,
   normalizeSteps,
+  phoneSourceOrigins,
   summarize,
+  withPhoneSource,
 } from './normalize';
+import { getCurrentDeviceDataOrigin } from '../../modules/vitaliq-device-source';
 
 /**
  * The library looks up its native module when it is first evaluated, and throws there if the
@@ -234,35 +238,41 @@ function failureStatus(message: string): MetricReadResult['status'] {
   return 'error';
 }
 
-async function readMetric(lib: Library, metric: HealthMetricKey, filter: TimeRangeFilter): Promise<MetricReadResult> {
+async function readMetric(
+  lib: Library,
+  metric: HealthMetricKey,
+  filter: TimeRangeFilter,
+  phoneOrigins: ReadonlySet<string>,
+): Promise<MetricReadResult> {
+  const tag = (rs: NormalizedReading[]) => rs.map((r) => withPhoneSource(r, phoneOrigins));
   switch (metric) {
     case 'restingHeartRate': {
       const { records, truncated } = await readAll(lib, 'RestingHeartRate', filter);
-      return summarize(metric, records.map(normalizeRestingHeartRate), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeRestingHeartRate)), records.length, truncated);
     }
     case 'heartRate': {
       const { records, truncated } = await readAll(lib, 'HeartRate', filter);
-      return summarize(metric, records.map(normalizeHeartRate), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeHeartRate)), records.length, truncated);
     }
     case 'hrvRmssd': {
       const { records, truncated } = await readAll(lib, 'HeartRateVariabilityRmssd', filter);
-      return summarize(metric, records.map(normalizeHrv), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeHrv)), records.length, truncated);
     }
     case 'respiratoryRate': {
       const { records, truncated } = await readAll(lib, 'RespiratoryRate', filter);
-      return summarize(metric, records.map(normalizeRespiratoryRate), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeRespiratoryRate)), records.length, truncated);
     }
     case 'skinTemperature': {
       const { records, truncated } = await readAll(lib, 'SkinTemperature', filter);
-      return summarize(metric, records.flatMap(normalizeSkinTemperature), records.length, truncated);
+      return summarize(metric, tag(records.flatMap(normalizeSkinTemperature)), records.length, truncated);
     }
     case 'sleepSession': {
       const { records, truncated } = await readAll(lib, 'SleepSession', filter);
-      return summarize(metric, records.map(normalizeSleep), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeSleep)), records.length, truncated);
     }
     case 'steps': {
       const { records, truncated } = await readAll(lib, 'Steps', filter);
-      return summarize(metric, records.map(normalizeSteps), records.length, truncated);
+      return summarize(metric, tag(records.map(normalizeSteps)), records.length, truncated);
     }
   }
 }
@@ -313,6 +323,10 @@ export async function readHealthData(states: Record<HealthMetricKey, PermissionS
     loadError = errorMessage(e);
   }
 
+  // Asked once per read, after permissions exist (the call needs a Health Connect read permission).
+  // Null on older Android, an older binary or any failure, and then only the legacy origin counts.
+  const phoneOrigins = phoneSourceOrigins(lib ? await getCurrentDeviceDataOrigin() : null);
+
   for (const m of HEALTH_METRICS) {
     if (states[m] === 'unsupported') {
       metrics[m] = emptyResult(m, 'unsupported');
@@ -322,7 +336,7 @@ export async function readHealthData(states: Record<HealthMetricKey, PermissionS
       metrics[m] = emptyResult(m, 'error', loadError);
     } else {
       try {
-        metrics[m] = await readMetric(lib, m, filter);
+        metrics[m] = await readMetric(lib, m, filter, phoneOrigins);
       } catch (e) {
         const message = errorMessage(e);
         metrics[m] = emptyResult(m, failureStatus(message), message);

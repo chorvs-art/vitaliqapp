@@ -55,8 +55,22 @@ export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; n
         ) : null}
       </View>
       {onChange ? (
-        <Pressable role="button" aria-label="Change data source" onPress={onChange} hitSlop={10}>
-          <AppText variant="captionStrong" color={colors.indigo}>
+        <Pressable
+          role="button"
+          aria-label="Change data source"
+          onPress={onChange}
+          hitSlop={6}
+          style={({ pressed }) => ({
+            minHeight: 32,
+            paddingHorizontal: space.md,
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderColor: colors.link,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.6 : 1,
+          })}>
+          <AppText variant="captionStrong" color={colors.link}>
             Change
           </AppText>
         </Pressable>
@@ -119,12 +133,12 @@ export function LiveStatusCard({ live }: { live: LiveResult | null }) {
             marginTop: space.sm,
             height: 48,
             borderRadius: radius.pill,
-            backgroundColor: colors.paper,
+            backgroundColor: colors.buttonOnIndigo,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: busy ? 0.5 : pressed ? 0.85 : 1,
           })}>
-          <AppText variant="bodyStrong" color={colors.indigo}>
+          <AppText variant="bodyStrong" color={colors.buttonOnIndigoText}>
             {busy ? 'Working…' : action.label}
           </AppText>
         </Pressable>
@@ -177,10 +191,10 @@ export function InterpretationCard({ item: i }: { item: Interpretation }) {
         aria-label={open ? 'Hide explanation and limitations' : 'Show explanation and limitations'}
         onPress={() => setOpen((v) => !v)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space.sm, minHeight: 32 }}>
-        <AppText variant="captionStrong" color={colors.indigo}>
+        <AppText variant="captionStrong" color={colors.link}>
           {open ? 'Hide' : 'What this means and its limits'}
         </AppText>
-        <ChevronDown size={14} color={colors.indigo} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+        <ChevronDown size={14} color={colors.link} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
       </Pressable>
       {open ? (
         <View style={{ gap: space.xs }}>
@@ -199,7 +213,7 @@ export function InterpretationCard({ item: i }: { item: Interpretation }) {
           aria-label={`Open the research behind this: ${i.referenceIds.map(citation).join(', ')}`}
           onPress={() => router.navigate(evidenceHref(i.referenceIds))}
           style={{ marginTop: space.sm, minHeight: 32, justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={colors.indigo}>
+          <AppText variant="captionStrong" color={colors.link}>
             Research context: {i.referenceIds.map(citation).join(', ')} →
           </AppText>
         </Pressable>

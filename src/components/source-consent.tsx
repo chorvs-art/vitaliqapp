@@ -29,7 +29,7 @@ export function SourceConsentSection() {
   useEffect(() => {
     if (!userId) return;
     let alive = true;
-    readConsents(userId).then((r) => {
+    readConsents().then((r) => {
       if (!alive) return;
       if (r.ok) {
         setStates(r.value);
@@ -49,11 +49,11 @@ export function SourceConsentSection() {
     if (!userId) return;
     setBusy(p.provider);
     if (action !== 'grant') {
-      const w = await withdrawConsent(userId, p.provider);
+      const w = await withdrawConsent(p.provider);
       if (!w.ok) setError('Could not withdraw. Nothing was changed. Try again.');
     }
     if (action !== 'withdraw') {
-      const g = await grantConsent(userId, p.provider, p.metrics);
+      const g = await grantConsent(p.provider, p.metrics);
       if (!g.ok) setError('Could not record your agreement. Nothing was stored. Try again.');
     }
     setBusy(null);
@@ -80,7 +80,7 @@ export function SourceConsentSection() {
             {error}
           </AppText>
           <Pressable role="button" aria-label="Try again" onPress={reload} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               Try again
             </AppText>
           </Pressable>
@@ -154,7 +154,7 @@ function ProviderRow({
             aria-label={open ? 'Hide what you are agreeing to' : 'Read what you are agreeing to'}
             onPress={() => setOpen((v) => !v)}
             style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               {open ? 'Hide what you are agreeing to' : 'Read what you are agreeing to'}
             </AppText>
           </Pressable>

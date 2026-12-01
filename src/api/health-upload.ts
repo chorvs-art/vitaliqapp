@@ -46,7 +46,7 @@ export type ContractReading = {
   origin: string | null;
   device: { type: number | null; manufacturer: string | null; model: string | null } | null;
   recording_method: number | null;
-  provenance: 'wearable' | 'unknown';
+  provenance: 'wearable' | 'unknown' | 'phone';
   external_id: null;
   detail: Detail | null;
 };
@@ -63,13 +63,21 @@ const DETAIL_MAP: Partial<Record<HealthMetricKey, Record<string, keyof Detail>>>
 
 const WEARABLE_DEVICE_TYPES = new Set([1, 4, 6, 7]);
 
-export type SkipReason = 'synthetic' | 'manual' | 'unsupported_wearable_claim' | 'aggregate' | 'invalid';
+export type SkipReason =
+  | 'synthetic'
+  | 'manual'
+  | 'unsupported_wearable_claim'
+  | 'phone_source_not_steps'
+  | 'aggregate'
+  | 'invalid';
 
 /** Contract form of one reading, or why it is not sent. Mirrors the server policy order. */
 export function toContractReading(r: NormalizedReading): ContractReading | SkipReason {
   if (r.provenance === 'synthetic') return 'synthetic';
   if (r.provenance === 'manual' || r.recordingMethod === 3) return 'manual';
-  if (r.provenance !== 'wearable' && r.provenance !== 'unknown') return 'aggregate';
+  // The phone's own sensor is accepted for steps only (server rule `phone_source_not_steps`).
+  if (r.provenance === 'phone' && r.metric !== 'steps') return 'phone_source_not_steps';
+  if (r.provenance !== 'wearable' && r.provenance !== 'unknown' && r.provenance !== 'phone') return 'aggregate';
   if (
     r.provenance === 'wearable' &&
     !(r.device?.type != null && WEARABLE_DEVICE_TYPES.has(r.device.type) && (r.recordingMethod === 1 || r.recordingMethod === 2))

@@ -27,6 +27,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { registerDeviceToken, removeDeviceToken } from '@/api/account';
 import type { IntelligenceReport } from '@/health/intelligence/types';
 import type { InterpretationReport } from '@/health/interpretation/types';
 import { supabase } from '@/lib/supabase';
@@ -185,16 +186,31 @@ export async function registerPushToken(userId: string | null): Promise<void> {
     if (!projectId) return; // Without it the call rejects; nothing to do.
 
     const token = await Notifications.getExpoPushTokenAsync({ projectId });
-    const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+    if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
 
-    await supabase
-      .from('push_tokens')
-      .upsert(
-        { user_id: userId, token: token.data, platform, last_seen: new Date().toISOString() },
-        { onConflict: 'token' },
-      );
+    // Through the API (0026): the server ties the token to the signed-in account, and moves it
+    // from any account previously signed in on this phone.
+    await registerDeviceToken(token.data, Platform.OS);
   } catch {
     // Offline, no network permission, or a service outage. Local notifications
     // are unaffected, which is why this is not surfaced.
+  }
+}
+
+/**
+ * Stops server notifications on this device for the signed-in account. Called before signing
+ * out, so the next person on this phone never receives the previous account's alerts.
+ */
+export async function unregisterPushToken(): Promise<void> {
+  if (!supabase || !Device.isDevice) return;
+  try {
+    if ((await getPermission()) !== 'granted') return;
+    const projectId =
+      Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    if (!projectId) return;
+    const token = await Notifications.getExpoPushTokenAsync({ projectId });
+    await removeDeviceToken(token.data);
+  } catch {
+    // Offline: the token moves to the next account that signs in on this phone anyway.
   }
 }

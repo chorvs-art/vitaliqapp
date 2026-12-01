@@ -16,7 +16,14 @@ import {
   type ServerFinding,
   type ServerNotification,
 } from '@/sync/server-results';
-import { findingTitle, freshness, metricName, type HistoryRange, type StreamHistory } from '@/sync/server-results-format';
+import {
+  findingLabel,
+  findingTitle,
+  freshness,
+  metricName,
+  type HistoryRange,
+  type StreamHistory,
+} from '@/sync/server-results-format';
 
 /**
  * Results the nightly server worker stored with the account. Every state is shown honestly:
@@ -82,7 +89,7 @@ function StateLine({ load, empty, onRetry }: { load: Load<unknown>; empty: strin
           Could not reach your account. Nothing is shown in place of it. Check your connection.
         </AppText>
         <Pressable role="button" aria-label="Try again" onPress={onRetry} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={colors.indigo}>
+          <AppText variant="captionStrong" color={colors.link}>
             Try again
           </AppText>
         </Pressable>
@@ -102,11 +109,13 @@ function StateLine({ load, empty, onRetry }: { load: Load<unknown>; empty: strin
 const NOTHING_STORED =
   'Nothing is stored with your account yet. Health readings are not uploaded from this phone in this build, so the server has nothing to analyse.';
 
-function Freshness() {
+function Freshness({ lastRunAt }: { lastRunAt?: string | null }) {
   const colors = useColors();
-  const [run] = useAccountLoad(readLastRun);
-  if (run.state !== 'ready') return null;
-  const f = freshness(run.value, new Date());
+  // The findings view already has the run time; other views ask for it.
+  const [run] = useAccountLoad(lastRunAt === undefined ? readLastRun : null);
+  const at = lastRunAt !== undefined ? lastRunAt : run.state === 'ready' ? run.value : undefined;
+  if (at === undefined) return null;
+  const f = freshness(at, new Date());
   return (
     <AppText variant="caption" color={f.stale ? colors.accentText : colors.muted}>
       {f.text}
@@ -121,7 +130,7 @@ const RANGES: HistoryRange[] = [7, 30, 90];
 export function AccountHistory() {
   const colors = useColors();
   const [range, setRange] = useState<HistoryRange>(30);
-  const loader = useCallback((userId: string) => readStreamHistory(userId, range), [range]);
+  const loader = useCallback(() => readStreamHistory(range), [range]);
   const [load, retry] = useAccountLoad(loader);
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section, gap: space.sm }}>
@@ -207,13 +216,15 @@ export function StreamCard({ history: h }: { history: StreamHistory }) {
 
 export function AccountFindings() {
   const [load, retry] = useAccountLoad(readServerFindings);
+  // StateLine judges "empty" on the list itself, not on the response wrapper.
+  const list: Load<ServerFinding[]> = load.state === 'ready' ? { state: 'ready', value: load.value.findings } : load;
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section, gap: space.sm }}>
       <SectionLabel>Findings from your account</SectionLabel>
       <AccountGate>
-        <Freshness />
-        <StateLine load={load} empty={NOTHING_STORED} onRetry={retry} />
-        {load.state === 'ready' ? load.value.map((f) => <FindingCard key={f.id} finding={f} />) : null}
+        {load.state === 'ready' ? <Freshness lastRunAt={load.value.lastRunAt} /> : null}
+        <StateLine load={list} empty={NOTHING_STORED} onRetry={retry} />
+        {list.state === 'ready' ? list.value.map((f) => <FindingCard key={f.id} finding={f} />) : null}
       </AccountGate>
     </View>
   );
@@ -223,9 +234,17 @@ function FindingCard({ finding: f }: { finding: ServerFinding }) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, gap: 4 }}>
+    <View
+      style={{
+        padding: space.lg,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: colors.hairline,
+        gap: 4,
+        opacity: f.status === 'ended' ? 0.75 : 1,
+      }}>
       <AppText variant="label" caps color={colors.muted}>
-        {f.kind === 'co_occurrence' ? 'Pattern' : 'Persistent change'} · {f.firstSeen} to {f.lastSeen}
+        {findingLabel(f)}
       </AppText>
       <AppText variant="bodyStrong">{findingTitle(f)}</AppText>
       <AppText variant="caption" color={colors.muted}>
@@ -239,7 +258,7 @@ function FindingCard({ finding: f }: { finding: ServerFinding }) {
             aria-label={open ? 'Hide explanation' : 'Show explanation'}
             onPress={() => setOpen((v) => !v)}
             style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               {open ? 'Hide explanation' : 'Show explanation'}
             </AppText>
           </Pressable>

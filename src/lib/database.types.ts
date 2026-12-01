@@ -106,7 +106,7 @@ export type Database = {
           started_at: Timestamptz | null;
           source: string;
           device: string | null;
-          provenance: 'wearable' | 'manual' | 'unknown';
+          provenance: 'wearable' | 'manual' | 'unknown' | 'phone';
           quality: 'ok' | 'implausible' | 'synthetic' | 'manual' | 'off_wrist';
           external_id: string | null;
           created_at: Timestamptz;
@@ -120,7 +120,7 @@ export type Database = {
           started_at?: Timestamptz | null;
           source: string;
           device?: string | null;
-          provenance?: 'wearable' | 'manual' | 'unknown';
+          provenance?: 'wearable' | 'manual' | 'unknown' | 'phone';
           quality?: 'ok' | 'implausible' | 'synthetic' | 'manual' | 'off_wrist';
           external_id?: string | null;
         };

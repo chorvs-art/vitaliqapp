@@ -6,7 +6,18 @@
 import { HEALTH_METRICS, type HealthMetricKey, type HealthReadReport, type NormalizedReading, type PermissionReport } from '../health/health-data.types';
 import { FIXTURE_TODAY, HRV_BASELINE, RHR_BASELINE, series } from '../health/intelligence/fixtures';
 import type { SelfTestResult } from '../health/intelligence/self-test';
-import { emptyResult, summarize } from '../health/normalize';
+import type { RecordResult } from 'react-native-health-connect';
+
+import { buildDailyObservations } from '../health/intelligence/daily';
+import {
+  emptyResult,
+  LEGACY_PHONE_STEPS_ORIGIN,
+  normalizeRestingHeartRate,
+  normalizeSteps,
+  phoneSourceOrigins,
+  summarize,
+  withPhoneSource,
+} from '../health/normalize';
 import { runLivePipeline, type HealthConnectDeps, type LiveResult } from '../health/pipeline';
 import { DISCLOSURE, HEALTH_SYNC_DISABLED_REASON, HEALTH_SYNC_ENABLED } from './health-sync-policy';
 import { pushHealthData } from './push';
@@ -443,6 +454,84 @@ tests.push(
       check(!isLiveInvite({ ...base, usedAt: '2026-11-20T10:00:00Z' }, now), 'used code listed');
       check(!isLiveInvite({ ...base, revokedAt: '2026-11-20T10:00:00Z' }, now), 'cancelled code listed');
       check(!isLiveInvite({ ...base, expiresAt: '2026-11-20T11:00:00Z' }, now), 'expired code listed');
+    },
+  },
+  {
+    name: "Phone steps: only the exact system-reported origin (or legacy 'android') is the phone, never wearable",
+    run: () => {
+      const SPN = 'com.android.healthconnect.phone.j4af285ae5013324aa0ceb7fa14763016';
+      const auto = { recordingMethod: 2 } as const;
+      const steps = (origin: string, extra: object = {}) =>
+        normalizeSteps({
+          startTime: '2026-11-30T08:00:00Z',
+          endTime: '2026-11-30T08:01:00Z',
+          count: 40,
+          metadata: { dataOrigin: origin, ...auto, ...extra },
+        } as unknown as RecordResult<'Steps'>);
+
+      // Verified: the SPN the system reported for this device, and the legacy platform origin.
+      const verified = phoneSourceOrigins(SPN);
+      check(withPhoneSource(steps(SPN), verified).provenance === 'phone', 'system-reported SPN not classified phone');
+      check(withPhoneSource(steps(LEGACY_PHONE_STEPS_ORIGIN), phoneSourceOrigins(null)).provenance === 'phone', 'legacy android origin not phone');
+      check(withPhoneSource(steps(SPN), verified).origin === SPN, 'origin lost when re-labelled');
+
+      // Unverified: the system reported nothing (older binary / Android), so an SPN-shaped origin stays unknown.
+      check(withPhoneSource(steps(SPN), phoneSourceOrigins(null)).provenance === 'unknown', 'unverified SPN-shaped origin became phone');
+      // Spoofed: a different SPN-shaped package, prefixes, suffixes and case changes are not the phone.
+      for (const fake of [
+        'com.android.healthconnect.phone.j0000000000000000000000000000000',
+        `${SPN}.evil`,
+        `x${SPN}`,
+        SPN.toUpperCase(),
+        'com.android.healthconnect.phone',
+        'android.evil',
+        'com.example.android',
+      ]) {
+        check(withPhoneSource(steps(fake), verified).provenance === 'unknown', `spoofed origin ${fake} became phone`);
+      }
+      // Classification never overrides a stronger rule: synthetic, manual and wearable stay as they are.
+      check(withPhoneSource(steps(SPN, { recordingMethod: 3 }), verified).provenance === 'manual', 'manual phone entry became phone');
+      check(withPhoneSource({ ...steps(SPN), provenance: 'synthetic' }, verified).provenance === 'synthetic', 'synthetic became phone');
+      check(withPhoneSource({ ...steps(SPN), provenance: 'wearable' }, verified).provenance === 'wearable', 'wearable relabelled');
+      const watch = withPhoneSource(steps('com.mi.health', { device: { type: 1 } }), verified);
+      check(watch.provenance === 'wearable', 'real wearable steps lost their classification');
+    },
+  },
+  {
+    name: 'Phone source is steps-only: other metrics from it are excluded from analysis and never uploaded',
+    run: () => {
+      const SPN = 'com.android.healthconnect.phone.jd5bdd37e1a8d3667a05d0abebfc4a89e';
+      const verified = phoneSourceOrigins(SPN);
+      const rhr = withPhoneSource(
+        normalizeRestingHeartRate({
+          time: '2026-11-30T07:00:00Z',
+          beatsPerMinute: 60,
+          metadata: { dataOrigin: SPN, recordingMethod: 2 },
+        } as unknown as RecordResult<'RestingHeartRate'>),
+        verified,
+      );
+      // The label stays truthful (it is the phone), but the reading is not eligible.
+      check(rhr.provenance === 'phone', 'phone-origin heart rate lost its source label');
+      const build = buildDailyObservations(series('restingHeartRate', RHR_BASELINE, { origin: SPN, provenance: 'phone' }), null);
+      check(build.streams.length === 0, 'phone-origin resting heart rate entered a baseline stream');
+      check(
+        build.exclusions.some((e) => e.metric === 'restingHeartRate' && e.reason === 'provenance_not_allowed'),
+        'phone-origin resting heart rate not reported as excluded',
+      );
+      check(toContractReading(rhr) === 'phone_source_not_steps', 'phone-origin heart rate would be uploaded');
+
+      const stepsReading = withPhoneSource(
+        normalizeSteps({
+          startTime: '2026-11-30T08:00:00Z',
+          endTime: '2026-11-30T08:01:00Z',
+          count: 40,
+          metadata: { dataOrigin: SPN, recordingMethod: 2 },
+        } as unknown as RecordResult<'Steps'>),
+        verified,
+      );
+      const contract = toContractReading(stepsReading);
+      check(typeof contract === 'object' && contract.provenance === 'phone', 'phone steps not mapped as phone');
+      check(typeof contract === 'object' && contract.origin === SPN, 'phone steps origin not kept for stream identity');
     },
   },
 );

@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
-import { Bell, ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
+import { Bell, ChevronRight, Users } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { DemoSheet } from '@/components/demo-sheet';
@@ -15,6 +15,7 @@ import { Sparkline } from '@/components/ui/sparkline';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import {
   ALERTS,
+  FAMILY,
   METRICS_BY_GROUP,
   metricsFor,
   READINESS,
@@ -24,8 +25,10 @@ import {
 } from '@/data/sample';
 import { activeAnalysis, activeInterpretation, type ActiveHealth } from '@/health/pipeline';
 import { useAppState } from '@/state/app-state';
+import { useAuth } from '@/state/auth';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
+import { listShares } from '@/sync/sharing';
 
 export default function TodayScreen() {
   const { onboarded, loading, scenario } = useAppState();
@@ -67,7 +70,7 @@ export default function TodayScreen() {
         ) : (
           <HealthToday active={active} />
         )}
-        <FamilyRow />
+        <FamilyRow sample={mode === 'sample-preview'} />
         <SafetyNote />
       </Screen>
       <DemoSheet visible={demo} onClose={() => setDemo(false)} />
@@ -110,7 +113,7 @@ function HealthToday({ active }: { active: ActiveHealth }) {
           aria-label="Open coach to ask about these results"
           onPress={() => router.navigate('/insights')}
           style={({ pressed }) => ({ marginHorizontal: PAGE_X, marginTop: space.xl, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-          <AppText variant="captionStrong" color={colors.indigo}>
+          <AppText variant="captionStrong" color={colors.link}>
             Ask the coach about these results →
           </AppText>
         </Pressable>
@@ -398,13 +401,24 @@ function InsightCard() {
   );
 }
 
-function FamilyRow() {
+/**
+ * Family Circle entry on Today. Sample preview shows the labelled sample circle. Every other mode
+ * shows only what the account server confirms: live shares in either direction, never invented
+ * people, and never "monitoring is on" from a local switch alone.
+ */
+function FamilyRow({ sample }: { sample: boolean }) {
   const colors = useColors();
   const { familyMonitoring } = useAppState();
+  const summary = useFamilySummary(!sample);
+
+  const subtitle = sample
+    ? `Sample circle, not real people · Monitoring is ${familyMonitoring ? 'On' : 'Off'}`
+    : summary;
+
   return (
     <Pressable
       role="link"
-      aria-label={`Family Circle, monitoring is ${familyMonitoring ? 'on' : 'off'}`}
+      aria-label={`Family Circle. ${subtitle}`}
       onPress={() => router.navigate('/you/family')}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -415,38 +429,72 @@ function FamilyRow() {
         minHeight: 56,
         opacity: pressed ? 0.6 : 1,
       })}>
-      <View style={{ flexDirection: 'row', paddingLeft: 2 }}>
-        <Avatar
-          initials="SM"
-          size={40}
-          background={colors.lilac}
-          color={colors.indigo}
-          style={{ borderWidth: 2, borderColor: colors.paper }}
-        />
-        <Avatar
-          initials="KM"
-          size={40}
-          background={colors.indigoSoft}
-          color={colors.onIndigo}
-          style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.paper }}
-        />
-        <Avatar
-          initials="SL"
-          size={40}
-          background={colors.indigo}
-          color={colors.onIndigo}
-          style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.paper }}
-        />
-      </View>
+      {sample ? (
+        <View style={{ flexDirection: 'row', paddingLeft: 2 }}>
+          {FAMILY.map((m, i) => (
+            <Avatar
+              key={m.initials}
+              initials={m.initials}
+              size={40}
+              background={[colors.lilac, colors.indigoSoft, colors.indigo][i % 3]}
+              color={i === 0 ? colors.buttonOnIndigoText : colors.onIndigo}
+              style={{ marginLeft: i === 0 ? 0 : -12, borderWidth: 2, borderColor: colors.paper }}
+            />
+          ))}
+        </View>
+      ) : (
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: colors.chipFill,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Users size={20} color={colors.muted} strokeWidth={1.9} />
+        </View>
+      )}
       <View style={{ flex: 1 }}>
         <AppText variant="heading" style={{ fontSize: 16, lineHeight: 20 }}>
           Family Circle
         </AppText>
-        <AppText variant="caption" color={colors.muted}>
-          Monitoring is {familyMonitoring ? 'On' : 'Off'}
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 18 }}>
+          {subtitle}
         </AppText>
       </View>
       <ChevronRight size={20} color={colors.ink} />
     </Pressable>
   );
+}
+
+/** One line describing real sharing on the account, from the server's live `shares` rows. */
+function useFamilySummary(enabled: boolean): string {
+  const { status, userId } = useAuth();
+  const [counts, setCounts] = useState<{ byMe: number; withMe: number } | 'error' | null>(null);
+
+  useEffect(() => {
+    if (!enabled || status !== 'signed-in' || !userId) return;
+    let alive = true;
+    listShares(userId).then((r) => {
+      if (!alive) return;
+      setCounts(r.ok ? { byMe: r.value.sharedByMe.length, withMe: r.value.sharedWithMe.length } : 'error');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, status, userId]);
+
+  if (status === 'loading') return 'Checking your account…';
+  if (status === 'unconfigured') return 'Needs an account. Nothing is shared from this build.';
+  if (status === 'signed-out') return 'Sign in to share with family. Nothing is shared.';
+  if (counts === null) return 'Checking sharing…';
+  if (counts === 'error') return 'Sharing could not be checked. Open to try again.';
+  if (counts.byMe === 0 && counts.withMe === 0) return 'No one yet. Invite someone with a code.';
+  const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const parts = [
+    counts.byMe ? `You share with ${people(counts.byMe)}` : null,
+    counts.withMe ? `${people(counts.withMe)} share${counts.withMe === 1 ? 's' : ''} with you` : null,
+  ].filter(Boolean);
+  return parts.join(' · ');
 }

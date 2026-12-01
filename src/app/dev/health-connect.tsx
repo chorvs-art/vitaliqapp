@@ -781,7 +781,7 @@ function Interpretations({ report, permissions }: { report: HealthReadReport | n
             aria-label={`Open ${citation(id)}: ${r.title}`}
             onPress={() => openReference(r.url)}
             style={({ pressed }) => ({ gap: 2, paddingVertical: space.xs, opacity: pressed ? 0.6 : 1 })}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               {id} · {citation(id)} · {r.title}
             </AppText>
             <AppText variant="caption" color={colors.muted} style={{ lineHeight: 18 }}>
@@ -848,7 +848,7 @@ function InterpretationCard({ item: i }: { item: Interpretation }) {
             aria-expanded={showEvidence}
             aria-label={showEvidence ? 'Hide published research context' : 'Show published research context'}
             onPress={() => setShowEvidence((v) => !v)}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               {showEvidence ? '▾' : '▸'} What published research supports ({i.referenceIds.join(', ')})
             </AppText>
           </Pressable>
@@ -1010,12 +1010,12 @@ function ActionButton({
         height: 56,
         borderRadius: radius.pill,
         borderWidth: 1,
-        borderColor: colors.indigo,
+        borderColor: colors.link,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
       })}>
-      <AppText variant="heading" color={colors.indigo} style={{ fontFamily: fonts.semibold }}>
+      <AppText variant="heading" color={colors.link} style={{ fontFamily: fonts.semibold }}>
         {label}
       </AppText>
     </Pressable>

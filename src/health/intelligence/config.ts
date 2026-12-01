@@ -28,7 +28,9 @@ export const INTELLIGENCE_CONFIG = {
    * default. Unknown is allowed but each unknown source is its own stream, labelled as not
    * confirmed to be a wearable.
    */
-  baselineProvenance: ['wearable', 'unknown'] as readonly Provenance[],
+  baselineProvenance: ['wearable', 'unknown', 'phone'] as readonly Provenance[],
+  /** Metrics a `phone` (built-in step counter) reading may enter. Anything else is excluded. */
+  phoneMetrics: ['steps'] as readonly HealthMetricKey[],
   /**
    * Readings outside these ranges are treated as invalid and excluded, not clamped. They are wide
    * bounds meant to catch unit or device errors only, not to judge a reading.

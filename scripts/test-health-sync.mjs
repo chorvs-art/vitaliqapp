@@ -192,22 +192,44 @@ const staticTests = [
     name: 'Static: account results are read-only except marking a notification read',
     run() {
       const s = code(read('src/sync/server-results.ts'));
-      if (/\.(insert|upsert|delete|rpc)\(/.test(s)) throw new Error('server-results writes data');
-      const updates = s.match(/\.update\(/g) ?? [];
-      if (updates.length !== 1 || !/from\('notifications'\)\s*\.update\(\{ read_at:/.test(s)) {
-        throw new Error('server-results updates something other than notifications.read_at');
+      // No direct database write at all: results come through the API (0024) or owner-only RLS reads.
+      if (/\.(insert|upsert|update|delete|rpc)\(/.test(s)) throw new Error('server-results writes data directly');
+      const writes = s.match(/apiCall\('(POST|DELETE)'/g) ?? [];
+      if (writes.length !== 1 || !s.includes("apiCall('POST', `/v1/me/notifications/${encodeURIComponent(id)}/read`)")) {
+        throw new Error('server-results changes something other than marking a notification read');
       }
     },
   },
   {
-    name: 'Static: consent writes only grant rows and withdrawn_at, and agreeing requires reading first',
+    name: 'Static: consent, deletion and devices go through the API only, and agreeing requires reading first',
     run() {
+      // 0026: no direct database access for consent, account deletion or push tokens.
       const c = code(read('src/sync/consent.ts'));
-      if (/\.(upsert|delete|rpc)\(/.test(c)) throw new Error('consent.ts upserts, deletes or calls an RPC');
-      const inserts = c.match(/\.insert\(/g) ?? [];
-      const updates = c.match(/\.update\(/g) ?? [];
-      if (inserts.length !== 1 || !/from\('source_consents'\)\s*\.insert\(/.test(c)) throw new Error('unexpected insert');
-      if (updates.length !== 1 || !/\.update\(\{ withdrawn_at: /.test(c)) throw new Error('unexpected update');
+      if (/requireSupabase|@\/lib\/supabase|\.from\(|\.rpc\(|\.insert\(|\.update\(|\.upsert\(/.test(c)) {
+        throw new Error('consent.ts touches the database directly');
+      }
+      if (!c.includes("apiCall('PUT', `/v1/me/consents/${provider}`") || !c.includes("apiCall('DELETE', `/v1/me/consents/${provider}`)")) {
+        throw new Error('consent is not changed through the API');
+      }
+      // The purpose version sent is the one the person was shown; the server checks it.
+      if (!/purpose_version: CONSENT_PURPOSE_VERSION/.test(c)) throw new Error('purpose version not sent');
+      if (/user_?id/i.test(c)) throw new Error('consent client names an account');
+      const n = code(read('src/notify/notify.ts'));
+      if (/push_tokens|\.upsert\(/.test(n)) throw new Error('push tokens written to the database directly');
+      if (!/registerDeviceToken\(token\.data, Platform\.OS\)/.test(n) || !/removeDeviceToken\(token\.data\)/.test(n)) {
+        throw new Error('push tokens not registered/removed through the API');
+      }
+      if (/console\.|SecureStore|AsyncStorage|writeJson/.test(n.split('export async function registerPushToken')[1] ?? '')) {
+        throw new Error('push token logged or stored on the phone');
+      }
+      const auth = code(read('src/state/auth.tsx'));
+      if (!/await unregisterPushToken\(\);\s*await supabase\.auth\.signOut\(\);/.test(auth)) {
+        throw new Error('sign-out does not stop this account\'s alerts on the device first');
+      }
+      const settings = code(read('src/app/settings.tsx'));
+      if (/request_account_deletion|cancel_account_deletion|\.rpc\(/.test(settings)) throw new Error('deletion bypasses the API');
+      const acct = code(read('src/api/account.ts'));
+      if (/requireSupabase|\.from\(|\.rpc\(|console\./.test(acct)) throw new Error('account API client touches the database or logs');
       const ui = code(read('src/components/source-consent.tsx'));
       if (!/const needsReading = action !== 'withdraw' && !open;/.test(ui) || !/disabled=\{busy \|\| needsReading\}/.test(ui)) {
         throw new Error('agree button is not disabled until the purpose text is opened');
@@ -242,10 +264,14 @@ const staticTests = [
     name: 'Static: Google Health connect uses the system browser, never holds vendor tokens, and trusts only the server',
     run() {
       const c = code(read('src/api/connections.ts'));
-      const tokenLines = c.split('\n').filter((l) => /access_token|refresh_token/.test(l));
+      if (/access_token|refresh_token|getSession/.test(c)) throw new Error('connections client handles a token itself');
+      // The one authorised call helper (src/api/client.ts) uses the token only in the header.
+      const client = code(read('src/api/client.ts'));
+      const tokenLines = client.split('\n').filter((l) => /access_token|refresh_token/.test(l));
       if (tokenLines.length !== 1 || !/Authorization: `Bearer \$\{session\.access_token\}`/.test(tokenLines[0])) {
         throw new Error('a token appears outside the Authorization header');
       }
+      if (/console\.|SecureStore|AsyncStorage|localStorage/.test(client)) throw new Error('API client logs or stores data');
       if (!/openAuthSessionAsync\(url, RETURN_URL\)/.test(c)) throw new Error('sign-in does not use the system-browser auth session');
       if (!/startsWith\('https:\/\/accounts\.google\.com\/'\)/.test(c)) throw new Error('authorisation URL is not checked');
       if (/console\.|SecureStore|AsyncStorage|writeJson|localStorage/.test(c)) throw new Error('connections client logs or stores data');
@@ -281,6 +307,120 @@ for (const t of staticTests) {
 }
 const { runHealthSyncSelfTests } = await import('../src/sync/health-sync-self-test.ts');
 results.push(...(await runHealthSyncSelfTests()));
+
+// Server results contract (migration 0024). The same example file is checked against the live API
+// by backend/tests/postgres/test_results_pipeline.py, so a drift on either side fails a test.
+const contractTests = [
+  {
+    name: 'App parses the server findings/notifications contract: alert vs note, ended, rules, last run',
+    run: async () => {
+      const { readFileSync } = await import('node:fs');
+      const fmt = await import('../src/sync/server-results-format.ts');
+      const contract = JSON.parse(readFileSync(new URL('../backend/tests/fixtures/results-contract.json', import.meta.url), 'utf8'));
+      const parsed = fmt.parseFindingsResponse(contract.findings);
+      if (!parsed || parsed.findings.length !== 2) throw new Error('findings not parsed');
+      const [pattern, note] = parsed.findings;
+      if (!(pattern.alert && pattern.status === 'ended' && pattern.endedOn === '2026-11-21')) throw new Error('ended pattern wrong');
+      if (!(pattern.engineVersion === '1.1.0' && pattern.bandZ === 2 && pattern.explanation && !pattern.withheld)) throw new Error('rules/explanation lost');
+      if (!(note.alert === false && note.status === 'active' && note.explanation === null)) throw new Error('note shown as alert');
+      if (parsed.lastRunAt !== '2026-11-21T03:05:00+08:00') throw new Error('last run lost');
+      if (!/^Pattern · alerted · .* ended 2026-11-21$/.test(fmt.findingLabel(pattern))) throw new Error('ended label wrong');
+      if (!fmt.findingLabel(note).startsWith('Note · no alert')) throw new Error('note label wrong');
+      // A persistence finding can never be shown as an alert, whatever a response says.
+      const forged = { findings: [{ ...contract.findings.findings[1], alert: true }], last_run: null };
+      if (fmt.parseFindingsResponse(forged)?.findings[0].alert !== false) throw new Error('single-metric alert accepted');
+      // Rows outside the contract are dropped, never guessed; a non-contract body is an error.
+      const junk = { findings: [{ id: 'x', kind: 'diagnosis', metrics: ['restingHeartRate'], first_seen: '2026-11-18', last_seen: '2026-11-20' }] };
+      if (fmt.parseFindingsResponse(junk)?.findings.length !== 0) throw new Error('unknown kind accepted');
+      if (fmt.parseFindingsResponse({ detail: 'x' }) !== null) throw new Error('error body read as empty list');
+      const notes = fmt.parseNotificationsResponse(contract.notifications);
+      if (!notes || notes.length !== 1 || notes[0].readAt !== null || notes[0].findingId !== pattern.id) throw new Error('notifications not parsed');
+      if (fmt.parseNotificationsResponse([]) !== null) throw new Error('non-contract notifications body accepted');
+    },
+  },
+  {
+    name: 'Charts consume GET /v1/me/history: same rows as before, laid onto the window with gaps, streams kept apart',
+    run: async () => {
+      const { readFileSync } = await import('node:fs');
+      const fmt = await import('../src/sync/server-results-format.ts');
+      const contract = JSON.parse(readFileSync(new URL('../backend/tests/fixtures/results-contract.json', import.meta.url), 'utf8'));
+      const h = contract.history;
+      const rows = fmt.parseHistoryResponse(h, 7, '2026-11-20');
+      if (!rows || rows.length !== 3) throw new Error('history rows not parsed');
+      // Exactly what groupStreamHistory used to receive from the direct query.
+      const keys = Object.keys(rows[0]).sort().join(',');
+      if (keys !== 'basis,day,metric,series_id,stream_key,unit,value') throw new Error(`row shape changed: ${keys}`);
+      const today = new Date(2026, 10, 20, 12);
+      const streams = fmt.groupStreamHistory(rows, 7, today);
+      if (streams.length !== 2) throw new Error('streams merged or lost');
+      const rhr = streams.find((s) => s.metric === 'restingHeartRate');
+      const steps = streams.find((s) => s.metric === 'steps');
+      if (!rhr || !steps) throw new Error('metric missing');
+      if (rhr.points.length !== 7 || rhr.points[0].day !== '2026-11-14' || rhr.points[6].day !== '2026-11-20') throw new Error('window wrong');
+      if (rhr.observed !== 2 || rhr.missing !== 5 || rhr.points[1].value !== null) throw new Error('gaps filled or lost');
+      if (steps.source !== "This phone's step counter · com.android.healthconnect.phone.j0123456789abcdef0123456789abcdef") {
+        throw new Error(`phone source label wrong: ${steps.source}`);
+      }
+      // A response for another window, or not the contract at all, is an error, not an empty chart.
+      if (fmt.parseHistoryResponse(h, 30, '2026-11-20') !== null) throw new Error('wrong range accepted');
+      if (fmt.parseHistoryResponse(h, 7, '2026-11-21') !== null) throw new Error('wrong end accepted');
+      if (fmt.parseHistoryResponse({ detail: 'x' }, 7, '2026-11-20') !== null) throw new Error('error body read as empty');
+      // Rows outside the window or the contract are dropped, never guessed.
+      const odd = {
+        ...h,
+        rows: [
+          ...h.rows,
+          { ...h.rows[0], day: '2026-11-13' },
+          { ...h.rows[0], day: '2026-11-21' },
+          { ...h.rows[0], value: null },
+          { ...h.rows[0], value: 'NaN' },
+          { ...h.rows[0], metric: 'bloodPressure' },
+        ],
+      };
+      if (fmt.parseHistoryResponse(odd, 7, '2026-11-20')?.length !== 3) throw new Error('out-of-contract row accepted');
+      // An empty account is an empty list, which the chart shows as "nothing stored".
+      if (fmt.parseHistoryResponse({ ...h, rows: [] }, 7, '2026-11-20')?.length !== 0) throw new Error('empty history not empty');
+    },
+  },
+  {
+    name: 'App reads the consent and deletion contracts the server returns',
+    run: async () => {
+      const { readFileSync } = await import('node:fs');
+      const { parseConsents, parseDeletionStatus } = await import('../src/sync/account-format.ts');
+      const contract = JSON.parse(readFileSync(new URL('../backend/tests/fixtures/results-contract.json', import.meta.url), 'utf8'));
+      const consents = parseConsents(contract.account.consents);
+      if (!consents) throw new Error('consents not parsed');
+      if (!(consents.google_health?.active && !consents.google_health.outdated)) throw new Error('active grant lost');
+      if (!(consents.health_connect?.active && consents.health_connect.outdated)) throw new Error('outdated wording not flagged');
+      if (!(consents.oura && !consents.oura.active && consents.oura.lastSyncAt)) throw new Error('inactive source with sync time lost');
+      if (parseConsents({ consents: [{ provider: 'fitbit', active: true }] })?.fitbit !== undefined) throw new Error('retired source shown');
+      if (parseConsents({ detail: 'x' }) !== null) throw new Error('error body read as no consent');
+      const d = parseDeletionStatus(contract.account.deletion);
+      if (!d || d.status !== 'pending' || d.purgeAfter !== '2026-12-21T03:05:00+00:00') throw new Error('pending deletion lost');
+      if (parseDeletionStatus({ status: 'pending', purge_after: null }) !== null) throw new Error('pending without a date accepted');
+      if (parseDeletionStatus({ status: 'deleted' }) !== null) throw new Error('unknown status accepted');
+      if (parseDeletionStatus({ status: 'none' })?.status !== 'none') throw new Error('no deletion not read');
+    },
+  },
+  {
+    name: 'Static: account results (charts included) never touch the database directly',
+    run: async () => {
+      const { readFileSync } = await import('node:fs');
+      const s = readFileSync(new URL('../src/sync/server-results.ts', import.meta.url), 'utf8');
+      if (/requireSupabase|@\/lib\/supabase|\.from\(/.test(s)) throw new Error('server-results reads the database directly');
+      if (!s.includes("apiCall('GET', `/v1/me/history?days=${range}&end=${end}`)")) throw new Error('history not read through the API');
+      if (/user_?id/i.test(s.match(/\/v1\/me\/history[^`]*/)?.[0] ?? '')) throw new Error('history request names an account');
+    },
+  },
+];
+for (const t of contractTests) {
+  try {
+    await t.run();
+    results.push({ name: t.name, passed: true, detail: 'ok' });
+  } catch (e) {
+    results.push({ name: t.name, passed: false, detail: e instanceof Error ? e.message : String(e) });
+  }
+}
 
 for (const r of results) console.log(`${r.passed ? 'PASS' : 'FAIL'}  ${r.name}\n      ${r.detail}`);
 const failed = results.filter((r) => !r.passed).length;

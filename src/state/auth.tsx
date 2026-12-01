@@ -15,6 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js';
 
 import { startAuthAutoRefresh, supabase, supabaseConfigured } from '@/lib/supabase';
+import { unregisterPushToken } from '@/notify/notify';
 
 export type AuthStatus =
   /** Still reading the keystore for an existing session. */
@@ -136,6 +137,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return;
     setBusy(true);
     try {
+      // While the session is still valid: this phone stops receiving this account's alerts.
+      await unregisterPushToken();
       await supabase.auth.signOut();
     } catch {
       // A failed network sign-out still clears the local session below.

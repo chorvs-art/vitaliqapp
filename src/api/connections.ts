@@ -9,8 +9,7 @@
  */
 import * as WebBrowser from 'expo-web-browser';
 
-import { API_BASE_URL } from '@/api/config';
-import { requireSupabase, supabaseConfigured } from '@/lib/supabase';
+import { apiCall } from '@/api/client';
 
 export type VendorProvider = 'google_health' | 'garmin' | 'oura';
 
@@ -28,26 +27,8 @@ export type VendorStatus = {
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const RETURN_URL = 'vitaliqapp://connect';
-const TIMEOUT_MS = 30_000;
 
-async function call(method: 'GET' | 'POST' | 'DELETE', path: string): Promise<{ status: number; body: unknown }> {
-  if (!API_BASE_URL || !supabaseConfigured) throw new Error('not_configured');
-  const session = (await requireSupabase().auth.getSession()).data.session;
-  if (!session) throw new Error('signed_out');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${session.access_token}`, Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
-    return { status: res.status, body };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const call = apiCall;
 
 const detailOf = (body: unknown): string =>
   body && typeof body === 'object' && typeof (body as { detail?: unknown }).detail === 'string'

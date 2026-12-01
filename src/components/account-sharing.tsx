@@ -81,7 +81,7 @@ export function AccountSharing({ refreshKey = 0 }: { refreshKey?: number }) {
             Could not reach your account. Sharing cannot be shown or changed until it is reachable.
           </AppText>
           <Pressable role="button" aria-label="Try again" onPress={reload} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <AppText variant="captionStrong" color={colors.indigo}>
+            <AppText variant="captionStrong" color={colors.link}>
               Try again
             </AppText>
           </Pressable>
@@ -307,7 +307,7 @@ function IncomingShare({ share, onChanged }: { share: Share; onChanged: () => vo
       </AppText>
       <View style={{ flexDirection: 'row', gap: space.lg }}>
         <Pressable role="button" aria-expanded={open} aria-label={open ? 'Hide their readings' : 'View their readings'} onPress={() => void view()} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={colors.indigo}>
+          <AppText variant="captionStrong" color={colors.link}>
             {open ? 'Hide' : 'View last 30 days'}
           </AppText>
         </Pressable>

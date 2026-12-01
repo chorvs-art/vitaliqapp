@@ -89,6 +89,38 @@ export function provenanceFor(metadata: Metadata | undefined): Provenance {
   return 'unknown';
 }
 
+/**
+ * DataOrigin of steps Health Connect recorded itself from the phone's own step sensor, before the
+ * June 2026 update (developer.android.com, Health Connect "Track steps"). `android` is the platform
+ * package; no installed app can hold that name, so it cannot be claimed by another writer.
+ */
+export const LEGACY_PHONE_STEPS_ORIGIN = 'android';
+
+/** The only metric a phone-origin reading may contribute to (System Map: pedometer, steps only). */
+export const PHONE_SOURCE_METRICS: readonly HealthMetricKey[] = ['steps'];
+
+/**
+ * Origins that verifiably mean "this phone's own step sensor": the legacy `android` origin, plus
+ * the synthetic package name the system reports for this device (getCurrentDeviceDataSource).
+ * The SPN is device-specific and must not be hard-coded or guessed from its shape, so an
+ * SPN-looking origin that the system did not report stays unverified.
+ */
+export function phoneSourceOrigins(currentDeviceOrigin: string | null): ReadonlySet<string> {
+  return new Set(currentDeviceOrigin ? [LEGACY_PHONE_STEPS_ORIGIN, currentDeviceOrigin] : [LEGACY_PHONE_STEPS_ORIGIN]);
+}
+
+/**
+ * Re-labels a reading as `phone` when its origin exactly equals a verified phone origin. Only an
+ * `unknown` reading is eligible: synthetic, manual and wearable classifications are never changed,
+ * so a manual entry or Toolbox record can never become phone data. The label applies whatever the
+ * metric is (so the source stays truthful); eligibility for analysis is limited to
+ * PHONE_SOURCE_METRICS elsewhere.
+ */
+export function withPhoneSource(r: NormalizedReading, phoneOrigins: ReadonlySet<string>): NormalizedReading {
+  if (r.provenance !== 'unknown' || !r.origin || !phoneOrigins.has(r.origin)) return r;
+  return { ...r, provenance: 'phone' };
+}
+
 function offsetSeconds(z: ZoneOffset | undefined | null): number | null {
   return z && typeof z.totalSeconds === 'number' ? z.totalSeconds : null;
 }

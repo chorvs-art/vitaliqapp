@@ -1,88 +1,68 @@
 /**
- * Per-source consent records (migration 0017) and per-source sync times (connections).
- * Granting inserts one row; withdrawing sets withdrawn_at. The server refuses uploads from a
- * source without an active grant, whatever this phone believes.
+ * Per-source consent through the VITALIQ API (migration 0026). The server decides which purpose
+ * text is current and which metrics each source can supply, records every grant and withdrawal
+ * with a timestamp in the audit log, refuses new agreement while an account deletion is pending,
+ * and refuses uploads from a source without an active grant, whatever this phone believes. The
+ * account is the signed-in one, taken by the server from the access token.
  */
+import { apiCall } from '@/api/client';
 import type { HealthMetricKey } from '@/health/health-data.types';
-import { requireSupabase } from '@/lib/supabase';
 
+import { parseConsents, type ConsentState } from './account-format';
 import { CONSENT_PURPOSE_VERSION, type ConsentProvider } from './consent-text';
+
+export type { ConsentState } from './account-format';
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export type ConsentState = {
-  provider: ConsentProvider;
-  active: boolean;
-  grantedAt: string | null;
-  /** True when the active grant was for an older wording and should be asked again. */
-  outdated: boolean;
-  lastSyncAt: string | null;
+/** What the server said, in words the consent card can show. */
+const REFUSAL: Record<string, string> = {
+  deletion_pending: 'Your account is scheduled for deletion, so nothing new can be agreed. Cancel the deletion first.',
+  purpose_version_not_current: 'The purpose text has changed. Update the app to read the current wording.',
+  provider_not_available: 'This source is not available yet.',
+  provider_retired: 'This source has been retired.',
+  signed_out: 'Sign in again to change what you agreed to.',
+};
+
+const errorOf = (body: unknown, status: number): string => {
+  const detail = body && typeof body === 'object' ? (body as { detail?: unknown }).detail : undefined;
+  if (typeof detail === 'string' && REFUSAL[detail]) return REFUSAL[detail];
+  if (status === 401) return REFUSAL.signed_out;
+  return 'Could not reach your account.';
 };
 
 const fail = (e: unknown): { ok: false; error: string } => ({
   ok: false,
-  error: e instanceof Error && e.message ? e.message : 'Could not reach your account.',
+  error: e instanceof Error && e.message === 'signed_out' ? REFUSAL.signed_out : 'Could not reach your account.',
 });
 
-export async function readConsents(userId: string): Promise<Result<Partial<Record<ConsentProvider, ConsentState>>>> {
+export async function readConsents(): Promise<Result<Partial<Record<ConsentProvider, ConsentState>>>> {
   try {
-    const db = requireSupabase();
-    const [consents, connections] = await Promise.all([
-      db
-        .from('source_consents')
-        .select('provider, purpose_version, granted_at, withdrawn_at')
-        .eq('user_id', userId)
-        .is('withdrawn_at', null),
-      db.from('connections').select('provider, last_sync_at').eq('user_id', userId),
-    ]);
-    if (consents.error) throw consents.error;
-    if (connections.error) throw connections.error;
-    const sync = new Map((connections.data ?? []).map((c) => [c.provider, c.last_sync_at]));
-    const out: Partial<Record<ConsentProvider, ConsentState>> = {};
-    for (const c of consents.data ?? []) {
-      // The Fitbit Web API is retired; an old Fitbit agreement does not cover Google Health.
-      if (c.provider === 'fitbit') continue;
-      out[c.provider] = {
-        provider: c.provider,
-        active: true,
-        grantedAt: c.granted_at,
-        outdated: c.purpose_version !== CONSENT_PURPOSE_VERSION,
-        lastSyncAt: sync.get(c.provider) ?? null,
-      };
-    }
-    for (const [provider, at] of sync) {
-      if (provider in out || !['health_connect', 'healthkit', 'google_health', 'garmin', 'oura'].includes(provider)) continue;
-      const p = provider as ConsentProvider;
-      out[p] = { provider: p, active: false, grantedAt: null, outdated: false, lastSyncAt: at };
-    }
-    return { ok: true, value: out };
+    const { status, body } = await apiCall('GET', '/v1/me/consents');
+    if (status !== 200) return { ok: false, error: errorOf(body, status) };
+    const parsed = parseConsents(body);
+    return parsed ? { ok: true, value: parsed } : { ok: false, error: 'Could not reach your account.' };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function grantConsent(userId: string, provider: ConsentProvider, metrics: HealthMetricKey[]): Promise<Result<null>> {
+export async function grantConsent(provider: ConsentProvider, metrics: HealthMetricKey[]): Promise<Result<null>> {
   try {
-    const { error } = await requireSupabase()
-      .from('source_consents')
-      .insert({ user_id: userId, provider, metrics, purpose_version: CONSENT_PURPOSE_VERSION });
-    if (error) throw error;
-    return { ok: true, value: null };
+    const { status, body } = await apiCall('PUT', `/v1/me/consents/${provider}`, {
+      metrics,
+      purpose_version: CONSENT_PURPOSE_VERSION,
+    });
+    return status === 200 ? { ok: true, value: null } : { ok: false, error: errorOf(body, status) };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function withdrawConsent(userId: string, provider: ConsentProvider): Promise<Result<null>> {
+export async function withdrawConsent(provider: ConsentProvider): Promise<Result<null>> {
   try {
-    const { error } = await requireSupabase()
-      .from('source_consents')
-      .update({ withdrawn_at: new Date().toISOString() })
-      .eq('user_id', userId)
-      .eq('provider', provider)
-      .is('withdrawn_at', null);
-    if (error) throw error;
-    return { ok: true, value: null };
+    const { status, body } = await apiCall('DELETE', `/v1/me/consents/${provider}`);
+    return status === 200 ? { ok: true, value: null } : { ok: false, error: errorOf(body, status) };
   } catch (e) {
     return fail(e);
   }

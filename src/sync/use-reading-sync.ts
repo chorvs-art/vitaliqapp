@@ -52,7 +52,7 @@ export function useReadingSync(): void {
       load: () => readJson<SyncState>(STATE_KEY, EMPTY_SYNC_STATE),
       save: (s) => writeJson(STATE_KEY, s),
       consent: async (): Promise<ConsentCheck> => {
-        const r = await readConsents(userId);
+        const r = await readConsents();
         if (!r.ok) return 'unknown';
         const hc = r.value.health_connect;
         if (!hc?.active) return 'missing';
