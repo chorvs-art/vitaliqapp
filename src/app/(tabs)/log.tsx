@@ -1,3 +1,4 @@
+import { BookOpen, Footprints, Moon, Zap, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -5,8 +6,9 @@ import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SourceBanner } from '@/components/health-ui';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
+import { IconBadge } from '@/components/ui/icon-badge';
 import { Reveal } from '@/components/ui/motion';
-import { Screen, ScreenHeader } from '@/components/ui/screen';
+import { Card, Screen, ScreenHeader } from '@/components/ui/screen';
 import { duration, travel } from '@/constants/motion';
 import { fonts, PAGE_X, space, type Palette } from '@/constants/theme';
 import { LOG_ENTRIES, LOG_FILTERS, LOG_SUMMARY, type LogCategory, type LogEntry } from '@/data/sample';
@@ -14,20 +16,29 @@ import { useColors } from '@/state/theme';
 
 type Filter = (typeof LOG_FILTERS)[number];
 
-/** Category colours, resolved against the active palette rather than fixed at import time. */
-const toneFor = (colors: Palette): Record<LogCategory, { dot: string; text: string }> => ({
-  sleep: { dot: colors.ink, text: colors.ink },
-  movement: { dot: colors.good, text: colors.good },
-  study: { dot: colors.muted, text: colors.muted },
-  stress: { dot: colors.warn, text: colors.warn },
+/**
+ * Category icon and colour, resolved against the active palette rather than fixed at import time.
+ * Each category has its own glyph, so it never rests on colour alone.
+ */
+const toneFor = (colors: Palette): Record<LogCategory, { Icon: LucideIcon; color: string }> => ({
+  sleep: { Icon: Moon, color: colors.hueSleep },
+  movement: { Icon: Footprints, color: colors.hueSteps },
+  study: { Icon: BookOpen, color: colors.hueBreath },
+  stress: { Icon: Zap, color: colors.hueTemp },
 });
 
-const DOT = 10;
-const TIME_W = 52;
-const RAIL_W = 28;
+const SUMMARY_TONE: Record<(typeof LOG_SUMMARY)[number]['label'], LogCategory> = {
+  Active: 'movement',
+  Study: 'study',
+  Sleep: 'sleep',
+};
+
+const BADGE = 32;
+const TIME_W = 48;
 
 export default function LogScreen() {
   const colors = useColors();
+  const tones = toneFor(colors);
   const [filter, setFilter] = useState<Filter>('All');
   const entries = useMemo(
     () => (filter === 'All' ? LOG_ENTRIES : LOG_ENTRIES.filter((e) => e.category === filter.toLowerCase())),
@@ -35,30 +46,31 @@ export default function LogScreen() {
   );
 
   return (
-    <Screen header={<ScreenHeader title="Log" subtitle="A day of entries, shown as the design intends it." />}>
+    <Screen header={<ScreenHeader title="Log" />}>
       {/* The log is not built yet: these entries are written by hand in sample.ts and are the
           same for everyone. Labelled on every render, not only in sample preview, because no
           mode of this screen shows a real day. */}
       <SourceBanner
         mode="sample-preview"
-        note="The entries and totals below are written for the design. Vitaliq does not record a log from your readings yet."
+        note="The entries and totals below are written for the design. VitaliQ does not record a log from your readings yet."
       />
-      <Reveal
-        index={0}
-        style={{
-          flexDirection: 'row',
-          paddingHorizontal: PAGE_X,
-          marginTop: space.xxl,
-          gap: space.xxl,
-        }}>
-        {LOG_SUMMARY.map((s) => (
-          <View key={s.label} accessible accessibilityLabel={`${s.label} ${s.value}`}>
-            <AppText variant="value">{s.value}</AppText>
-            <AppText variant="label" caps color={colors.muted} style={{ fontSize: 11, marginTop: 4 }}>
-              {s.label}
-            </AppText>
-          </View>
-        ))}
+      <Reveal index={0}>
+        <Card style={{ marginHorizontal: PAGE_X, marginTop: space.xl, flexDirection: 'row', padding: space.sm, gap: 0 }}>
+          {LOG_SUMMARY.map((s) => {
+            const tone = tones[SUMMARY_TONE[s.label]];
+            return (
+              <View key={s.label} accessible accessibilityLabel={`${s.label} ${s.value}`} style={{ flex: 1, padding: space.sm, gap: space.xs }}>
+                <IconBadge Icon={tone.Icon} color={tone.color} size={24} />
+                <AppText variant="value" style={{ marginTop: space.xs }}>
+                  {s.value}
+                </AppText>
+                <AppText variant="captionStrong" color={colors.muted}>
+                  {s.label}
+                </AppText>
+              </View>
+            );
+          })}
+        </Card>
       </Reveal>
 
       <ScrollView
@@ -69,14 +81,14 @@ export default function LogScreen() {
         contentContainerStyle={{
           paddingHorizontal: PAGE_X,
           gap: 8,
-          marginTop: space.xl,
+          marginTop: space.lg,
         }}>
         {LOG_FILTERS.map((f) => (
           <Chip key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
         ))}
       </ScrollView>
 
-      <View style={{ marginTop: space.xl, paddingHorizontal: PAGE_X }}>
+      <View style={{ marginTop: space.lg, paddingHorizontal: PAGE_X }}>
         {entries.length === 0 ? (
           <AppText variant="body" color={colors.muted} style={{ paddingVertical: space.xl }}>
             Nothing under {filter.toLowerCase()} yet today.
@@ -84,7 +96,7 @@ export default function LogScreen() {
         ) : (
           entries.map((e, i) => (
             <Reveal key={e.id} index={i} distance={travel.sm}>
-              <Row entry={e} first={i === 0} last={i === entries.length - 1} />
+              <Row entry={e} last={i === entries.length - 1} />
             </Reveal>
           ))
         )}
@@ -93,7 +105,8 @@ export default function LogScreen() {
   );
 }
 
-function Row({ entry, first, last }: { entry: LogEntry; first: boolean; last: boolean }) {
+/** One entry on the day's rail: time, the category badge on the rail, then title and detail. */
+function Row({ entry, last }: { entry: LogEntry; last: boolean }) {
   const colors = useColors();
   const tone = toneFor(colors)[entry.category];
   return (
@@ -102,42 +115,24 @@ function Row({ entry, first, last }: { entry: LogEntry; first: boolean; last: bo
       exiting={FadeOut.duration(duration.fast)}
       accessible
       accessibilityLabel={`${entry.time}. ${entry.title}. ${entry.detail}. ${entry.category}.`}
-      style={{ flexDirection: 'row', minHeight: 92 }}>
-      <AppText variant="caption" color={colors.muted} style={{ width: TIME_W, paddingTop: 2 }}>
+      style={{ flexDirection: 'row', gap: space.md, minHeight: 76 }}>
+      <AppText variant="stamp" color={colors.muted} style={{ width: TIME_W, paddingTop: 8 }}>
         {entry.time}
       </AppText>
 
-      <View style={{ width: RAIL_W, alignItems: 'center' }}>
-        <View
-          style={{
-            position: 'absolute',
-            top: first ? DOT : 0,
-            bottom: last ? undefined : 0,
-            height: last ? DOT : undefined,
-            width: 1,
-            backgroundColor: colors.hairline,
-          }}
-        />
-        <View
-          style={{
-            marginTop: 5,
-            width: DOT,
-            height: DOT,
-            borderRadius: DOT / 2,
-            backgroundColor: tone.dot,
-          }}
-        />
+      <View style={{ width: BADGE, alignItems: 'center' }}>
+        {!last ? (
+          <View style={{ position: 'absolute', top: BADGE, bottom: 0, width: 1, backgroundColor: colors.hairline }} />
+        ) : null}
+        <IconBadge Icon={tone.Icon} color={tone.color} size={BADGE} />
       </View>
 
-      <View style={{ flex: 1, paddingBottom: space.xl }}>
-        <AppText variant="heading" style={{ fontFamily: fonts.medium }}>
+      <View style={{ flex: 1, paddingTop: 4, paddingBottom: space.lg }}>
+        <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
           {entry.title}
         </AppText>
-        <AppText variant="caption" color={colors.muted} style={{ marginTop: 4 }}>
+        <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
           {entry.detail}
-        </AppText>
-        <AppText variant="label" caps color={tone.text} style={{ fontSize: 11, marginTop: 6 }}>
-          {entry.category}
         </AppText>
       </View>
     </Animated.View>

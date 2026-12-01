@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
-import { Divider, ScreenHeader, SectionLabel } from '@/components/ui/screen';
+import { Card, Divider, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import {
@@ -36,6 +36,8 @@ type Message = { id: number; from: 'me' | 'coach'; text: string };
 const SEED_QUESTION = 'How is exam week affecting me?';
 
 /**
+ * All findings plus the Ask VitaliQ coach. A pushed screen opened from Health, not a tab.
+ *
  * The thread is keyed by experience mode, so switching mode starts a fresh thread and no answer
  * from one mode stays visible in another.
  */
@@ -103,7 +105,7 @@ function Coach() {
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => messages.length > 1 && scroll.current?.scrollToEnd({ animated: true })}
         contentContainerStyle={{ paddingBottom: space.lg }}>
-        <ScreenHeader
+        <SubScreenHeader
           title="Insights"
           subtitle={sample ? 'Patterns from your last 30 days.' : 'Explanations of your analysed results. Deterministic, on this phone.'}
         />
@@ -133,7 +135,7 @@ function Coach() {
             marginTop: space.section,
             gap: space.sm,
           }}>
-          <SectionLabel>Ask Vitaliq</SectionLabel>
+          <SectionLabel>Ask VitaliQ</SectionLabel>
           <View style={{ alignItems: 'flex-start', marginTop: space.xs }}>
             {(sample ? ASK_SUGGESTIONS : COACH_SUGGESTIONS).map((q) => (
               <Pressable
@@ -172,7 +174,7 @@ function Coach() {
                 {m.from === 'me' ? (
                   <View
                     style={{
-                      backgroundColor: colors.indigo,
+                      backgroundColor: colors.accent,
                       borderRadius: radius.pill,
                       borderBottomRightRadius: 6,
                       paddingHorizontal: 18,
@@ -185,7 +187,7 @@ function Coach() {
                 ) : (
                   <View
                     style={{
-                      backgroundColor: colors.nav,
+                      backgroundColor: colors.card,
                       borderRadius: 18,
                       borderBottomLeftRadius: 6,
                       paddingHorizontal: 18,
@@ -200,7 +202,7 @@ function Coach() {
             ))}
             {thinking && (
               <AppText variant="caption" color={colors.muted} accessibilityLiveRegion="polite">
-                {sample ? 'Vitaliq is reading your last 30 days' : 'Checking your interpretation results'}
+                {sample ? 'VitaliQ is reading your last 30 days' : 'Checking your interpretation results'}
               </AppText>
             )}
           </View>
@@ -209,11 +211,12 @@ function Coach() {
         <SafetyNote variant="long" />
       </ScrollView>
 
+      {/* A pushed screen has no tab bar under it, so the composer clears the home indicator itself. */}
       <View
         style={{
           paddingHorizontal: PAGE_X,
           paddingTop: space.md,
-          paddingBottom: space.lg,
+          paddingBottom: Math.max(insets.bottom, space.lg),
           backgroundColor: colors.paper,
         }}>
         <View
@@ -234,7 +237,7 @@ function Coach() {
             placeholder={sample ? 'Ask about sleep, stress, training' : 'Ask what changed, your baseline or the limits'}
             placeholderTextColor={colors.muted}
             returnKeyType="send"
-            aria-label="Ask Vitaliq"
+            aria-label="Ask VitaliQ"
             style={{
               flex: 1,
               fontFamily: fonts.regular,
@@ -250,10 +253,10 @@ function Coach() {
             onPress={() => ask(draft)}
             hitSlop={4}
             style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: colors.indigo,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: colors.accent,
               alignItems: 'center',
               justifyContent: 'center',
               opacity: draft.trim() && !thinking ? 1 : 0.4,
@@ -269,17 +272,10 @@ function Coach() {
 function InsightCard({ insight }: { insight: Insight }) {
   const colors = useColors();
   return (
-    <View
+    <Card
       accessible
       accessibilityLabel={`${insight.category}. ${insight.confidence}. ${insight.title}. ${insight.body}${insight.tryThis ? ` Try: ${insight.tryThis}` : ''}`}
-      style={{
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.hairline,
-        backgroundColor: colors.elevated,
-        padding: space.xl,
-        gap: space.md,
-      }}>
+      style={{ padding: space.xl, gap: space.md }}>
       <View
         style={{
           flexDirection: 'row',
@@ -314,6 +310,6 @@ function InsightCard({ insight }: { insight: Insight }) {
           </AppText>
         </>
       ) : null}
-    </View>
+    </Card>
   );
 }

@@ -16,7 +16,7 @@ import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 /**
- * Where readings come from. Vitaliq reads whatever device a student already owns rather
+ * Where readings come from. VitaliQ reads whatever device a student already owns rather
  * than asking them to buy one, so this page is a list of sources and exactly which of the
  * eight readings each can supply.
  */
@@ -41,7 +41,7 @@ export default function ConnectScreen() {
       header={
         <SubScreenHeader
           title="Your data sources"
-          subtitle="Vitaliq reads the device you already own. Connect one and the readings flow in on their own."
+          subtitle="VitaliQ reads the device you already own. Connect one and the readings flow in on their own."
           fallback="/you"
         />
       }>
@@ -69,18 +69,18 @@ export default function ConnectScreen() {
           marginHorizontal: PAGE_X,
           marginTop: space.xxl,
           padding: space.xl,
-          borderRadius: radius.card,
-          backgroundColor: colors.indigo,
+          borderRadius: radius.tile,
+          backgroundColor: colors.card,
           gap: space.md,
         }}>
-        <AppText variant="label" caps color={colors.onIndigoMuted}>
+        <AppText variant="label" caps color={colors.muted}>
           Coverage
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-          <AppText variant="hero" color={colors.onIndigo} style={{ fontSize: 40, lineHeight: 44 }}>
+          <AppText variant="hero" color={colors.ink} style={{ fontSize: 40, lineHeight: 44 }}>
             {covered.size}
           </AppText>
-          <AppText variant="body" color={colors.onIndigoMuted}>
+          <AppText variant="body" color={colors.muted}>
             of 8 readings
           </AppText>
         </View>
@@ -92,14 +92,14 @@ export default function ConnectScreen() {
                 flex: 1,
                 height: 4,
                 borderRadius: 2,
-                backgroundColor: covered.has(k) ? colors.accentOnIndigo : colors.indigoSoft,
+                backgroundColor: covered.has(k) ? colors.accent : colors.track,
               }}
             />
           ))}
         </View>
-        <AppText variant="caption" color={colors.onIndigoMuted} style={{ lineHeight: 19 }}>
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
           {covered.size === 8
-            ? 'Every reading Vitaliq uses is covered.'
+            ? 'Every reading VitaliQ uses is covered.'
             : 'Readings with no source are left out of your patterns rather than guessed at.'}
         </AppText>
       </View>
@@ -188,8 +188,8 @@ function SourceRow({
               paddingHorizontal: 14,
               borderRadius: radius.pill,
               borderWidth: 1,
-              borderColor: isConnected ? colors.outline : colors.indigo,
-              backgroundColor: isConnected ? colors.paper : colors.indigo,
+              borderColor: isConnected ? colors.outline : colors.accent,
+              backgroundColor: isConnected ? colors.card : colors.accent,
             }}>
             {isConnected ? (
               <Check size={14} color={colors.good} strokeWidth={2.5} />

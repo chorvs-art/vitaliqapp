@@ -3,7 +3,7 @@ import { Alert, Pressable, View } from 'react-native';
 
 import { StreamCard } from '@/components/account-results';
 import { AppText } from '@/components/ui/app-text';
-import { Divider, SectionLabel } from '@/components/ui/screen';
+import { Card, Divider } from '@/components/ui/screen';
 import { PAGE_X, radius, space } from '@/constants/theme';
 import type { MetricKey } from '@/lib/database.types';
 import { useAuth } from '@/state/auth';
@@ -68,7 +68,10 @@ export function AccountSharing({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl, gap: space.sm }}>
-      <SectionLabel>Sharing on your account</SectionLabel>
+      <AppText variant="heading" role="heading" aria-level={2}>
+        Sharing on your account
+      </AppText>
+      <Card style={{ gap: space.sm, padding: space.lg }}>
       {status !== 'signed-in' ? (
         <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
           {status === 'unconfigured'
@@ -92,7 +95,7 @@ export function AccountSharing({ refreshKey = 0 }: { refreshKey?: number }) {
         </AppText>
       ) : (
         <>
-          <AppText variant="bodyStrong" style={{ marginTop: space.sm }}>
+          <AppText variant="bodyStrong">
             People who see your readings
           </AppText>
           {data.byMe.length === 0 ? (
@@ -151,6 +154,7 @@ export function AccountSharing({ refreshKey = 0 }: { refreshKey?: number }) {
           )}
         </>
       )}
+      </Card>
     </View>
   );
 }
@@ -245,12 +249,12 @@ function OutgoingShare({ share, onChanged }: { share: Share; onChanged: () => vo
                 paddingHorizontal: space.md,
                 borderRadius: radius.pill,
                 borderWidth: 1,
-                borderColor: on ? colors.indigo : colors.hairline,
-                backgroundColor: on ? colors.indigo : 'transparent',
+                borderColor: on ? colors.accent : colors.outline,
+                backgroundColor: on ? colors.accentSoft : 'transparent',
                 justifyContent: 'center',
                 opacity: saving ? 0.5 : 1,
               }}>
-              <AppText variant="captionStrong" color={on ? colors.onIndigo : colors.ink}>
+              <AppText variant="captionStrong" color={on ? colors.accentText : colors.ink}>
                 {metricName(m)}
               </AppText>
             </Pressable>

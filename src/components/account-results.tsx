@@ -149,11 +149,11 @@ export function AccountHistory() {
                 paddingHorizontal: space.lg,
                 borderRadius: radius.pill,
                 borderWidth: 1,
-                borderColor: r === range ? colors.indigo : colors.hairline,
-                backgroundColor: r === range ? colors.indigo : 'transparent',
+                borderColor: r === range ? colors.accent : colors.outline,
+                backgroundColor: r === range ? colors.accentSoft : 'transparent',
                 justifyContent: 'center',
               }}>
-              <AppText variant="captionStrong" color={r === range ? colors.onIndigo : colors.ink}>
+              <AppText variant="captionStrong" color={r === range ? colors.accentText : colors.ink}>
                 {r}D
               </AppText>
             </Pressable>
@@ -178,7 +178,7 @@ export function StreamCard({ history: h }: { history: StreamHistory }) {
   const max = values.length ? Math.max(...values) : 1;
   const latest = [...h.points].reverse().find((p) => p.value !== null);
   return (
-    <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, gap: 4 }}>
+    <View style={{ padding: space.lg, borderRadius: radius.tile, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card, gap: 4 }}>
       <AppText variant="bodyStrong">
         {metricName(h.metric)}
         {h.basis === 'sleep_asleep_min' ? ' (asleep)' : ''}
@@ -199,7 +199,7 @@ export function StreamCard({ history: h }: { history: StreamHistory }) {
             style={{
               flex: 1,
               height: p.value === null ? 2 : 6 + ((p.value - min) / (max - min || 1)) * 42,
-              backgroundColor: p.value === null ? colors.hairline : colors.indigo,
+              backgroundColor: p.value === null ? colors.hairline : colors.accent,
               borderRadius: 1,
             }}
           />
@@ -237,9 +237,10 @@ function FindingCard({ finding: f }: { finding: ServerFinding }) {
     <View
       style={{
         padding: space.lg,
-        borderRadius: radius.card,
+        borderRadius: radius.tile,
         borderWidth: 1,
         borderColor: colors.hairline,
+        backgroundColor: colors.card,
         gap: 4,
         opacity: f.status === 'ended' ? 0.75 : 1,
       }}>

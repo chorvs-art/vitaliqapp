@@ -67,6 +67,8 @@ type PressScaleProps = PressableProps & {
   /** How far the surface sinks. Cards take the default; a small row should pass 0.98. */
   scaleTo?: number;
   style?: ViewStyle;
+  /** Style for the inner Pressable, e.g. `{ flex: 1 }` so a tile fills its grid row. */
+  contentStyle?: ViewStyle;
 };
 
 /**
@@ -77,7 +79,7 @@ type PressScaleProps = PressableProps & {
  * a touch actually did. Rows of text keep the opacity treatment - scaling type is what makes
  * a list feel rubbery.
  */
-export function PressScale({ children, scaleTo = 0.97, style, ...rest }: PressScaleProps) {
+export function PressScale({ children, scaleTo = 0.97, style, contentStyle, ...rest }: PressScaleProps) {
   const pressed = useSharedValue(0);
   const animated = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * (1 - scaleTo) }],
@@ -87,6 +89,7 @@ export function PressScale({ children, scaleTo = 0.97, style, ...rest }: PressSc
     <Animated.View style={[animated, style]}>
       <Pressable
         {...rest}
+        style={contentStyle}
         onPressIn={(e) => {
           pressed.value = withTiming(1, { duration: duration.fast });
           rest.onPressIn?.(e);

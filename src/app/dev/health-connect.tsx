@@ -33,6 +33,8 @@ import { dataContextFromRead, interpret } from '@/health/interpretation/interpre
 import { citation, REFERENCE_IDS, REFERENCES } from '@/health/interpretation/references';
 import { runInterpretationSelfTests } from '@/health/interpretation/self-test';
 import { runIntegrationSelfTests } from '@/health/integration-self-test';
+import { runUiSelfTests } from '@/components/ui/layout-math';
+import { runOverviewSelfTests } from '@/components/overview-model';
 import type { Interpretation } from '@/health/interpretation/types';
 import { DISCLOSURE } from '@/sync/health-sync-policy';
 import * as WebBrowser from 'expo-web-browser';
@@ -180,17 +182,17 @@ function Diagnostics() {
           marginHorizontal: PAGE_X,
           marginTop: space.xxl,
           padding: space.xl,
-          borderRadius: radius.card,
-          backgroundColor: colors.indigo,
+          borderRadius: radius.tile,
+          backgroundColor: colors.card,
           gap: space.sm,
         }}>
-        <AppText variant="label" caps color={colors.onIndigoMuted}>
+        <AppText variant="label" caps color={colors.muted}>
           Integration
         </AppText>
-        <AppText variant="heading" color={colors.onIndigo}>
+        <AppText variant="heading" color={colors.ink}>
           {checking ? 'Checking…' : ok ? 'Health Connect is ready' : 'Health Connect is not ready'}
         </AppText>
-        <AppText variant="caption" color={colors.onIndigoMuted} style={{ lineHeight: 19 }}>
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
           {checking
             ? 'Asking the native module for the provider status.'
             : ok
@@ -246,7 +248,7 @@ function Diagnostics() {
           style={({ pressed }) => ({
             height: 56,
             borderRadius: radius.pill,
-            backgroundColor: colors.indigo,
+            backgroundColor: colors.accent,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: checking ? 0.5 : pressed ? 0.85 : 1,
@@ -684,7 +686,7 @@ function SelfTests() {
         hint="Runs deterministic tests of the analysis engine and the interpretation layer"
         disabled={false}
         onPress={() => {
-          const sync = [...runSelfTests(), ...runInterpretationSelfTests()];
+          const sync = [...runSelfTests(), ...runInterpretationSelfTests(), ...runUiSelfTests(), ...runOverviewSelfTests()];
           setResults(sync);
           runIntegrationSelfTests().then((integration) => setResults([...sync, ...integration]));
         }}

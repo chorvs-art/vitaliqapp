@@ -458,10 +458,10 @@ export const PATTERN: Pattern = {
     'These readings describe a change from your own normal. They cannot tell you why it happened, and they are not a diagnosis.',
 };
 
-/** Text that must appear anywhere Vitaliq interprets a reading. */
+/** Text that must appear anywhere VitaliQ interprets a reading. */
 export const SAFETY = {
-  short: 'Vitaliq explains your readings. It does not diagnose.',
-  long: 'Vitaliq is a wellbeing tool, not a medical device. It compares your readings against your own history and explains what changed. It cannot tell you why a change happened or identify a condition. If you feel unwell, or a change keeps up, speak to a health professional.',
+  short: 'VitaliQ explains your readings. It does not diagnose.',
+  long: 'VitaliQ is a wellbeing tool, not a medical device. It compares your readings against your own history and explains what changed. It cannot tell you why a change happened or identify a condition. If you feel unwell, or a change keeps up, speak to a health professional.',
   urgent: 'If you feel faint, breathless or have chest pain, do not wait for a trend. Get medical help.',
 } as const;
 
@@ -556,7 +556,7 @@ export const ASK_REPLIES: Record<string, string> = {
   'What changed in the last three days?':
     'Five readings drifted from your normal together: resting heart rate up 9 bpm, HRV down 16%, sleep down 22%, respiratory rate up 2 br/min, activity down 18%. I can tell you what moved, not why.',
   'Am I ready for a hard workout?':
-    'Vitaliq does not judge readiness for exercise. In this sample, readiness is 78 and HRV sits above its average.',
+    'VitaliQ does not judge readiness for exercise. In this sample, readiness is 78 and HRV sits above its average.',
   'How is exam week affecting me?':
     'HRV is down 11 ms since Monday. You are falling asleep 40 minutes later.',
 };
@@ -639,13 +639,13 @@ export const PROFILE = {
 } as const;
 
 export const WATCH = {
-  name: 'Vitaliq Watch',
+  name: 'VitaliQ Watch',
   status: 'Synced 2 min ago · 64% battery',
 } as const;
 
 /**
  * Where readings can come from. Only one source needs to work for the app to be useful,
- * and no student should have to buy a watch for Vitaliq.
+ * and no student should have to buy a watch for VitaliQ.
  */
 export type SourceState = 'connected' | 'available' | 'unavailable';
 
@@ -662,7 +662,7 @@ export type DataSource = {
 export const SOURCES: readonly DataSource[] = [
   {
     id: 'vitaliq-watch',
-    name: 'Vitaliq Watch',
+    name: 'VitaliQ Watch',
     via: 'Paired directly',
     state: 'connected',
     detail: 'Supplying all eight readings. Last sync 2 min ago.',
@@ -871,7 +871,7 @@ export const ALERT_PREFS: readonly AlertPref[] = [
 /* ---------------------------------------------------------------------------
  * Demo scenarios
  *
- * The point of Vitaliq is that it spots a change, so a demo has to be able to
+ * The point of VitaliQ is that it spots a change, so a demo has to be able to
  * cause one. Switching scenario rewrites today's readings and the pattern,
  * which is how the app gets shown rather than described.
  * ------------------------------------------------------------------------- */
@@ -910,7 +910,7 @@ const ILLNESS_PATTERN: Pattern = {
     'For any health concern, speak to a health professional',
   ],
   caution:
-    'Vitaliq cannot tell why these readings changed. Skin temperature here is a change from the device baseline, not body temperature, and none of this is a clinical test.',
+    'VitaliQ cannot tell why these readings changed. Skin temperature here is a change from the device baseline, not body temperature, and none of this is a clinical test.',
 };
 
 /**
@@ -941,7 +941,7 @@ const TRAINING_PATTERN: Pattern = {
     'For any health concern, speak to a health professional',
   ],
   caution:
-    'Vitaliq cannot tell why these readings changed. A rise in resting heart rate with a fall in HRV looks the same after hard training as it does for several other reasons, and this is not a clinical test.',
+    'VitaliQ cannot tell why these readings changed. A rise in resting heart rate with a fall in HRV looks the same after hard training as it does for several other reasons, and this is not a clinical test.',
 };
 
 /**
@@ -970,7 +970,7 @@ const RECOVERY_PATTERN: Pattern = {
     'Keep the bed times that worked',
   ],
   caution:
-    'Vitaliq cannot tell why these readings changed, in either direction. Returning to a personal range is not a sign of health, only of readings close to their own recent history.',
+    'VitaliQ cannot tell why these readings changed, in either direction. Returning to a personal range is not a sign of health, only of readings close to their own recent history.',
 };
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -1080,8 +1080,8 @@ export function metricsFor(scenario: Scenario): readonly MetricSummary[] {
 export const WELCOME_STEPS = [
   {
     id: 'what',
-    title: 'You wear the watch. Vitaliq does the reading.',
-    body: 'No food diary, no mood slider, no daily questionnaire. Vitaliq takes the eight readings your watch already records and tells you what changed.',
+    title: 'You wear the watch. VitaliQ does the reading.',
+    body: 'No food diary, no mood slider, no daily questionnaire. VitaliQ takes the eight readings your watch already records and tells you what changed.',
     points: [
       'Nothing to log by hand',
       'Eight readings, looked at together',
@@ -1091,7 +1091,7 @@ export const WELCOME_STEPS = [
   {
     id: 'baseline',
     title: 'Against your normal, not anyone else’s.',
-    body: 'Vitaliq spends your first two weeks learning what is ordinary for you. After that, a reading only counts as a change when it leaves your own range and stays out.',
+    body: 'VitaliQ spends your first two weeks learning what is ordinary for you. After that, a reading only counts as a change when it leaves your own range and stays out.',
     points: [
       'Your range is learned from your own history',
       'One odd morning is treated as noise',
@@ -1100,8 +1100,8 @@ export const WELCOME_STEPS = [
   },
   {
     id: 'limits',
-    title: 'Vitaliq explains. It does not diagnose.',
-    body: 'A watch is not a medical device. Vitaliq tells you what moved and how well that reading is measured, then leaves the rest to you and a professional.',
+    title: 'VitaliQ explains. It does not diagnose.',
+    body: 'A watch is not a medical device. VitaliQ tells you what moved and how well that reading is measured, then leaves the rest to you and a professional.',
     points: [
       'Every reading shows how reliable it is',
       'Health alerts are always on, never behind a subscription',

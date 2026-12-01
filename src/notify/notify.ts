@@ -142,7 +142,7 @@ export function summariseForNotification(
   // certain, and never guess at what it meant.
   return {
     title: 'Something changed in your readings',
-    body: 'Open Vitaliq to see which measurement moved and what it does and does not mean.',
+    body: 'Open VitaliQ to see which measurement moved and what it does and does not mean.',
   };
 }
 

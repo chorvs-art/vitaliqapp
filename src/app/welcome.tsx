@@ -88,7 +88,7 @@ export default function WelcomeScreen() {
 
         <Pressable
           role="button"
-          aria-label={onSource ? 'Start using Vitaliq' : 'Next'}
+          aria-label={onSource ? 'Start using VitaliQ' : 'Next'}
           onPress={() => (onSource ? done() : setStep((s) => s + 1))}
           style={({ pressed }) => ({
             height: 56,
@@ -99,7 +99,7 @@ export default function WelcomeScreen() {
             opacity: pressed ? 0.85 : 1,
           })}>
           <AppText variant="heading" color={colors.buttonOnIndigoText} style={{ fontFamily: fonts.semibold }}>
-            {onSource ? 'Start using Vitaliq' : 'Next'}
+            {onSource ? 'Start using VitaliQ' : 'Next'}
           </AppText>
         </Pressable>
       </View>
@@ -166,7 +166,7 @@ function SourceStep() {
         Your readings come from the device you already own.
       </AppText>
       <AppText variant="body" color={colors.onIndigoMuted} style={{ lineHeight: 25 }}>
-        One source is enough to start. You can add or remove any of these later, and Vitaliq
+        One source is enough to start. You can add or remove any of these later, and VitaliQ
         works with what you give it rather than filling in the gaps.
       </AppText>
 
@@ -207,7 +207,7 @@ function SourceStep() {
       </View>
 
       <AppText variant="caption" color={colors.onIndigoMuted} style={{ lineHeight: 20 }}>
-        No wearable? Vitaliq still counts steps and keeps your log. It will say plainly which
+        No wearable? VitaliQ still counts steps and keeps your log. It will say plainly which
         readings it cannot see.
       </AppText>
     </Animated.View>
