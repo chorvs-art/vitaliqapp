@@ -5,8 +5,9 @@ Rules:
 * Streams are never merged. A series is one ``stream_key`` (metric, provider, provenance, origin
   app, device, skin location) and one measurement basis.
 * Low-confidence readings are dropped before anything is computed: missing values, values outside
-  the plausible range, provenance other than ``wearable`` / ``unknown`` (synthetic and manual are
-  already refused at ingestion; this is defence in depth), and a stored quality other than
+  the plausible range, provenance other than ``wearable`` / ``unknown`` / ``phone`` (synthetic and
+  manual are already refused at ingestion; this is defence in depth), ``phone`` (the phone's own
+  step counter) on any metric but steps, and a stored quality other than
   ``ok`` / ``unassessed``.
 * Heart-rate series records carry no value (``value`` is null by contract), so they are not
   baseline-scored; they are counted as excluded, not as zero.
@@ -22,7 +23,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.domain.readings import METRIC_UNITS
+from app.domain.readings import METRIC_UNITS, PHONE_SOURCE_METRICS
 
 #: Plausible ranges, copied from the mobile engine (src/health/intelligence/config.ts). A value
 #: outside them is a sensor or transfer error, not a physiological finding.
@@ -36,7 +37,7 @@ PLAUSIBLE_RANGE: dict[str, tuple[float, float]] = {
     "steps": (0, 200000),
 }
 
-ACCEPTED_PROVENANCE = frozenset({"wearable", "unknown"})
+ACCEPTED_PROVENANCE = frozenset({"wearable", "unknown", "phone"})
 ACCEPTED_QUALITY = frozenset({"ok", "unassessed"})
 
 #: Metrics whose daily value is a total; the rest are a daily mean.
@@ -93,6 +94,8 @@ def local_day(end: datetime, zone_offset_seconds: int | None, fallback_tz: ZoneI
 
 def _exclusion_reason(r: RawReading) -> str | None:
     if r.provenance not in ACCEPTED_PROVENANCE:
+        return "provenance_not_allowed"
+    if r.provenance == "phone" and r.metric not in PHONE_SOURCE_METRICS:
         return "provenance_not_allowed"
     if r.quality not in ACCEPTED_QUALITY:
         return "low_quality"

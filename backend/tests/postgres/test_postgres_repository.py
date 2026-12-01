@@ -362,6 +362,41 @@ def test_api_rows_must_carry_full_identity(admin: psycopg.Connection) -> None:
         )
 
 
+def test_phone_provenance_is_steps_only_in_the_table(admin: psycopg.Connection) -> None:
+    # 0022: the table itself refuses a phone-origin reading on any metric but steps.
+    insert = (
+        "insert into public.readings (user_id, metric, value, unit, measured_at, source, provenance,"
+        " quality) values (%s, %s, %s, %s, '2026-11-20T06:30:00Z', 'health_connect', %s, 'unassessed')"
+    )
+    admin.execute(insert, (USER_A, "steps", 40, "steps", "phone"))
+    for metric, unit in (("restingHeartRate", "bpm"), ("sleepSession", "min")):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            admin.execute(insert, (USER_A, metric, 60, unit, "phone"))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        admin.execute(insert, (USER_A, "steps", 40, "steps", "pedometer"))
+
+
+def test_api_stores_phone_steps_with_their_provenance(
+    pg_repository: PostgresReadingRepository, admin: psycopg.Connection
+) -> None:
+    reading = fixture_reading(
+        metric="steps",
+        value=40.0,
+        unit="steps",
+        end="2026-11-20T06:31:00Z",
+        origin="android",
+        device=None,
+        provenance="phone",
+    )
+    pg_repository.store_batch_sync(prepared(USER_A, reading))
+    row = admin.execute(
+        "select provenance, stream_key from public.readings where user_id = %s", (USER_A,)
+    ).fetchone()
+    assert row is not None
+    assert row[0] == "phone"
+    assert "|phone|android|" in row[1]
+
+
 def test_batch_hash_and_size_constraints(admin: psycopg.Connection) -> None:
     for sha, n in (("not-a-hash", 1), ("0" * 64, 0), ("0" * 64, 501)):
         with pytest.raises(psycopg.errors.CheckViolation):

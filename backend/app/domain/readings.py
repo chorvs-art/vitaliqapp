@@ -42,10 +42,27 @@ METRIC_UNITS: dict[str, str] = {
 }
 
 #: Provenance values the mobile app can produce (``Provenance`` in health-data.types.ts).
-ProvenanceValue = Literal["wearable", "unknown", "manual", "synthetic"]
+ProvenanceValue = Literal["wearable", "unknown", "manual", "synthetic", "phone"]
 
 #: Provenance values automatic ingestion accepts. ``unknown`` is accepted and stored as unknown.
-INGESTIBLE_PROVENANCE: frozenset[str] = frozenset({"wearable", "unknown"})
+#: ``phone`` (the phone's own step counter) is accepted for steps only; see ``supports_phone_claim``.
+INGESTIBLE_PROVENANCE: frozenset[str] = frozenset({"wearable", "unknown", "phone"})
+
+#: The only metric a ``phone`` reading may carry (System Map: phone pedometer, steps only).
+PHONE_SOURCE_METRICS: frozenset[str] = frozenset({"steps"})
+
+#: DataOrigin of steps Health Connect counted from the phone's own sensor before the June 2026
+#: update (developer.android.com, Health Connect "Track steps"). The platform package; no app can
+#: hold this name.
+LEGACY_PHONE_STEPS_ORIGIN = "android"
+
+#: Shape of the device-specific synthetic package name (SPN) Health Connect uses for built-in steps
+#: from the June 2026 update. The *value* is verified on the phone, by exact comparison with
+#: ``HealthConnectManager.getCurrentDeviceDataSource()``; the server cannot see the device, so it
+#: only refuses claims whose origin cannot be a phone SPN. The shape (``j`` plus 32 hex digits) is
+#: taken from the documented example and the value observed on a physical phone; it is not a
+#: published contract, so an unexpected shape fails closed (rejected, never re-labelled).
+_PHONE_SPN = re.compile(r"com\.android\.healthconnect\.phone\.j[0-9a-f]{32}")
 
 #: Original provider of the readings. The mobile app reads Health Connect only.
 SourceValue = Literal["health_connect"]
@@ -87,6 +104,16 @@ def supports_wearable_claim(device_type: int | None, recording_method: int | Non
         and device_type in WEARABLE_DEVICE_TYPES
         and recording_method in (RECORDING_METHOD_ACTIVE, RECORDING_METHOD_AUTOMATIC)
     )
+
+
+def supports_phone_claim(metric: str, origin: str | None, device_type: int | None) -> bool:
+    """True when a ``phone`` claim is acceptable: steps only, an origin that is the legacy platform
+    origin or a phone SPN, and no wearable device type (phone data is never wearable)."""
+    if metric not in PHONE_SOURCE_METRICS or origin is None:
+        return False
+    if device_type is not None and device_type in WEARABLE_DEVICE_TYPES:
+        return False
+    return origin == LEGACY_PHONE_STEPS_ORIGIN or _PHONE_SPN.fullmatch(origin) is not None
 
 
 def device_key(device_type: int | None, manufacturer: str | None, model: str | None, *, present: bool) -> str:

@@ -19,7 +19,7 @@ from app import __version__
 from app.api.routes import account, connections, ingestion, operations
 from app.core.config import Settings
 from app.core.security import TokenVerifier, build_verifier
-from app.repositories.postgres import Database, PostgresReadingRepository
+from app.repositories.postgres import Database, OperationRefused, PostgresReadingRepository
 from app.repositories.readings import ReadingRepository, StorageError
 from app.services.ingestion import (
     ConsentRequiredError,
@@ -75,8 +75,13 @@ def create_app(
             if database is not None:
                 database.close()
 
+    # The interactive docs and schema are for development; a production API does not advertise them.
+    public_docs = settings.environment != "production"
     app = FastAPI(
         lifespan=lifespan,
+        docs_url="/docs" if public_docs else None,
+        redoc_url="/redoc" if public_docs else None,
+        openapi_url="/openapi.json" if public_docs else None,
         title="VITALIQ API",
         version=__version__,
         summary="Authenticated health-reading ingestion for VITALIQ.",
@@ -105,6 +110,16 @@ def create_app(
     return app
 
 
+#: Database refusals (0026 functions) and the HTTP status each one means.
+_REFUSAL_STATUS: dict[str, int] = {
+    "deletion_pending": status.HTTP_409_CONFLICT,
+    "provider_retired": status.HTTP_410_GONE,
+    "metrics_required": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "invalid_platform": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "invalid_token": status.HTTP_422_UNPROCESSABLE_CONTENT,
+}
+
+
 def _install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -129,6 +144,17 @@ def _install_error_handlers(app: FastAPI) -> None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"detail": "storage_not_configured", "stored": False},
         )
+
+    @app.exception_handler(OperationRefused)
+    async def _refused(_: Request, exc: OperationRefused) -> JSONResponse:
+        # A fixed code raised on purpose by a VITALIQ database function (never row data).
+        code = _REFUSAL_STATUS.get(exc.code)
+        if code is None:
+            logger.error("unexpected database refusal")
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content={"detail": "storage_error"}
+            )
+        return JSONResponse(status_code=code, content={"detail": exc.code})
 
     @app.exception_handler(StorageError)
     async def _storage_failed(_: Request, __: StorageError) -> JSONResponse:

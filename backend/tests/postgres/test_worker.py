@@ -17,7 +17,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from app.processing import explain as ex
 from app.repositories.processing import list_schedule, process_user
-from app.worker import run_pass
+from app.worker import one_pass, release_pass_lock, run_pass, try_pass_lock
 from tests.conftest import USER_A, USER_B
 
 WORKER_LOGIN = "vitaliq_worker_test"
@@ -35,7 +35,10 @@ def pg_worker_url(pg_admin_url: str) -> str:
         conn.execute(
             sql.SQL("alter role {} password {}").format(sql.Identifier(WORKER_LOGIN), sql.Literal(password))
         )
-        conn.execute(f"grant vitaliq_worker to {WORKER_LOGIN}")
+        # The same memberships as the deployed worker login (deploy/staging/02_roles.sql): processing,
+        # push delivery and receipts, vendor pulls (token access + storing the pulled readings).
+        for role in ("vitaliq_worker", "vitaliq_notifier", "vitaliq_vendor", "vitaliq_ingest"):
+            conn.execute(f"grant {role} to {WORKER_LOGIN}")
         conn.execute(
             f"grant connect on database {conninfo_to_dict(pg_admin_url)['dbname']} to {WORKER_LOGIN}"
         )
@@ -241,3 +244,117 @@ def test_gap_is_recorded_not_filled(admin: psycopg.Connection[Any], worker: psyc
     assert admin.execute(
         "select count(*) from public.data_gaps where user_id = %s and day = %s", (USER_A, RUN)
     ).fetchone() == (1,)
+
+
+# ------------------------------------------------------------------ alerts and lifecycle (0023)
+
+
+def _next_day_reading(metric: str, unit: str, value: float) -> tuple[Any, ...]:
+    day = RUN + timedelta(days=1)
+    at = datetime(day.year, day.month, day.day, 7, 0, tzinfo=UTC) - timedelta(hours=8)
+    return (metric, value, unit, at, f"{metric}|health_connect|wearable|com.example.watch|1/Ex/W|-")
+
+
+def test_single_metric_change_is_a_note_not_an_alert(
+    admin: psycopg.Connection[Any], worker: psycopg.Connection[Any]
+) -> None:
+    # System Map: fewer than three metrics -> "Single-metric note on that metric's page. No alert."
+    _insert(admin, USER_A, _series("restingHeartRate", "bpm", (60, 62), 72))
+    summary = process_user(worker, USER_A, MANILA, RUN, datetime.now(UTC))
+    assert (summary.findings, summary.new_findings) == (1, 1)
+    kind = admin.execute("select kind from public.findings where user_id = %s", (USER_A,)).fetchone()
+    assert kind == ("persistence",)
+    explained = admin.execute(
+        "select count(*) from public.explanations where user_id = %s and gate_verdict = 'passed'", (USER_A,)
+    ).fetchone()
+    assert explained == (1,)
+    assert admin.execute(
+        "select count(*) from public.notifications where user_id = %s", (USER_A,)
+    ).fetchone() == (0,)
+
+
+def test_finding_ends_when_readings_return_to_the_band(
+    admin: psycopg.Connection[Any], worker: psycopg.Connection[Any]
+) -> None:
+    _pattern_data(admin, USER_A)
+    process_user(worker, USER_A, MANILA, RUN, datetime.now(UTC))
+    assert admin.execute("select ended_on from public.findings where user_id = %s", (USER_A,)).fetchone() == (
+        None,
+    )
+
+    _insert(
+        admin,
+        USER_A,
+        [
+            _next_day_reading("restingHeartRate", "bpm", 61),
+            _next_day_reading("hrvRmssd", "ms RMSSD", 52),
+            _next_day_reading("respiratoryRate", "breaths/min", 14.5),
+        ],
+    )
+    nxt = RUN + timedelta(days=1)
+    summary = process_user(worker, USER_A, MANILA, nxt, datetime.now(UTC))
+    assert (summary.findings, summary.new_findings) == (0, 0)
+    assert admin.execute(
+        "select last_seen, ended_on from public.findings where user_id = %s", (USER_A,)
+    ).fetchone() == (RUN, nxt)
+    # Ending a finding never notifies.
+    assert admin.execute(
+        "select count(*) from public.notifications where user_id = %s", (USER_A,)
+    ).fetchone() == (1,)
+
+
+def test_a_missing_day_ends_the_finding_and_is_a_gap(
+    admin: psycopg.Connection[Any], worker: psycopg.Connection[Any]
+) -> None:
+    _pattern_data(admin, USER_A)
+    process_user(worker, USER_A, MANILA, RUN, datetime.now(UTC))
+    nxt = RUN + timedelta(days=1)
+    summary = process_user(worker, USER_A, MANILA, nxt, datetime.now(UTC))
+    assert summary.gaps == 3
+    assert admin.execute("select ended_on from public.findings where user_id = %s", (USER_A,)).fetchone() == (
+        nxt,
+    )
+
+
+def test_mobile_findings_are_never_ended_by_the_server(
+    admin: psycopg.Connection[Any], worker: psycopg.Connection[Any]
+) -> None:
+    admin.execute(
+        "insert into public.findings (user_id, kind, first_seen, last_seen, engine)"
+        " values (%s, 'persistence', %s, %s, 'mobile_median_mad')",
+        (USER_A, RUN - timedelta(days=10), RUN - timedelta(days=5)),
+    )
+    process_user(worker, USER_A, MANILA, RUN, datetime.now(UTC))
+    assert admin.execute(
+        "select ended_on from public.findings where user_id = %s and engine = 'mobile_median_mad'", (USER_A,)
+    ).fetchone() == (None,)
+
+
+# ------------------------------------------------------------------ overlapping passes
+
+
+class _NoSend:
+    def __call__(self, messages: Any) -> list[dict[str, Any]]:
+        raise AssertionError("a skipped pass must not send anything")
+
+
+def test_two_workers_never_run_a_pass_at_once(
+    admin: psycopg.Connection[Any], worker: psycopg.Connection[Any], pg_worker_url: str
+) -> None:
+    _pattern_data(admin, USER_A)
+    at = datetime(2026, 11, 20, 19, 5, tzinfo=UTC)
+    with psycopg.connect(pg_worker_url, autocommit=True, prepare_threshold=None) as other:
+        assert try_pass_lock(other)  # another worker is mid-pass
+        try:
+            skipped = one_pass(worker, _NoSend(), lambda ids: {}, None, now=lambda: at)
+            assert skipped is None
+            assert admin.execute(
+                "select count(*) from public.findings where user_id = %s", (USER_A,)
+            ).fetchone() == (0,)
+        finally:
+            release_pass_lock(other)
+    report = one_pass(worker, lambda msgs: [], lambda ids: {}, None, now=lambda: at)
+    assert report is not None and report.new_findings >= 1
+    # The lock is released after a pass, so the next one can run.
+    assert try_pass_lock(worker)
+    release_pass_lock(worker)

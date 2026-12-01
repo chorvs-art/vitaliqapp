@@ -1,19 +1,30 @@
 """Baselines, deviations, persistence and multi-metric patterns (server algorithm).
 
-For a series (one stream and basis) and a day D:
+For a series (one stream and basis) and a day D, with the parameters in ``EngineConfig``:
 
-* Baseline: the valid daily values in the 42 days before D (D-42 .. D-1; D itself is never part
-  of its own baseline). At least 14 distinct valid days are required, otherwise the day is not
-  judged. Mean and sample standard deviation (n - 1). A standard deviation of 0 cannot score.
-* Deviation: z = (value - mean) / sd outside the band |z| >= ``BAND_Z``.
-* Persistence (FR-7): a deviation is only raised once the last ``PERSISTENCE_DAYS`` consecutive
-  days all deviate in the same direction. A missing day breaks the run; nothing is interpolated.
-* Pattern (FR-8): when ``PATTERN_MIN_METRICS`` or more distinct metrics hold a persistent deviation
-  on the same evaluated day, they are reported as one pattern, not as separate findings.
+* Baseline: the valid daily values in the ``baseline_days`` (42) days before D (D-42 .. D-1; D
+  itself is never part of its own baseline). At least ``min_valid_days`` (14) distinct valid days
+  are required, otherwise the day is not judged. A missing day is simply absent; nothing is
+  interpolated.
+* Standard-deviation convention: the arithmetic mean and the *sample* standard deviation
+  (Bessel's correction, divisor n - 1; ``statistics.stdev``) of those daily values. A standard
+  deviation of 0 cannot score, so the baseline is ``unscorable_baseline``.
+* Deviation: z = (value - mean) / sd. A day deviates when |z| >= ``band_z`` (2.0): exactly 2.0
+  standard deviations counts as outside the band, in either direction (``classify_z``).
+* Persistence (FR-7): a deviation is only raised once the last ``persistence_days`` (3)
+  consecutive days all deviate in the same direction. A missing day breaks the run.
+* Pattern (FR-8): when ``pattern_min_metrics`` (3) or more *distinct* metrics hold a persistent
+  deviation on the same evaluated day, they are reported as one pattern, not as separate findings.
+  Two streams of one metric count as one metric. Fewer metrics give single-metric findings, which
+  are notes, never alerts (repositories/processing.py).
 
-``BAND_Z`` is a documented prototype choice: the System Map says "outside the band" without a
-width. 2.0 standard deviations is used and stored with every finding, so it can be changed later
-without losing what an old finding was judged against. This is not a medical threshold.
+``band_z = 2.0`` is a provisional engineering threshold chosen by the developer (2026-12-01),
+because the System Map says "outside the band" without giving a width. It is NOT clinically
+validated, it does not indicate a diagnosis or a medical condition, and a deviation only means
+"unusual compared with this person's own recent history". It must not be lowered (made more
+aggressive) without evidence. Every finding stores the full parameter set together with the engine
+name and rule version (``EngineConfig.parameters``), and every run stores ``ENGINE_VERSION``, so a
+stored finding can always be reproduced against the rules it was judged with.
 """
 
 from __future__ import annotations
@@ -29,14 +40,62 @@ from typing import Literal
 from app.processing.daily import DailyValue
 
 ENGINE = "server_mean_sd_42d"
-ENGINE_VERSION = "1.0.0"
-BASELINE_DAYS = 42
-MIN_VALID_DAYS = 14
-BAND_Z = 2.0
-PERSISTENCE_DAYS = 3
-PATTERN_MIN_METRICS = 3
-#: How far back a persistent run is followed to find where it started.
-MAX_RUN_LOOKBACK_DAYS = BASELINE_DAYS
+#: Rule version. Bump on any change that can alter what is detected, stored or alerted.
+#: 1.0.0 - first server engine. 1.1.0 - findings end (0023); single-metric findings never alert;
+#: thresholds moved into EngineConfig (values unchanged).
+ENGINE_VERSION = "1.1.0"
+
+
+@dataclass(frozen=True)
+class EngineConfig:
+    """Every threshold of the server engine, in one place. Immutable; the defaults are the
+    System Map values plus the provisional ``band_z``."""
+
+    baseline_days: int = 42
+    min_valid_days: int = 14
+    #: Provisional, not clinically validated. |z| >= band_z is outside the band.
+    band_z: float = 2.0
+    persistence_days: int = 3
+    pattern_min_metrics: int = 3
+
+    def __post_init__(self) -> None:
+        if not (self.baseline_days > 0 and 2 <= self.min_valid_days <= self.baseline_days):
+            raise ValueError("min_valid_days must be between 2 and baseline_days")
+        if not (math.isfinite(self.band_z) and self.band_z > 0):
+            raise ValueError("band_z must be a positive finite number")
+        if self.persistence_days < 1 or self.pattern_min_metrics < 2:
+            raise ValueError("persistence_days must be >= 1 and pattern_min_metrics >= 2")
+
+    @property
+    def max_run_lookback_days(self) -> int:
+        """How far back a persistent run is followed to find where it started."""
+        return self.baseline_days
+
+    def parameters(self) -> dict[str, float | int | str]:
+        """What a finding was judged with, stored on every finding for reproducibility."""
+        return {
+            "engine": ENGINE,
+            "engine_version": ENGINE_VERSION,
+            "baseline_days": self.baseline_days,
+            "min_valid_days": self.min_valid_days,
+            "band_z": self.band_z,
+            "band_rule": "abs_z_gte",
+            "sd_method": "sample_n_minus_1",
+            "persistence_days": self.persistence_days,
+            "pattern_min_metrics": self.pattern_min_metrics,
+            "band_z_status": "provisional_not_clinically_validated",
+        }
+
+
+DEFAULT_CONFIG = EngineConfig()
+
+# Read-only aliases of the defaults, for callers that only need the numbers.
+BASELINE_DAYS = DEFAULT_CONFIG.baseline_days
+MIN_VALID_DAYS = DEFAULT_CONFIG.min_valid_days
+BAND_Z = DEFAULT_CONFIG.band_z
+PERSISTENCE_DAYS = DEFAULT_CONFIG.persistence_days
+PATTERN_MIN_METRICS = DEFAULT_CONFIG.pattern_min_metrics
+MAX_RUN_LOOKBACK_DAYS = DEFAULT_CONFIG.max_run_lookback_days
 
 BaselineStatus = Literal["baseline_ready", "insufficient_data", "unscorable_baseline"]
 DayStatus = Literal["deviation", "within_baseline", "missing", "not_scored"]
@@ -84,7 +143,7 @@ class SeriesResult:
     baseline: Baseline
     """Baseline for the evaluated day."""
     recent: tuple[DayScore, ...]
-    """The last PERSISTENCE_DAYS days, oldest first."""
+    """The last ``persistence_days`` days, oldest first."""
     persistent: Direction | None
     run_start: date | None
     gap: bool
@@ -101,17 +160,7 @@ class Finding:
     first_seen: date
     last_seen: date
     evidence: tuple[SeriesResult, ...]
-    parameters: dict[str, float | int | str] = field(
-        default_factory=lambda: {
-            "engine": ENGINE,
-            "engine_version": ENGINE_VERSION,
-            "baseline_days": BASELINE_DAYS,
-            "min_valid_days": MIN_VALID_DAYS,
-            "band_z": BAND_Z,
-            "persistence_days": PERSISTENCE_DAYS,
-            "pattern_min_metrics": PATTERN_MIN_METRICS,
-        }
-    )
+    parameters: dict[str, float | int | str] = field(default_factory=DEFAULT_CONFIG.parameters)
 
 
 @dataclass(frozen=True)
@@ -123,6 +172,11 @@ class EngineResult:
     @property
     def gaps(self) -> tuple[SeriesResult, ...]:
         return tuple(s for s in self.series if s.gap)
+
+
+def classify_z(z: float, config: EngineConfig = DEFAULT_CONFIG) -> Literal["deviation", "within_baseline"]:
+    """The band rule on its own: |z| >= band_z deviates, in either direction."""
+    return "deviation" if abs(z) >= config.band_z else "within_baseline"
 
 
 def build_series(daily: Iterable[DailyValue]) -> list[Series]:
@@ -140,50 +194,51 @@ def build_series(daily: Iterable[DailyValue]) -> list[Series]:
     return out
 
 
-def baseline_for(values: dict[date, float], day: date) -> Baseline:
-    start, end = day - timedelta(days=BASELINE_DAYS), day - timedelta(days=1)
+def baseline_for(values: dict[date, float], day: date, config: EngineConfig = DEFAULT_CONFIG) -> Baseline:
+    start, end = day - timedelta(days=config.baseline_days), day - timedelta(days=1)
     window = [v for d, v in values.items() if start <= d <= end and math.isfinite(v)]
     n = len(window)
-    if n < MIN_VALID_DAYS:
+    if n < config.min_valid_days:
         return Baseline("insufficient_data", None, None, n, start, end)
     mean = statistics.fmean(window)
-    sd = statistics.stdev(window)
+    sd = statistics.stdev(window)  # sample standard deviation, divisor n - 1
     if sd <= 0:
         return Baseline("unscorable_baseline", mean, sd, n, start, end)
     return Baseline("baseline_ready", mean, sd, n, start, end)
 
 
-def score_day(values: dict[date, float], day: date) -> DayScore:
-    baseline = baseline_for(values, day)
+def score_day(values: dict[date, float], day: date, config: EngineConfig = DEFAULT_CONFIG) -> DayScore:
+    baseline = baseline_for(values, day, config)
     value = values.get(day)
     if value is None:
         return DayScore(day, "missing", None, baseline)
     if baseline.status != "baseline_ready" or baseline.mean is None or not baseline.sd:
         return DayScore(day, "not_scored", value, baseline)
     z = (value - baseline.mean) / baseline.sd
-    return DayScore(day, "deviation" if abs(z) >= BAND_Z else "within_baseline", value, baseline, z)
+    return DayScore(day, classify_z(z, config), value, baseline, z)
 
 
-def _run_start(values: dict[date, float], day: date, direction: Direction) -> date:
+def _run_start(values: dict[date, float], day: date, direction: Direction, config: EngineConfig) -> date:
     start = day
-    for back in range(1, MAX_RUN_LOOKBACK_DAYS + 1):
-        prev = score_day(values, day - timedelta(days=back))
+    for back in range(1, config.max_run_lookback_days + 1):
+        prev = score_day(values, day - timedelta(days=back), config)
         if prev.direction != direction:
             break
         start = prev.day
     return start
 
 
-def evaluate_series(series: Series, run_day: date) -> SeriesResult:
+def evaluate_series(series: Series, run_day: date, config: EngineConfig = DEFAULT_CONFIG) -> SeriesResult:
     recent = tuple(
-        score_day(series.values, run_day - timedelta(days=k)) for k in reversed(range(PERSISTENCE_DAYS))
+        score_day(series.values, run_day - timedelta(days=k), config)
+        for k in reversed(range(config.persistence_days))
     )
     directions = {s.direction for s in recent}
     persistent: Direction | None = None
     if len(directions) == 1:
         only = next(iter(directions))
         persistent = only
-    run_start = _run_start(series.values, run_day, persistent) if persistent else None
+    run_start = _run_start(series.values, run_day, persistent, config) if persistent else None
     return SeriesResult(
         series=series,
         baseline=recent[-1].baseline,
@@ -207,16 +262,19 @@ def _magnitude(results: Iterable[SeriesResult]) -> float:
     return round(max(abs(r.recent[-1].z or 0.0) for r in results), 3)
 
 
-def evaluate(daily: Iterable[DailyValue], run_day: date) -> EngineResult:
+def evaluate(
+    daily: Iterable[DailyValue], run_day: date, config: EngineConfig = DEFAULT_CONFIG
+) -> EngineResult:
     """Judge ``run_day`` (a complete local day) for every series of one user."""
-    results = tuple(evaluate_series(s, run_day) for s in build_series(daily))
+    results = tuple(evaluate_series(s, run_day, config) for s in build_series(daily))
     persistent = [r for r in results if r.persistent]
     by_metric: dict[str, list[SeriesResult]] = defaultdict(list)
     for r in persistent:
         by_metric[r.series.metric].append(r)
 
+    parameters = config.parameters()
     findings: list[Finding] = []
-    if len(by_metric) >= PATTERN_MIN_METRICS:
+    if len(by_metric) >= config.pattern_min_metrics:
         members = tuple(r for rs in by_metric.values() for r in rs)
         findings.append(
             Finding(
@@ -227,6 +285,7 @@ def evaluate(daily: Iterable[DailyValue], run_day: date) -> EngineResult:
                 first_seen=min(r.run_start or run_day for r in members),
                 last_seen=run_day,
                 evidence=members,
+                parameters=parameters,
             )
         )
     else:
@@ -240,6 +299,7 @@ def evaluate(daily: Iterable[DailyValue], run_day: date) -> EngineResult:
                     first_seen=min(r.run_start or run_day for r in rs),
                     last_seen=run_day,
                     evidence=tuple(rs),
+                    parameters=parameters,
                 )
             )
     return EngineResult(run_day=run_day, series=results, findings=tuple(findings))

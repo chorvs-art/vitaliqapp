@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import secrets
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -11,7 +12,7 @@ import pytest
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from app.processing.push_delivery import PushServiceError, deliver_pending
+from app.processing.push_delivery import PushServiceError, check_receipts, deliver_pending
 from tests.conftest import USER_A, USER_B
 
 LOGIN = "vitaliq_notifier_test"
@@ -150,3 +151,133 @@ def test_notifier_cannot_read_health_data_or_rewrite_text(notifier: psycopg.Conn
             notifier.execute("set local role vitaliq_notifier")
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 notifier.execute(statement)
+
+
+# ------------------------------------------------------------------ receipts (0023)
+
+
+class FakeReceipts:
+    """Fake Expo getReceipts: answers from a fixed map; ids not in the map have no receipt."""
+
+    def __init__(self, receipts: dict[str, dict[str, Any]] | None = None, fail: str | None = None) -> None:
+        self.receipts = receipts or {}
+        self.fail = fail
+        self.calls: list[list[str]] = []
+
+    def __call__(self, ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+        self.calls.append(list(ids))
+        if self.fail:
+            raise PushServiceError(self.fail)
+        return {i: self.receipts[i] for i in ids if i in self.receipts}
+
+
+def later(minutes: float) -> Callable[[], datetime]:
+    at = datetime.now(UTC) + timedelta(minutes=minutes)
+    return lambda: at
+
+
+def receipt_state(admin: psycopg.Connection[Any], nid: Any) -> tuple[Any, ...]:
+    row = admin.execute(
+        "select receipts_checked_at is not null, receipt_error from public.notifications where id = %s",
+        (nid,),
+    ).fetchone()
+    assert row is not None
+    return tuple(row)
+
+
+def _send_two(admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]) -> Any:
+    token(admin, USER_A, TOKEN_A1)
+    token(admin, USER_A, TOKEN_A2)
+    nid = notify(admin, USER_A)
+    tickets = {TOKEN_A1: {"status": "ok", "id": "ticket-a1"}, TOKEN_A2: {"status": "ok", "id": "ticket-a2"}}
+    assert deliver_pending(notifier, FakeSender(tickets)).sent == 1
+    return nid
+
+
+def test_accepted_ticket_ids_are_stored_with_their_token(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    row = admin.execute(
+        "select n.push_tickets, array_agg(t.token order by t.token) from public.notifications n"
+        " join public.push_tokens t on t.user_id = n.user_id where n.id = %s group by n.push_tickets",
+        (nid,),
+    ).fetchone()
+    assert row is not None
+    assert sorted(t["id"] for t in row[0]) == ["ticket-a1", "ticket-a2"]
+    assert all(t["token_id"] for t in row[0])
+
+
+def test_receipts_wait_fifteen_minutes(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    fetch = FakeReceipts()
+    assert check_receipts(notifier, fetch, now=later(5)).checked == 0
+    assert fetch.calls == []
+    assert receipt_state(admin, nid) == (False, None)
+
+
+def test_ok_receipts_close_the_notification_without_error(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    fetch = FakeReceipts({"ticket-a1": {"status": "ok"}, "ticket-a2": {"status": "ok"}})
+    summary = check_receipts(notifier, fetch, now=later(16))
+    assert (summary.checked, summary.errors) == (1, 0)
+    assert sorted(fetch.calls[0]) == ["ticket-a1", "ticket-a2"]
+    assert receipt_state(admin, nid) == (True, None)
+    # Checked once only.
+    assert check_receipts(notifier, FakeReceipts(), now=later(30)).checked == 0
+
+
+def test_unregistered_receipt_prunes_only_that_token(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    fetch = FakeReceipts(
+        {
+            "ticket-a1": {"status": "error", "details": {"error": "DeviceNotRegistered"}},
+            "ticket-a2": {"status": "ok"},
+        }
+    )
+    summary = check_receipts(notifier, fetch, now=later(16))
+    assert (summary.errors, summary.pruned_tokens) == (1, 1)
+    assert receipt_state(admin, nid) == (True, "DeviceNotRegistered")
+    left = admin.execute("select token from public.push_tokens where user_id = %s", (USER_A,)).fetchall()
+    assert left == [(TOKEN_A2,)]
+
+
+def test_missing_receipt_is_recorded(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    check_receipts(notifier, FakeReceipts({"ticket-a2": {"status": "ok"}}), now=later(16))
+    assert receipt_state(admin, nid) == (True, "receipt_missing")
+
+
+def test_receipt_service_outage_is_retried(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    assert check_receipts(notifier, FakeReceipts(fail="unreachable"), now=later(16)).checked == 0
+    assert receipt_state(admin, nid) == (False, None)
+    ok = FakeReceipts({"ticket-a1": {"status": "ok"}, "ticket-a2": {"status": "ok"}})
+    assert check_receipts(notifier, ok, now=later(20)).checked == 1
+
+
+def test_receipts_older_than_a_day_are_closed_without_a_request(
+    admin: psycopg.Connection[Any], notifier: psycopg.Connection[Any]
+) -> None:
+    nid = _send_two(admin, notifier)
+    fetch = FakeReceipts()
+    assert check_receipts(notifier, fetch, now=later(25 * 60)).expired == 1
+    assert fetch.calls == []
+    assert receipt_state(admin, nid) == (True, "receipt_expired")
+
+
+def test_notifier_cannot_touch_ticket_columns_of_health_tables(notifier: psycopg.Connection[Any]) -> None:
+    with notifier.transaction(force_rollback=True):
+        notifier.execute("set local role vitaliq_notifier")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            notifier.execute("update public.findings set ended_on = current_date")

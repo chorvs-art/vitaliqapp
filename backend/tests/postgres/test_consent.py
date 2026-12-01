@@ -29,13 +29,13 @@ def as_user(
 
 @pytest.fixture
 def withdrawn(pg_admin_url: str) -> Iterator[None]:
-    """USER_A withdraws Health Connect consent for one test; restored afterwards."""
-    as_user(
-        pg_admin_url,
-        USER_A,
-        "update public.source_consents set withdrawn_at = now()"
-        " where provider = 'health_connect' and withdrawn_at is null",
-    )
+    """USER_A's Health Connect consent is withdrawn for one test; restored afterwards."""
+    with psycopg.connect(pg_admin_url, autocommit=True) as conn:
+        conn.execute(
+            "update public.source_consents set withdrawn_at = now()"
+            " where user_id = %s and provider = 'health_connect' and withdrawn_at is null",
+            (USER_A,),
+        )
     yield
     with psycopg.connect(pg_admin_url, autocommit=True) as conn:
         conn.execute(
@@ -76,7 +76,8 @@ def test_stored_batch_records_last_sync(
     assert row == ("connected", True)
 
 
-def test_client_can_grant_and_withdraw_but_not_rewrite(pg_admin_url: str, withdrawn: None) -> None:
+def test_client_reads_its_consent_but_cannot_write_it(pg_admin_url: str, withdrawn: None) -> None:
+    """0026: the app reads consent directly but every change goes through the API."""
     rows = as_user(
         pg_admin_url,
         USER_A,
@@ -84,38 +85,26 @@ def test_client_can_grant_and_withdraw_but_not_rewrite(pg_admin_url: str, withdr
         " where provider = 'health_connect'",
     )
     assert ("health_connect", True) in rows
-    for statement in (
-        "update public.source_consents set metrics = array['steps']::public.metric_key[]",
-        "update public.source_consents set granted_at = now() - interval '1 year'",
-        "delete from public.source_consents",
-    ):
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            as_user(pg_admin_url, USER_A, statement)
-    with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        # Backdated grant refused by the insert policy.
-        as_user(
-            pg_admin_url,
-            USER_A,
-            "insert into public.source_consents (user_id, provider, metrics, purpose_version, granted_at)"
-            " values (%s, 'oura', array['steps']::public.metric_key[], 'v1', now() - interval '1 day')",
-            (USER_A,),
-        )
-    other = uuid.UUID(int=99)
-    with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        as_user(
-            pg_admin_url,
-            USER_A,
+    for statement, params in (
+        (
             "insert into public.source_consents (user_id, provider, metrics, purpose_version)"
             " values (%s, 'oura', array['steps']::public.metric_key[], 'v1')",
-            (other,),
-        )
+            (USER_A,),
+        ),
+        ("update public.source_consents set withdrawn_at = now()", ()),
+        ("update public.source_consents set metrics = array['steps']::public.metric_key[]", ()),
+        ("update public.source_consents set granted_at = now() - interval '1 year'", ()),
+        ("delete from public.source_consents", ()),
+        ("select public.grant_source_consent('oura', array['steps']::public.metric_key[], 'v1')", ()),
+        ("select public.withdraw_source_consent('health_connect')", ()),
+    ):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            as_user(pg_admin_url, USER_A, statement, params)
 
 
-def test_one_active_grant_per_provider(pg_admin_url: str) -> None:
+def test_one_active_grant_per_provider(admin: psycopg.Connection[Any]) -> None:
     with pytest.raises(psycopg.errors.UniqueViolation):
-        as_user(
-            pg_admin_url,
-            USER_A,
+        admin.execute(
             "insert into public.source_consents (user_id, provider, metrics, purpose_version)"
             " values (%s, 'health_connect', array['steps']::public.metric_key[], 'v2')",
             (USER_A,),

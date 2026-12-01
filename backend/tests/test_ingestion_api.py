@@ -310,3 +310,109 @@ def test_batch_without_consent_is_refused_and_nothing_stored(
     assert post(client, make_token(USER_A), fixture_batch()).status_code == 201
     # Another user's consent does not cover this one.
     assert post(client, make_token(USER_B), fixture_batch()).status_code == 403
+
+
+# ------------------------------------------------------------------ phone step counter (0022)
+
+#: TEST-ONLY phone origins. The SPN has the documented shape; it is not taken from a real device list.
+PHONE_SPN = "com.android.healthconnect.phone.j0123456789abcdef0123456789abcdef"
+
+
+def phone_steps(**overrides: Any) -> dict[str, Any]:
+    """TEST-ONLY synthetic step reading from the phone's own counter. Not real health data."""
+    reading = fixture_reading(
+        metric="steps",
+        value=40.0,
+        unit="steps",
+        start="2026-11-20T06:30:00Z",
+        end="2026-11-20T06:31:00Z",
+        origin=PHONE_SPN,
+        device=None,
+        recording_method=2,
+        provenance="phone",
+    )
+    reading.update(overrides)
+    return reading
+
+
+@pytest.mark.parametrize("origin", [PHONE_SPN, "android"], ids=["spn", "legacy-android"])
+def test_phone_steps_are_stored_as_phone_with_their_own_stream(
+    client: TestClient, repository: InMemoryReadingRepository, make_token: TokenFactory, origin: str
+) -> None:
+    batch_id = uuid.uuid4()
+    response = post(client, make_token(), fixture_batch(phone_steps(origin=origin), batch_id=batch_id))
+    assert response.status_code == 201, response.text
+    stored = repository.batches[(USER_A, batch_id)].readings[0]
+    assert stored.provenance == "phone"
+    # Source identity is kept: provenance and origin are both part of the stream key.
+    assert f"|phone|{origin}|" in stored.stream_key
+
+
+@pytest.mark.parametrize(
+    "metric,unit,value",
+    [("restingHeartRate", "bpm", 61.0), ("heartRate", "bpm", None), ("sleepSession", "min", 420.0)],
+)
+def test_phone_source_is_refused_for_any_metric_but_steps(
+    client: TestClient,
+    repository: InMemoryReadingRepository,
+    make_token: TokenFactory,
+    metric: str,
+    unit: str,
+    value: float | None,
+) -> None:
+    reading = phone_steps(metric=metric, unit=unit, value=value)
+    response = post(client, make_token(), fixture_batch(reading))
+    assert reasons(response) == ["phone_source_not_steps"]
+    assert repository.calls == 0
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "com.android.healthconnect.phone.j0123456789abcdef0123456789abcdef.evil",  # suffix
+        "xcom.android.healthconnect.phone.j0123456789abcdef0123456789abcdef",  # prefix
+        "com.android.healthconnect.phone.J0123456789ABCDEF0123456789ABCDEF",  # case
+        "com.android.healthconnect.phone.j0123",  # too short
+        "com.android.healthconnect.phone",
+        "com.example.pedometer",
+        "android.evil",
+    ],
+)
+def test_phone_claim_with_an_origin_that_cannot_be_the_phone_is_refused(
+    client: TestClient, repository: InMemoryReadingRepository, make_token: TokenFactory, origin: str
+) -> None:
+    response = post(client, make_token(), fixture_batch(phone_steps(origin=origin)))
+    assert reasons(response) == ["unsupported_phone_claim"]
+    assert repository.calls == 0
+
+
+def test_phone_claim_without_origin_is_refused(client: TestClient, make_token: TokenFactory) -> None:
+    response = post(client, make_token(), fixture_batch(phone_steps(origin=None)))
+    assert reasons(response) == ["unsupported_phone_claim"]
+
+
+def test_phone_claim_from_a_wearable_device_is_refused(client: TestClient, make_token: TokenFactory) -> None:
+    # Phone data is never wearable, and wearable data is never re-labelled as phone.
+    watch = {"type": 1, "manufacturer": "TestFixtureCo", "model": "Fixture Watch"}
+    response = post(client, make_token(), fixture_batch(phone_steps(device=watch)))
+    assert reasons(response) == ["unsupported_phone_claim"]
+
+
+def test_manual_and_synthetic_rules_still_win_over_a_phone_claim(
+    client: TestClient, make_token: TokenFactory
+) -> None:
+    assert reasons(post(client, make_token(), fixture_batch(phone_steps(recording_method=3)))) == [
+        "manual_entry"
+    ]
+    toolbox = phone_steps(origin="androidx.health.connect.client.devtool")
+    assert reasons(post(client, make_token(), fixture_batch(toolbox))) == ["synthetic_origin"]
+
+
+def test_unknown_steps_from_an_spn_shaped_origin_stay_unknown(
+    client: TestClient, repository: InMemoryReadingRepository, make_token: TokenFactory
+) -> None:
+    # The server never upgrades a label: an unverified origin sent as unknown is stored as unknown.
+    batch_id = uuid.uuid4()
+    reading = phone_steps(provenance="unknown")
+    assert post(client, make_token(), fixture_batch(reading, batch_id=batch_id)).status_code == 201
+    assert repository.batches[(USER_A, batch_id)].readings[0].provenance == "unknown"

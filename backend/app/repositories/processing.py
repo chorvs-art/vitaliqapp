@@ -193,7 +193,8 @@ def _write(
             values (%s, %s, %s::public.metric_key[], %s, %s, %s, %s, 'persistent', %s, %s)
             on conflict (user_id, kind, metrics, first_seen) do update
               set last_seen = excluded.last_seen, direction = excluded.direction,
-                  magnitude = excluded.magnitude, payload = excluded.payload, engine = excluded.engine
+                  magnitude = excluded.magnitude, payload = excluded.payload, engine = excluded.engine,
+                  ended_on = null
             returning id, (xmax = 0)
             """,
             (
@@ -225,6 +226,9 @@ def _write(
         )
         if inserted:
             new_findings += 1
+        # System Map: a single-metric change is a note on that metric's page, "No alert". Only a
+        # multi-metric pattern notifies, once, when it is first found.
+        if inserted and f.kind == "co_occurrence":
             title, body = ex.notification_for(f)
             conn.execute(
                 """
@@ -233,6 +237,15 @@ def _write(
                 """,
                 (owner, finding_id, title, body),
             )
+    # Open server findings that were not seen on this day have ended: the run broke, the reading
+    # returned inside the band, or the metric was folded into a pattern (0023).
+    conn.execute(
+        """
+        update public.findings set ended_on = %s
+         where user_id = %s and engine = %s and ended_on is null and last_seen < %s
+        """,
+        (result.run_day, owner, ENGINE, result.run_day),
+    )
     return len(result.findings), new_findings
 
 

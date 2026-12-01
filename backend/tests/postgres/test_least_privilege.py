@@ -55,15 +55,16 @@ EXPECTED_AUTHENTICATED = {
     "invites": {"SELECT"},
     "audit_log": {"SELECT"},
     "notifications": {"SELECT", "UPDATE"},
-    "push_tokens": {"SELECT", "INSERT", "UPDATE", "DELETE"},
+    # 0026: devices are registered and removed only through the API (register/remove_push_token).
+    "push_tokens": {"SELECT"},
     "subscriptions": {"SELECT"},
     "deletion_requests": {"SELECT"},
     # 0014: server processing output, owner-readable only.
     "daily_stream_metrics": {"SELECT"},
     "processing_runs": {"SELECT"},
     "data_gaps": {"SELECT"},
-    # 0017: grant (insert) and read; withdrawing is a column-level UPDATE (withdrawn_at only).
-    "source_consents": {"SELECT", "INSERT"},
+    # 0017 allowed a direct grant/withdraw; 0026 moves both behind the API. Read stays.
+    "source_consents": {"SELECT"},
 }
 EXPECTED_INGEST = {
     "readings": {"SELECT", "INSERT"},

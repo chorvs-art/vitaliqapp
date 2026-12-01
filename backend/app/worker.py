@@ -8,7 +8,8 @@ suits an external scheduler (cron, a platform job); without it, it ticks every
 
 Connects with ``VITALIQ_WORKER_DATABASE_URL`` (a login granted ``vitaliq_worker``, migration
 0014, and ``vitaliq_notifier``, migration 0016). After each pass, pending notifications are
-sent through the Expo push service. The connection string is never logged.
+sent through the Expo push service, and receipts of earlier sends are checked once they are
+15 minutes old (0023). The connection string is never logged.
 """
 
 from __future__ import annotations
@@ -17,13 +18,23 @@ import argparse
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
 
 from app.core.config import Settings
-from app.processing.push_delivery import deliver_pending, expo_sender
+from app.processing.push_delivery import (
+    DeliverySummary,
+    ReceiptFetcher,
+    ReceiptSummary,
+    Sender,
+    check_receipts,
+    deliver_pending,
+    expo_receipt_fetcher,
+    expo_sender,
+)
 from app.processing.schedule import is_due, run_day, user_zone
 from app.repositories.postgres import Database
 from app.repositories.processing import RunSummary, list_schedule, process_user
@@ -82,6 +93,52 @@ def pull_vendors(
     return pulled, failed
 
 
+#: Session advisory lock held for a whole pass, so two worker instances (or an overrunning pass
+#: and the next tick) never run at once. Without it two passes could both pick up the same pending
+#: notification and push it twice. Needs a session-mode connection (direct or session pooler):
+#: a transaction-mode pooler does not keep a session lock.
+PASS_LOCK_KEY = 0x5649_5441_4C49_5131  # "VITALIQ1"
+
+
+def try_pass_lock(conn: psycopg.Connection[Any]) -> bool:
+    row = conn.execute("select pg_try_advisory_lock(%s)", (PASS_LOCK_KEY,)).fetchone()
+    return bool(row and row[0])
+
+
+def release_pass_lock(conn: psycopg.Connection[Any]) -> None:
+    conn.execute("select pg_advisory_unlock(%s)", (PASS_LOCK_KEY,))
+
+
+@dataclass(frozen=True)
+class PassReport:
+    users: int
+    new_findings: int
+    delivery: DeliverySummary
+    receipts: ReceiptSummary
+    vendor_pulls: tuple[int, int] | None
+
+
+def one_pass(
+    conn: psycopg.Connection[Any],
+    sender: Sender,
+    receipts: ReceiptFetcher,
+    vendors: VendorService | None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> PassReport | None:
+    """Processing, vendor pulls, push delivery and receipts, under the pass lock. None when another
+    worker holds the lock (this pass is skipped; nothing is touched)."""
+    if not try_pass_lock(conn):
+        return None
+    try:
+        summaries = run_pass(conn, now=now)
+        pulls = pull_vendors(conn, vendors, now=now) if vendors is not None else None
+        delivery = deliver_pending(conn, sender)
+        checked = check_receipts(conn, receipts, now=now)
+    finally:
+        release_pass_lock(conn)
+    return PassReport(len(summaries), sum(s.new_findings for s in summaries), delivery, checked, pulls)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="VITALIQ nightly processing worker")
     parser.add_argument("--once", action="store_true", help="make one pass and exit")
@@ -96,10 +153,16 @@ def main(argv: list[str] | None = None) -> int:
     conninfo = settings.worker_database_url.get_secret_value()
     token = settings.expo_push_access_token
     sender = expo_sender(token.get_secret_value() if token else None)
+    receipts = expo_receipt_fetcher(token.get_secret_value() if token else None)
     # Vendor pulls run only when a vendor key is configured; tokens are decrypted only here.
     vendors = None
     if settings.vendor_token_key is not None:
-        pool = Database(conninfo, max_size=2, timeout_seconds=settings.database_connect_timeout_seconds)
+        pool = Database(
+            conninfo,
+            max_size=2,
+            timeout_seconds=settings.database_connect_timeout_seconds,
+            application_name="vitaliq-worker-vendor",
+        )
         pool.open()
         vendors = VendorService(pool, settings, urllib_transport())
     while True:
@@ -107,19 +170,27 @@ def main(argv: list[str] | None = None) -> int:
             with psycopg.connect(
                 conninfo, autocommit=True, prepare_threshold=None, application_name="vitaliq-worker"
             ) as conn:
-                summaries = run_pass(conn)
-                if vendors is not None:
-                    pulled, pull_failed = pull_vendors(conn, vendors)
-                    logger.info("vendor pulls: %d done, %d failed", pulled, pull_failed)
-                delivery = deliver_pending(conn, sender)
-            logger.info(
-                "pass complete: %d users processed, %d new findings; push sent %d, skipped %d, failed %d",
-                len(summaries),
-                sum(s.new_findings for s in summaries),
-                delivery.sent,
-                delivery.skipped,
-                delivery.failed,
-            )
+                report = one_pass(conn, sender, receipts, vendors)
+            if report is None:
+                logger.info("pass skipped: another worker holds the pass lock")
+            else:
+                if report.vendor_pulls is not None:
+                    logger.info("vendor pulls: %d done, %d failed", *report.vendor_pulls)
+                logger.info(
+                    "pass complete: %d users processed, %d new findings; push sent %d, skipped %d, failed %d",
+                    report.users,
+                    report.new_findings,
+                    report.delivery.sent,
+                    report.delivery.skipped,
+                    report.delivery.failed,
+                )
+                logger.info(
+                    "push receipts: %d checked, %d with errors, %d expired, %d tokens pruned",
+                    report.receipts.checked,
+                    report.receipts.errors,
+                    report.receipts.expired,
+                    report.receipts.pruned_tokens,
+                )
         except psycopg.Error as exc:
             logger.warning("pass failed (sqlstate=%s)", exc.sqlstate)
         if args.once:

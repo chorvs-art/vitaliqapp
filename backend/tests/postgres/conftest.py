@@ -311,6 +311,12 @@ def pg_api_url(pg_admin_url: str) -> str:
         # 0020: the API login also runs the vendor OAuth flow.
         if conn.execute("select 1 from pg_roles where rolname = 'vitaliq_vendor'").fetchone():
             conn.execute(f"grant vitaliq_vendor to {API_LOGIN_ROLE}")
+        # 0024: the API login also serves the results reads (/v1/me/findings, notifications).
+        if conn.execute("select 1 from pg_roles where rolname = 'vitaliq_results'").fetchone():
+            conn.execute(f"grant vitaliq_results to {API_LOGIN_ROLE}")
+        # 0026: consent, account deletion and push tokens.
+        if conn.execute("select 1 from pg_roles where rolname = 'vitaliq_account'").fetchone():
+            conn.execute(f"grant vitaliq_account to {API_LOGIN_ROLE}")
         conn.execute(
             f"grant connect on database {conninfo_to_dict(pg_admin_url)['dbname']} to {API_LOGIN_ROLE}"
         )

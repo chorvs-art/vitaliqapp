@@ -125,6 +125,34 @@ ingestion answers 503. To run with PostgreSQL see "Running with PostgreSQL" belo
   Hosts, ports, user names and connection strings are never included.
 - `POST /v1/health/readings/batch` - ingestion (below).
 - `GET /v1/me/export` - everything the server holds about the caller, as JSON (`vitaliq.account-export.v1`). Bearer token required; 429 `export_limit_reached` after 5 exports in 24 hours; runs as `vitaliq_export` (0018), so the API login also needs `grant vitaliq_export to vitaliq_api;`.
+- `GET /v1/me/findings` - the caller's server findings (newest first, active before ended, at most 50) with the
+  deterministic, safety-gated explanation, `alert` (true only for a multi-metric pattern; a single-metric
+  finding is a note), `status`/`ended_on`, and `rules` (engine, rule version, provisional `band_z`, SD
+  method), plus `last_run`. No AI is involved.
+- `GET /v1/me/notifications` - the caller's notifications (newest first, at most 50) without delivery
+  bookkeeping.
+- `POST /v1/me/notifications/{id}/read` - 204, or 404 for an id that is not the caller's (indistinguishable
+  from an unknown id).
+- `GET /v1/me/consents`, `PUT /v1/me/consents/{provider}` (`{metrics, purpose_version}`), `DELETE /v1/me/consents/{provider}`
+  - consent per source. The server accepts only its current purpose-text version
+  (`app/domain/consent.py`, kept equal to the app's `consent-text.ts` by `tests/test_account_contract.py`) and
+  metrics the source can supply; 409 `deletion_pending`, 410 `provider_retired`. Withdrawal applies to the next
+  upload. Every change is audited.
+- `GET /v1/me/deletion`, `POST /v1/me/deletion` (202), `DELETE /v1/me/deletion` - account deletion with the
+  30-day grace period (sharing revoked and consent withdrawn at once; export stays available; cancel only
+  within the grace period and does not restore consent).
+- `GET /v1/me/devices`, `POST /v1/me/push-tokens` (`{token, platform}`), `POST /v1/me/push-tokens/remove`
+  (`{token}`) - devices for notifications. The token is validated, goes only in a body, and is never returned
+  or logged; registering moves it from any other account (the phone changed hands); removal only affects
+  the caller. These run as `vitaliq_account` (0026): `grant vitaliq_account to vitaliq_api;`.
+- `GET /v1/me/history?days=7|30|90&end=YYYY-MM-DD[&metric=...]` - the caller's per-stream daily values
+  for the `days` local days ending on `end` (the phone's local date, at most one day from UTC today),
+  oldest first, in the row shape the app's charts group (`series_id, stream_key, metric, basis, day,
+  value, unit`); a day without a value has no row (a gap, never filled). At most 5000 rows
+  (`truncated`). Column-level, owner-pinned SELECT on `daily_stream_metrics` (0025).
+  These run as `vitaliq_results` (0024, 0025) with the owner pinned from the JWT, so the API login also
+  needs `grant vitaliq_results to vitaliq_api;`. The response shapes are pinned by
+  `tests/fixtures/results-contract.json`, which both the backend pipeline test and the app's tests check.
 - `GET /docs`, `GET /openapi.json` - generated API documentation.
 
 ## Checks
@@ -265,10 +293,22 @@ Policy (service), applied in the same order as mobile `provenanceFor`:
 | `test_fixture_origin` | Origin starts with `test-fixture.vitaliq.` outside `VITALIQ_ENVIRONMENT=test`. |
 | `manual_entry` | `provenance` is `manual` or `recording_method` is 3. |
 | `unsupported_wearable_claim` | `wearable` claimed without a wearable device type (1, 4, 6, 7) and an active/automatic recording method (1, 2). Refused, never downgraded. |
+| `phone_source_not_steps` | `phone` claimed on any metric but `steps`. The phone's own sensor is a steps-only source. |
+| `unsupported_phone_claim` | `phone` claimed with no origin, a wearable device type, or an origin that is neither `android` (legacy built-in steps) nor a Health Connect phone SPN (`com.android.healthconnect.phone.j` + 32 hex digits). Refused, never downgraded. |
 | `future_timestamp` | `end` more than 5 minutes past the server clock (clock-drift allowance). |
 | `duplicate_reading` | Two readings in one batch with the same stream key, start and end. |
 
-`unknown` provenance is accepted and stored as `unknown`; it is never relabelled. No physiological
+`unknown` provenance is accepted and stored as `unknown`; it is never relabelled.
+
+`phone` is steps counted by the phone's own step sensor through Health Connect's built-in step
+tracking. The app sets it only after an exact match between the record's DataOrigin and either the
+legacy `android` origin or the synthetic package name the system reports for this device
+(`HealthConnectManager.getCurrentDeviceDataSource()`, local module `modules/vitaliq-device-source`).
+The SPN is device-specific and is never hard-coded or matched by pattern on the phone; when the
+system cannot report it, SPN-origin steps stay `unknown`. The server cannot see the device, so it
+only checks the claim's shape (steps, no wearable device type, a possible phone origin). `phone`
+is never `wearable`, keeps its own stream (provenance and origin are in the stream key), and is
+dropped by the engine for any metric but steps. No physiological
 plausibility thresholds are applied at ingestion: the mobile `plausibleRange` values belong to the
 mobile engine, and server-side quality assessment is part of the later processing work.
 
@@ -776,6 +816,10 @@ create role vitaliq_api login noinherit nobypassrls password '<generated>';
 grant vitaliq_ingest to vitaliq_api;
 ```
 
+For a full environment (migrations 0001-0026) use `deploy/staging/02_roles.sql` instead: it creates
+`vitaliq_api` and `vitaliq_worker_login` with exactly the memberships the code needs, and
+`deploy/staging/03_verify.sql` checks the result. The staging runbook is `deploy/staging/README.md`.
+
 `noinherit` means the login has no table access until the adapter switches role. On Supabase, the
 pooler username is `vitaliq_api.<project-ref>`. Set `sslmode=verify-full` with Supabase's CA
 certificate (`sslrootcert=...`), or at least `sslmode=require`.
@@ -936,12 +980,39 @@ the mobile app (including re-enabling its uploads or connecting it to this API).
 `app/processing/` implements the System Map server algorithm, separate from the mobile engine:
 per-stream daily values (streams never merged; low-confidence, synthetic, manual and implausible
 readings dropped; gaps recorded, never filled), rolling 42-day mean / sample SD baselines with at
-least 14 valid days, deviation outside |z| >= 2.0 (the map says "outside the band" without a
-width; the value is stored with every finding), a three-consecutive-day persistence rule, and one
-pattern finding when three or more metrics persist together. Explanations are deterministic
+least 14 valid days, deviation when |z| >= 2.0, a three-consecutive-day persistence rule, and one
+pattern finding when three or more distinct metrics persist together.
+
+Engine rules (`app/processing/engine.py`, `EngineConfig`; rule version `ENGINE_VERSION` 1.1.0):
+
+| Parameter | Value | Notes |
+|---|---|---|
+| `baseline_days` | 42 | The 42 days before the evaluated day; the day itself is never in its own baseline. |
+| `min_valid_days` | 14 | Fewer valid days: the day is not judged ("still learning"). |
+| `band_z` | 2.0 | **Provisional engineering threshold** (developer decision, 2026-12-01). The System Map says "outside the band" without a width. Not clinically validated; a deviation means "unusual against this person's own recent history" and never indicates a diagnosis or condition. Not to be lowered without evidence. |
+| band rule | `abs(z) >= band_z` | Exactly 2.0 SD counts as outside the band, above or below. |
+| SD convention | sample SD, divisor n - 1 | `statistics.stdev` over the valid daily values in the window; mean is the arithmetic mean; SD 0 is `unscorable_baseline`. z = (value - mean) / SD. |
+| `persistence_days` | 3 | Consecutive days in the same direction; a missing day breaks the run. |
+| `pattern_min_metrics` | 3 | Distinct metrics (two streams of one metric count once). Fewer give single-metric findings, which never alert. |
+
+All thresholds live in one immutable `EngineConfig` (validated on construction). Every finding
+stores the full parameter set with the engine name and rule version in `payload.parameters`, and
+every run stores `engine_version` in `processing_runs`, so any stored finding can be reproduced
+against the rules it was judged with. Boundary tests cover z just below, exactly at and just above
++-2.0 (`tests/test_processing.py`). Explanations are deterministic
 templates that must pass a safety gate (boundary + escalation line, no diagnostic or treatment
-language) or are withheld with a fixed safe text. A new finding creates one pending
-`health_change` notification without values or metric names.
+language) or are withheld with a fixed safe text.
+
+Alerts follow the System Map: a multi-metric pattern creates one pending `health_change`
+notification when it is first found (no values or metric names). A single-metric persistent change
+is stored and explained as a note on that metric's page and sends **no alert**. A finding ends
+(`findings.ended_on`, migration 0023) on the first evaluated day it is not seen again: the readings
+returned inside the band, a day was missing (also a gap), or the metrics were folded into a
+pattern. Ending never notifies; findings written by the on-device engine are never touched.
+
+Low-confidence readings are dropped by provenance, plausibility and the stored `quality` flag. No
+current source reports wear state or sensor contact (Health Connect has no off-wrist field), so
+"off wrist / poor contact" can only be applied once a source supplies it in `quality`.
 
 ```sh
 python -m app.worker --once      # one pass; or omit --once to tick every 5 minutes
@@ -961,8 +1032,14 @@ After each pass the worker sends pending notifications through the Expo push ser
 (`app/processing/push_delivery.py`): one message per registered device; `sent` when the service
 accepts at least one, `skipped` (`no_device`) when the person has no device, `failed` with the
 error code otherwise (retried for 24 hours). Tokens reported `DeviceNotRegistered` are deleted.
-Set `VITALIQ_EXPO_PUSH_ACCESS_TOKEN` only if the Expo project enforces push security. Delivery
-receipts are not polled yet.
+Set `VITALIQ_EXPO_PUSH_ACCESS_TOKEN` only if the Expo project enforces push security.
+
+Receipts (0023): each accepted ticket id is stored with its token. From 15 minutes after sending
+(Expo's recommendation) the worker fetches receipts from `getReceipts` (at most 1000 ids per
+request), records the first receipt error on the notification (`receipt_missing` when Expo has no
+receipt), and deletes tokens whose receipt says `DeviceNotRegistered`. Expo keeps receipts for 24
+hours; an unchecked notification older than that is closed as `receipt_expired`. A receipt-service
+outage leaves rows unchecked for the next pass. Verified only against a fake service.
 
 Migrations (local only; **not applied to the hosted project**):
 
@@ -974,14 +1051,25 @@ Migrations (local only; **not applied to the hosted project**):
 | `0019_shared_stream_metrics.sql` | `get_shared_stream_metrics(owner, from, to)`: a viewer's path to a family member's per-stream daily values; share re-checked every call, granted metrics only, window at most 91 days, every read audited; streams numbered with provenance only (no app or device identity). |
 | `0020_vendor_connections.sql` | `oauth_states` (server-side state + PKCE verifier, 10 min, single use via `take_oauth_state()`), `vendor_tokens` (AES-GCM-encrypted access/refresh tokens); no client access at all; `vitaliq_vendor` owner-pinned role; worker may list connections without token columns. |
 | `0021_google_health.sql` | Adds `google_health` to every provider check (by definition, not guessed names; `fitbit` kept for history), `vendor_tokens.link_state` (`pending`/`linked`/`account_not_linked`) and `signup_url` (https on google.com only); the worker may read `link_state`. |
+| `0022_phone_step_source.sql` | Adds provenance `phone` (the phone's own step counter): the provenance check and the 0007 ingest check accept it, and `readings_phone_steps_only` keeps it to `metric = 'steps'`. No data changes. |
+| `0023_finding_lifecycle_and_push_receipts.sql` | `findings.ended_on` (after `last_seen`), an open-findings index; `notifications.push_tickets` / `receipts_checked_at` / `receipt_error`, readable and writable by `vitaliq_notifier` only. No data changes. |
+| `0024_results_read_role.sql` | `vitaliq_results`: owner-pinned SELECT on findings, explanations, processing_runs and notifications (without delivery columns), UPDATE of `notifications.read_at` only; nothing else. Operator step: `grant vitaliq_results to vitaliq_api;`. |
+| `0025_results_daily_history.sql` | `vitaliq_results` may read the chart columns (`user_id, series_id, stream_key, metric, basis, day, value, unit`) of the owner's `daily_stream_metrics`; not `sample_count`/`computed_at`, nothing writable. The 0014 client policy stays for older builds. |
+| `0026_account_operations.sql` | `vitaliq_account` and owner-pinned functions for consent (`grant_source_consent`, `withdraw_source_consent`: refused while a deletion is pending, Fitbit retired, audited, idempotent), account deletion (one shared implementation behind the old `auth.uid()` RPCs and new `*_owner()` functions: idempotent, cancel only within the grace period) and push tokens (`register_push_token` moves a token to the signed-in account, `remove_push_token` deletes only the caller's). Revokes the app's direct consent and push-token writes. Operator step: `grant vitaliq_account to vitaliq_api;`. |
 | `0016_push_delivery.sql` | `vitaliq_notifier`: reads notifications and push tokens, updates only `sent_at`/`delivery`/`delivery_error`, deletes unregistered tokens. No access to any health table. |
 | `0015_stream_aware_retention.sql` | Replaces the 0007 no-op `downsample_old_readings()`: intraday readings older than 90 days are reduced to hourly per `(user, stream_key, metric, quality, hour)`; steps summed, others averaged; sleep sessions, heart-rate series and rows without a stream key untouched; idempotent. Applying it to the hosted project re-activates the existing 0005 cron entry. |
 
 Tests: `tests/test_processing.py` (engine), `tests/postgres/test_worker.py`,
 `tests/postgres/test_retention.py`, `tests/postgres/test_push_delivery.py` (disposable PostgreSQL).
 
-Not yet done: Expo push receipts, vendor pulls
-(Fitbit/Garmin/Oura need developer credentials), and a deployed scheduler for the worker.
+NFR-3 timing (`tests/postgres/test_worker_performance.py`, opt-in with `VITALIQ_PERF_USERS=<n>`,
+run with `-s`): seeds a synthetic cohort shaped like a Health Connect account (~9,450 readings per
+user over the worker's read window) and times one pass. Measured 2026-12-01 on a laptop with local
+PostgreSQL 18: 200 users, 1.89 M readings, 29.7 s, about 149 ms per user, so about 48,000 users fit
+the 2-hour window with one sequential worker. Not measured against the hosted database.
+
+Not yet done: a deployed scheduler (the worker loops by itself with `--interval`, but nothing
+hosts it), Garmin/Oura (need developer approval), and a run on real accounts.
 
 ## Vendor connections (Google Health; Garmin and Oura not implemented)
 

@@ -21,12 +21,14 @@ from app.core.config import Environment
 from app.core.security import Principal
 from app.domain.readings import (
     INGESTIBLE_PROVENANCE,
+    PHONE_SOURCE_METRICS,
     RECORDING_METHOD_MANUAL,
     device_key,
     is_synthetic_origin,
     is_test_fixture_origin,
     reading_fingerprint,
     stream_key,
+    supports_phone_claim,
     supports_wearable_claim,
 )
 from app.repositories.readings import IngestBatch, IngestReading, ReadingRepository, StoreResult
@@ -82,6 +84,12 @@ def _reading_rejection(r: ReadingV1, *, environment: Environment, now: datetime)
     ):
         # The claim is refused, never downgraded: the phone must send what it actually knows.
         return "unsupported_wearable_claim"
+    if r.provenance == "phone":
+        if r.metric not in PHONE_SOURCE_METRICS:
+            return "phone_source_not_steps"
+        if not supports_phone_claim(r.metric, r.origin, r.device.type if r.device else None):
+            # Refused, never downgraded to unknown: the phone verifies the origin before claiming it.
+            return "unsupported_phone_claim"
     if r.end > now + MAX_FUTURE_SKEW:
         return "future_timestamp"
     return None

@@ -24,6 +24,7 @@ import logging
 from typing import Any
 
 import psycopg
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool, PoolTimeout
 
@@ -88,7 +89,9 @@ class Database:
     """Owns the connection pool. Opening never blocks or fails when PostgreSQL is down, so the
     process can start and report liveness while readiness stays unhealthy."""
 
-    def __init__(self, conninfo: str, *, max_size: int, timeout_seconds: int) -> None:
+    def __init__(
+        self, conninfo: str, *, max_size: int, timeout_seconds: int, application_name: str = "vitaliq-api"
+    ) -> None:
         self._timeout = timeout_seconds
         self.pool = ConnectionPool(
             conninfo,
@@ -101,7 +104,7 @@ class Database:
             check=ConnectionPool.check_connection,
             kwargs={
                 "connect_timeout": timeout_seconds,
-                "application_name": "vitaliq-api",
+                "application_name": application_name,
                 # Server-side prepared statements break behind transaction-mode poolers
                 # (Supabase Supavisor / PgBouncer). Never prepare.
                 "prepare_threshold": None,
@@ -230,3 +233,33 @@ class PostgresReadingRepository:
             # The message and detail can contain row values; only the SQLSTATE is reported.
             logger.warning("storage failure (sqlstate=%s, %s)", exc.sqlstate, type(exc).__name__)
             raise StorageError(f"database_error:{exc.sqlstate}") from None
+
+
+#: A database refusal raised on purpose by a VITALIQ function (``raise exception '<code>' using
+#: errcode = 'P0001'``). Its message is a fixed code, never row data, so it may be returned.
+REFUSAL_SQLSTATE = "P0001"
+
+
+class OperationRefused(Exception):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def run_as_owner(database: Database, role: str, owner_id: Any, work: Any, *, log: logging.Logger) -> Any:
+    """One transaction as capability ``role`` with the owner pinned from the verified JWT. Both
+    settings are transaction-local, so the pooled connection is returned bare. A deliberate
+    refusal (SQLSTATE P0001) becomes ``OperationRefused``; any other failure ``StorageError`` with
+    only the SQLSTATE (messages can contain row values)."""
+    try:
+        with database.pool.connection() as conn, conn.transaction(), conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(f"set local role {role}")
+            cur.execute("select set_config('vitaliq.owner_id', %s, true)", (str(owner_id),))
+            return work(cur)
+    except PoolTimeout:
+        raise StorageError("database_unreachable") from None
+    except psycopg.Error as exc:
+        if exc.sqlstate == REFUSAL_SQLSTATE and exc.diag.message_primary:
+            raise OperationRefused(exc.diag.message_primary) from None
+        log.warning("%s query failed (sqlstate=%s)", role, exc.sqlstate)
+        raise StorageError(f"database_error:{exc.sqlstate}") from None
