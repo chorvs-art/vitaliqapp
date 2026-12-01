@@ -55,7 +55,7 @@ export default function YouScreen() {
         </View>
       </View>
 
-      <FamilyCard />
+      <FamilyCard sample={sample} />
     </Screen>
   );
 }
@@ -117,7 +117,8 @@ function WatchCard({ sample }: { sample: boolean }) {
           <AppText variant="heading" color={colors.onIndigo} style={{ fontFamily: fonts.bold }}>
             {WATCH.name}
           </AppText>
-          <OnWrist />
+          {/* No watch is connected outside sample preview, so it cannot be "on wrist". */}
+          {sample ? <OnWrist /> : null}
         </View>
         <AppText variant="caption" color={colors.onIndigoMuted}>
           {status}
@@ -146,7 +147,11 @@ function OnWrist() {
   );
 }
 
-function FamilyCard() {
+/**
+ * The switch is a local preference with no server effect, so it only appears in sample preview.
+ * Elsewhere the card links to the Family screen, which shows the account's real sharing.
+ */
+function FamilyCard({ sample }: { sample: boolean }) {
   const colors = useColors();
   const { familyMonitoring, set } = useAppState();
   return (
@@ -185,11 +190,15 @@ function FamilyCard() {
           </AppText>
         </View>
       </Pressable>
-      <Toggle
-        label="Family Health Monitoring"
-        value={familyMonitoring}
-        onValueChange={(v) => set('familyMonitoring', v)}
-      />
+      {sample ? (
+        <Toggle
+          label="Family Health Monitoring"
+          value={familyMonitoring}
+          onValueChange={(v) => set('familyMonitoring', v)}
+        />
+      ) : (
+        <ChevronRight size={20} color={colors.ink} />
+      )}
     </View>
   );
 }

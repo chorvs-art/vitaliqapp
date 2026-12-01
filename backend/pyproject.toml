@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vitaliq-backend"
+version = "0.1.0"
+description = "VITALIQ FastAPI backend: authenticated, persistent health-reading ingestion."
+readme = "README.md"
+requires-python = ">=3.12"
+# Direct dependencies only. Exact versions of every installed package, including
+# transitive ones, are recorded in requirements.lock (see README).
+dependencies = [
+    "fastapi>=0.165,<0.166",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "uvicorn>=0.55,<0.56",
+    "pyjwt[crypto]>=2.15,<3",
+    # PostgreSQL driver and connection pool. The binary extra bundles libpq.
+    "psycopg[binary]>=3.3,<3.4",
+    "psycopg-pool>=3.3,<3.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2,<10",
+    "httpx>=0.29,<0.30",
+    "ruff>=0.17,<0.18",
+    "mypy>=2.4,<3",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "A", "C4", "SIM", "RUF", "ASYNC"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert and hard-coded, clearly fake secrets.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["app"]

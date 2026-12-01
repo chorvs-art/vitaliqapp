@@ -103,7 +103,7 @@ function Coach() {
         onContentSizeChange={() => messages.length > 1 && scroll.current?.scrollToEnd({ animated: true })}
         contentContainerStyle={{ paddingBottom: space.lg }}>
         <ScreenHeader
-          title="Ai Insights"
+          title="Insights"
           subtitle={sample ? 'Patterns from your last 30 days.' : 'Explanations of your analysed results. Deterministic, on this phone.'}
         />
         <SourceBanner mode={mode} />

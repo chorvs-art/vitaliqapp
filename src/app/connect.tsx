@@ -7,6 +7,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { SourceBanner } from '@/components/health-ui';
+import { SourceConsentSection } from '@/components/source-consent';
 import { METRIC_DETAIL, SOURCES, WITHOUT_WEARABLE, type DataSource, type SourceState } from '@/data/sample';
 import { liveStatusShort } from '@/health/dashboard';
 import { useHealthData } from '@/state/health-data';
@@ -51,6 +52,7 @@ export default function ConnectScreen() {
           Checked on this phone. Grant or change access from the Today screen or in Health Connect settings.
         </AppText>
       </View>
+      <SourceConsentSection />
       <SourceBanner
         mode="sample-preview"
         note="The coverage, sources and connection states below are illustrative. They are not verified connections."

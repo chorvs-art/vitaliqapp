@@ -12,6 +12,7 @@ import { Divider } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import type { MetricKey } from '@/lib/database.types';
 import { supabaseConfigured } from '@/lib/supabase';
+import { DISCLOSURE } from '@/sync/health-sync-policy';
 import { issueInvite, redeemInvite } from '@/sync/sharing';
 import { useAuth } from '@/state/auth';
 import { useColors } from '@/state/theme';
@@ -237,6 +238,7 @@ function InvitePanel({
         <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
           A new code grants resting heart rate, HRV, sleep and steps. You can narrow it per person
           once they have joined, and revoke it at any time.
+          {' '}{DISCLOSURE.inviteNoData}
         </AppText>
         {error ? (
           <AppText variant="caption" color={colors.accentText} accessibilityLiveRegion="polite">

@@ -35,6 +35,11 @@ const light = {
   muted: '#6B6772',
   onIndigo: '#FFFFFF',
   onIndigoMuted: '#C2B9DA',
+  /** Tappable text on the page (`paper`). `indigo` is a surface colour, never text on paper. */
+  link: '#221343',
+  /** The white pill button that sits on an indigo card, in either theme. */
+  buttonOnIndigo: '#FFFFFF',
+  buttonOnIndigoText: '#221343',
 
   // status
   good: '#2A7D5B',
@@ -90,6 +95,10 @@ const dark: Palette = {
   muted: '#A39DB0',
   onIndigo: '#FFFFFF',
   onIndigoMuted: '#C2B9DA',
+  // Dark `indigo` (#2A1B4D) on dark `paper` is about 1.3:1, so links lift to lilac (about 9:1).
+  link: '#C9B5F2',
+  buttonOnIndigo: '#FFFFFF',
+  buttonOnIndigoText: '#221343',
 
   good: '#4FB98A',
   goodBright: '#28DB73',

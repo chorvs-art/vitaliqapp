@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { AccountHistory } from '@/components/account-results';
 import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { ReliabilityNote, SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
@@ -129,6 +130,7 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
           </AppText>
         </View>
       ) : null}
+      {active.mode === 'live' ? <AccountHistory /> : null}
       <SafetyNote />
     </Screen>
   );

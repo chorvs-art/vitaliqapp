@@ -92,12 +92,12 @@ export default function WelcomeScreen() {
           style={({ pressed }) => ({
             height: 56,
             borderRadius: radius.pill,
-            backgroundColor: colors.paper,
+            backgroundColor: colors.buttonOnIndigo,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.85 : 1,
           })}>
-          <AppText variant="heading" color={colors.indigo} style={{ fontFamily: fonts.semibold }}>
+          <AppText variant="heading" color={colors.buttonOnIndigoText} style={{ fontFamily: fonts.semibold }}>
             {onSource ? 'Start using Vitaliq' : 'Next'}
           </AppText>
         </Pressable>

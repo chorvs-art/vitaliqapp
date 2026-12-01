@@ -112,6 +112,11 @@ export function buildDailyObservations(
       exclude(r.metric, r.provenance === 'manual' ? 'manual_entry' : 'provenance_not_allowed', [r.origin]);
       continue;
     }
+    // The phone's own sensor is a steps source only (System Map). Any other metric from it is out.
+    if (r.provenance === 'phone' && !config.phoneMetrics.includes(r.metric)) {
+      exclude(r.metric, 'provenance_not_allowed', [r.origin]);
+      continue;
+    }
 
     // Sleep belongs to the local day the session ends on (the wake-up day).
     const at = r.metric === 'sleepSession' ? r.end : r.start;

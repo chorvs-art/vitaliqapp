@@ -94,7 +94,12 @@ export const HEALTH_METRIC_INFO: Record<HealthMetricKey, HealthMetricInfo> = {
   },
 };
 
-export type Provenance = 'synthetic' | 'wearable' | 'manual' | 'unknown';
+/**
+ * - `phone`: counted by this phone's own step sensor through Health Connect's built-in step
+ *   tracking, verified by exact DataOrigin (see normalize.ts `withPhoneSource`). Never wearable,
+ *   and only eligible for the steps metric.
+ */
+export type Provenance = 'synthetic' | 'wearable' | 'manual' | 'unknown' | 'phone';
 
 export type DeviceInfo = {
   /** Raw Health Connect Device.type, kept as a number because the library enum omits some values. */

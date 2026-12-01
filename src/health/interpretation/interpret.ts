@@ -48,6 +48,7 @@ export function dataContextFromRead(report: HealthReadReport, permissions: Permi
 const PROVENANCE_LABEL: Record<StreamProvenance, string> = {
   wearable: 'Wearable (the record metadata says a wearable recorded it)',
   unknown: 'Unknown source (not confirmed to be a wearable)',
+  phone: "This phone's built-in step counter (not a wearable)",
   manual: 'Manual entry',
   synthetic: 'Synthetic test data',
   aggregate: 'Health Connect daily total across apps',

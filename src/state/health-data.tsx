@@ -22,9 +22,7 @@ import {
   type HealthConnectDeps,
   type LiveResult,
 } from '@/health/pipeline';
-import { supabase } from '@/lib/supabase';
-import { notifyNow, recordNotification, registerPushToken, summariseForNotification } from '@/notify/notify';
-import { pushHealthData } from '@/sync/push';
+import { notifyNow, registerPushToken, summariseForNotification } from '@/notify/notify';
 import { useAuth } from '@/state/auth';
 
 const DEPS: HealthConnectDeps = { getHealthConnectStatus, getPermissionReport, readHealthData };
@@ -52,15 +50,9 @@ const Ctx = createContext<HealthData | null>(null);
  * separate slots and only the slot for the chosen mode is exposed.
  */
 export function HealthDataProvider({ children }: { children: ReactNode }) {
+  // Used only to register this device's push token, which is not health data. The id is not a
+  // dependency of runLive, so a sign-in or session restore does not trigger a read or an upload.
   const { userId } = useAuth();
-  // Read inside callbacks without making them depend on the id, so a sign-in
-  // does not re-create runLive and retrigger a read. Written in an effect, not
-  // during render: this app builds with reactCompiler enabled (app.json), and
-  // mutating a ref while rendering is not safe under it.
-  const userRef = useRef<string | null>(null);
-  useEffect(() => {
-    userRef.current = userId;
-  }, [userId]);
   const [mode, setModeState] = useState<ExperienceMode>('live');
   // Starts as loading: the first live check begins as soon as the provider mounts.
   const [live, setLive] = useState<LiveResult | null>(() => loadingLive(null));
@@ -108,40 +100,14 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
     if (signature === notified.current) return;
     notified.current = signature;
 
-    void notifyNow(summary.title, summary.body).then((id) => {
-      // Only mirror what was actually delivered.
-      if (id) void recordNotification(summary.title, summary.body);
-    });
+    // Local only. The notification text is derived from the person's findings, so it is not
+    // mirrored to the account while health sync is disabled (src/sync/health-sync-policy.ts).
+    void notifyNow(summary.title, summary.body);
   }, []);
 
-  /**
-   * Mirror a completed live result to Supabase.
-   *
-   * Deliberately fire-and-forget: the screens render from the in-memory engine
-   * result, so a sync failure must not delay or alter what the student sees
-   * (NFR-25). Only engine output is sent, and only when there is an account to
-   * send it to - a signed-out student stays entirely local, which is a
-   * supported way to use the app, not a degraded one.
-   */
-  const syncLive = useCallback((result: LiveResult) => {
-    const uid = userRef.current;
-    if (!uid || !supabase || !result.read || !result.analysis) return;
-    void pushHealthData({
-      db: supabase,
-      userId: uid,
-      read: result.read,
-      analysis: result.analysis,
-      interpretation: result.interpretation,
-    })
-      .then((outcome) => {
-        if (outcome.problems.length) {
-          console.warn('[sync] completed with problems', outcome.problems);
-        }
-      })
-      .catch((e: unknown) => {
-        console.warn('[sync] failed', e instanceof Error ? e.message : e);
-      });
-  }, []);
+  // Health-data sync is disabled (src/sync/health-sync-policy.ts). A completed live result is
+  // used on this phone only: no read, session change or foreground return uploads it. The old
+  // direct Supabase uploader (src/sync/push.ts) is deprecated and has no caller.
 
   const runLive = useCallback(
     (opts: { permissions?: PermissionReport; force?: boolean } = {}) => {
@@ -154,7 +120,6 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
         .then((result) => {
           if (gen !== generation.current) return;
           applyLive(result);
-          syncLive(result);
           announce(result);
         })
         .finally(() => {
@@ -164,7 +129,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
           }
         });
     },
-    [applyLive, syncLive, announce],
+    [applyLive, announce],
   );
 
   // Initial launch: check availability and existing permissions, read only if access exists.
@@ -177,7 +142,6 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
       .then((result) => {
         if (gen !== generation.current) return;
         applyLive(result);
-        syncLive(result);
         announce(result);
       })
       .finally(() => {
@@ -186,7 +150,7 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
           setBusy(false);
         }
       });
-  }, [applyLive, syncLive, announce]);
+  }, [applyLive, announce]);
 
   // Back in the foreground: re-check permissions. A change clears old data before re-reading.
   useEffect(() => {

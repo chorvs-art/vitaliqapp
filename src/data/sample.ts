@@ -35,7 +35,8 @@ export const READINESS = {
   score: 78,
   summary: 'Readings sit close to their usual range. Deep sleep ran 18 minutes above average.',
   date: 'Mon 23 Nov',
-  synced: 'Synced 2m ago',
+  /** Sample-preview label only. Health data is not synced in this build. */
+  synced: 'Sample data · not synced',
 } as const;
 
 /**

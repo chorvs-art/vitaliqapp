@@ -16,6 +16,7 @@ import { SplashOverlay } from '@/components/splash-overlay';
 import { AppStateProvider } from '@/state/app-state';
 import { AuthProvider } from '@/state/auth';
 import { HealthDataProvider } from '@/state/health-data';
+import { ReadingSync } from '@/sync/use-reading-sync';
 import { ThemeProvider, useTheme } from '@/state/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -43,6 +44,8 @@ export default function RootLayout() {
         <AuthProvider>
           <AppStateProvider>
             <HealthDataProvider>
+              {/* Inert while HEALTH_SYNC_ENABLED is false. */}
+              <ReadingSync />
               <Shell ready={ready} />
             </HealthDataProvider>
           </AppStateProvider>

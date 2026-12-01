@@ -27,7 +27,8 @@ export type Provider =
   | 'garmin'
   | 'oura'
   | 'vitaliq_watch'
-  | 'pedometer';
+  | 'pedometer'
+  | 'google_health';
 
 type Timestamptz = string;
 type DateOnly = string;
@@ -105,7 +106,7 @@ export type Database = {
           started_at: Timestamptz | null;
           source: string;
           device: string | null;
-          provenance: 'wearable' | 'manual' | 'unknown';
+          provenance: 'wearable' | 'manual' | 'unknown' | 'phone';
           quality: 'ok' | 'implausible' | 'synthetic' | 'manual' | 'off_wrist';
           external_id: string | null;
           created_at: Timestamptz;
@@ -119,7 +120,7 @@ export type Database = {
           started_at?: Timestamptz | null;
           source: string;
           device?: string | null;
-          provenance?: 'wearable' | 'manual' | 'unknown';
+          provenance?: 'wearable' | 'manual' | 'unknown' | 'phone';
           quality?: 'ok' | 'implausible' | 'synthetic' | 'manual' | 'off_wrist';
           external_id?: string | null;
         };
@@ -199,6 +200,8 @@ export type Database = {
           persistence: string | null;
           payload: Record<string, unknown>;
           created_at: Timestamptz;
+          /** 0014: which engine wrote it ('mobile_median_mad' or 'server_mean_sd_42d'). */
+          engine: string;
         };
         Insert: {
           user_id: string;
@@ -299,6 +302,61 @@ export type Database = {
         Insert: never;
         Update: { read_at?: Timestamptz | null };
       };
+      /** 0017: one row per consent grant. Clients insert and set withdrawn_at only. */
+      source_consents: {
+        Relationships: [];
+        Row: {
+          id: string;
+          user_id: string;
+          provider: 'health_connect' | 'healthkit' | 'fitbit' | 'garmin' | 'oura' | 'google_health';
+          metrics: MetricKey[];
+          purpose_version: string;
+          granted_at: Timestamptz;
+          withdrawn_at: Timestamptz | null;
+        };
+        Insert: {
+          user_id: string;
+          provider: 'health_connect' | 'healthkit' | 'fitbit' | 'garmin' | 'oura' | 'google_health';
+          metrics: MetricKey[];
+          purpose_version: string;
+        };
+        Update: { withdrawn_at: Timestamptz };
+      };
+      /** 0014: per-stream daily values written by the server worker. Read-only for clients. */
+      daily_stream_metrics: {
+        Relationships: [];
+        Row: {
+          user_id: string;
+          series_id: string;
+          stream_key: string;
+          metric: MetricKey;
+          basis: string;
+          day: DateOnly;
+          value: number;
+          unit: string;
+          sample_count: number;
+          computed_at: Timestamptz;
+        };
+        Insert: never;
+        Update: never;
+      };
+      /** 0014: one row per nightly run. Read-only for clients. */
+      processing_runs: {
+        Relationships: [];
+        Row: {
+          user_id: string;
+          run_day: DateOnly;
+          status: 'succeeded' | 'failed';
+          engine_version: string;
+          findings_count: number;
+          gaps_count: number;
+          error_code: string | null;
+          started_at: Timestamptz;
+          finished_at: Timestamptz;
+        };
+        Insert: never;
+        Update: never;
+      };
       push_tokens: {
         Relationships: [];
         Row: {
@@ -355,12 +413,30 @@ export type Database = {
         Args: { p_metrics: MetricKey[]; p_label?: string | null; p_ttl?: string };
         Returns: { code: string; expires_at: Timestamptz }[];
       };
+      // 0013: expected failures are a status, not an error, so failed attempts persist.
       redeem_invite: {
         Args: { p_code: string };
-        Returns: { owner_id: string; metrics: MetricKey[] }[];
+        Returns: {
+          status: 'redeemed' | 'invalid' | 'rate_limited';
+          owner_id: string | null;
+          metrics: MetricKey[] | null;
+        }[];
       };
       revoke_invite: { Args: { p_code: string }; Returns: undefined };
       revoke_share: { Args: { p_share_id: string }; Returns: undefined };
+      /** 0019: a family member's per-stream daily values; audited, granted metrics only. */
+      get_shared_stream_metrics: {
+        Args: { p_owner: string; p_from?: DateOnly; p_to?: DateOnly };
+        Returns: {
+          metric: MetricKey;
+          basis: string;
+          stream_no: number;
+          provenance: string;
+          day: DateOnly;
+          value: number;
+          unit: string;
+        }[];
+      };
       get_shared_daily_metrics: {
         Args: { p_owner: string; p_from?: DateOnly; p_to?: DateOnly };
         Returns: { metric: MetricKey; day: DateOnly; value: number | null; unit: string }[];
