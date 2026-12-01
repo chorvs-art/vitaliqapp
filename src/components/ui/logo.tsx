@@ -38,28 +38,28 @@ export function VitaliqMark({ width = 40 }: { width?: number }) {
   );
 }
 
-/** VITALIQ set in the brand colors: orange letters, white Q. Used on the splash screen. */
+/** VITALIQ set in the brand colours: iris letters, white Q. Used on the splash screen. */
 export function Wordmark({ size = 34 }: { size?: number }) {
   const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline' }} accessibilityLabel="Vitaliq" accessible>
       <AppText
-        color={colors.accent}
+        color={colors.accentOnIndigo}
         style={{
-          fontFamily: fonts.medium,
+          fontFamily: fonts.semibold,
           fontSize: size,
           lineHeight: size * 1.25,
-          letterSpacing: size * 0.02,
+          letterSpacing: size * -0.01,
         }}>
         VITALI
       </AppText>
       <AppText
         color={colors.onIndigo}
         style={{
-          fontFamily: fonts.medium,
+          fontFamily: fonts.semibold,
           fontSize: size,
           lineHeight: size * 1.25,
-          letterSpacing: size * 0.02,
+          letterSpacing: size * -0.01,
         }}>
         Q
       </AppText>

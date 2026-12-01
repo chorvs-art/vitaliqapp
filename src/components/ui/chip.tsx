@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { radius } from '@/constants/theme';
+import { HAIRLINE, radius, space, TOUCH } from '@/constants/theme';
 import { useColors } from '@/state/theme';
 
 type Props = {
@@ -10,7 +10,11 @@ type Props = {
   onPress?: () => void;
 };
 
-/** Filter chip: filled indigo when selected, outlined otherwise. 44pt tall hit area. */
+/**
+ * Filter chip. Selected is a wash of the signal behind signal-coloured text, not a solid
+ * fill: a row of chips is navigation, so none of them should outweigh the page's one
+ * filled button. 44pt hit area around a 34pt pill.
+ */
 export function Chip({ label, selected = false, onPress }: Props) {
   const colors = useColors();
   return (
@@ -19,20 +23,20 @@ export function Chip({ label, selected = false, onPress }: Props) {
       aria-checked={selected}
       aria-label={label}
       onPress={onPress}
-      style={{ minHeight: 44, justifyContent: 'center' }}>
+      style={{ minHeight: TOUCH, justifyContent: 'center' }}>
       {({ pressed }) => (
         <View
           style={{
-            height: 36,
-            paddingHorizontal: 16,
+            height: 34,
+            paddingHorizontal: space.lg,
             borderRadius: radius.pill,
             justifyContent: 'center',
-            backgroundColor: selected ? colors.indigo : colors.paper,
-            borderWidth: 1,
-            borderColor: selected ? colors.indigo : colors.outline,
-            opacity: pressed ? 0.75 : 1,
+            backgroundColor: selected ? colors.accentSoft : 'transparent',
+            borderWidth: HAIRLINE,
+            borderColor: selected ? colors.accent : colors.outline,
+            opacity: pressed ? 0.7 : 1,
           }}>
-          <AppText variant="captionStrong" color={selected ? colors.onIndigo : colors.ink}>
+          <AppText variant="captionStrong" color={selected ? colors.accentText : colors.muted}>
             {label}
           </AppText>
         </View>

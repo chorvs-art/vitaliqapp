@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
+import { SourceBanner } from '@/components/health-ui';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
+import { Reveal } from '@/components/ui/motion';
 import { Screen, ScreenHeader } from '@/components/ui/screen';
+import { duration, travel } from '@/constants/motion';
 import { fonts, PAGE_X, space, type Palette } from '@/constants/theme';
 import { LOG_ENTRIES, LOG_FILTERS, LOG_SUMMARY, type LogCategory, type LogEntry } from '@/data/sample';
 import { useColors } from '@/state/theme';
@@ -16,7 +19,7 @@ const toneFor = (colors: Palette): Record<LogCategory, { dot: string; text: stri
   sleep: { dot: colors.ink, text: colors.ink },
   movement: { dot: colors.good, text: colors.good },
   study: { dot: colors.muted, text: colors.muted },
-  stress: { dot: colors.accent, text: colors.accentText },
+  stress: { dot: colors.warn, text: colors.warn },
 });
 
 const DOT = 10;
@@ -32,8 +35,16 @@ export default function LogScreen() {
   );
 
   return (
-    <Screen header={<ScreenHeader title="Log" subtitle="Today, detected automatically." />}>
-      <View
+    <Screen header={<ScreenHeader title="Log" subtitle="A day of entries, shown as the design intends it." />}>
+      {/* The log is not built yet: these entries are written by hand in sample.ts and are the
+          same for everyone. Labelled on every render, not only in sample preview, because no
+          mode of this screen shows a real day. */}
+      <SourceBanner
+        mode="sample-preview"
+        note="The entries and totals below are written for the design. Vitaliq does not record a log from your readings yet."
+      />
+      <Reveal
+        index={0}
         style={{
           flexDirection: 'row',
           paddingHorizontal: PAGE_X,
@@ -48,7 +59,7 @@ export default function LogScreen() {
             </AppText>
           </View>
         ))}
-      </View>
+      </Reveal>
 
       <ScrollView
         horizontal
@@ -71,7 +82,11 @@ export default function LogScreen() {
             Nothing under {filter.toLowerCase()} yet today.
           </AppText>
         ) : (
-          entries.map((e, i) => <Row key={e.id} entry={e} first={i === 0} last={i === entries.length - 1} />)
+          entries.map((e, i) => (
+            <Reveal key={e.id} index={i} distance={travel.sm}>
+              <Row entry={e} first={i === 0} last={i === entries.length - 1} />
+            </Reveal>
+          ))
         )}
       </View>
     </Screen>
@@ -83,8 +98,8 @@ function Row({ entry, first, last }: { entry: LogEntry; first: boolean; last: bo
   const tone = toneFor(colors)[entry.category];
   return (
     <Animated.View
-      layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}
-      exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)}
+      layout={LinearTransition.duration(duration.base)}
+      exiting={FadeOut.duration(duration.fast)}
       accessible
       accessibilityLabel={`${entry.time}. ${entry.title}. ${entry.detail}. ${entry.category}.`}
       style={{ flexDirection: 'row', minHeight: 92 }}>

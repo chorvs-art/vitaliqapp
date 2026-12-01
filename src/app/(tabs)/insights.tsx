@@ -9,13 +9,14 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Divider, ScreenHeader, SectionLabel } from '@/components/ui/screen';
+import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import {
   ASK_FALLBACK,
@@ -163,7 +164,7 @@ function Coach() {
             {messages.map((m) => (
               <Animated.View
                 key={m.id}
-                entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
+                entering={FadeInDown.duration(duration.base)}
                 style={{
                   alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start',
                   maxWidth: '86%',
@@ -275,7 +276,7 @@ function InsightCard({ insight }: { insight: Insight }) {
         borderRadius: radius.card,
         borderWidth: 1,
         borderColor: colors.hairline,
-        backgroundColor: colors.paper,
+        backgroundColor: colors.elevated,
         padding: space.xl,
         gap: space.md,
       }}>

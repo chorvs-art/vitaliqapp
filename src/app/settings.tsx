@@ -510,9 +510,9 @@ function Row({
           paddingVertical: space.md,
           opacity: pressed ? 0.6 : 1,
         })}>
-        <IconTile Icon={icon} tint={destructive ? colors.accentText : undefined} />
+        <IconTile Icon={icon} tint={destructive ? colors.danger : undefined} />
         <View style={{ flex: 1, gap: 2 }}>
-          <AppText variant="bodyStrong" color={destructive ? colors.accentText : colors.ink}>
+          <AppText variant="bodyStrong" color={destructive ? colors.danger : colors.ink}>
             {title}
           </AppText>
           <AppText variant="caption" color={colors.muted}>

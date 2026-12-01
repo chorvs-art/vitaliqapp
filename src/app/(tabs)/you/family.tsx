@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { AccountSharing } from '@/components/account-sharing';
 import { SourceBanner } from '@/components/health-ui';
@@ -14,6 +14,7 @@ import { Chip } from '@/components/ui/chip';
 import { VitaliqMark } from '@/components/ui/logo';
 import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
+import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { FAMILY, SHARE_OPTIONS, type FamilyMember } from '@/data/sample';
 import { useAppState } from '@/state/app-state';
@@ -206,7 +207,7 @@ function MemberRow({
 }) {
   const colors = useColors();
   return (
-    <Animated.View layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
+    <Animated.View layout={LinearTransition.duration(duration.base)}>
       <View
         style={{
           flexDirection: 'row',
@@ -274,8 +275,8 @@ function MemberRow({
 
       {editing ? (
         <Animated.View
-          entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
-          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)}
+          entering={FadeIn.duration(duration.base)}
+          exiting={FadeOut.duration(duration.fast)}
           role="group"
           aria-label={`What ${member.nickname} can see`}
           style={{

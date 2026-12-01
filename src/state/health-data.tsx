@@ -45,6 +45,25 @@ type HealthData = {
 const Ctx = createContext<HealthData | null>(null);
 
 /**
+ * The mode the app opens in. Live unless a build sets EXPO_PUBLIC_VITALIQ_START_MODE.
+ *
+ * It exists for presenting the app on a device with no wearable data of its own, such as an
+ * emulator, where live mode correctly but unhelpfully reports "no data" on every screen. A
+ * presenter would otherwise have to re-pick the mode after every reload, because the choice is
+ * held in memory only.
+ *
+ * It changes only which mode is selected first. Every mode still carries its own banner, the
+ * person can still switch, and no demonstration result is ever mixed with a live one. An unset
+ * or unrecognised value means live, so a shipped build that never sets it is unaffected.
+ */
+const START_MODES: readonly ExperienceMode[] = ['live', 'engine-demo', 'sample-preview'];
+
+function startMode(): ExperienceMode {
+  const raw = process.env.EXPO_PUBLIC_VITALIQ_START_MODE?.trim();
+  return START_MODES.find((m) => m === raw) ?? 'live';
+}
+
+/**
  * Shared health results for Today, Metrics, Insights and Evidence. Live mode is the default.
  * Everything stays in memory; nothing is persisted. Live and engine-demo results are held in
  * separate slots and only the slot for the chosen mode is exposed.
@@ -53,12 +72,12 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
   // Used only to register this device's push token, which is not health data. The id is not a
   // dependency of runLive, so a sign-in or session restore does not trigger a read or an upload.
   const { userId } = useAuth();
-  const [mode, setModeState] = useState<ExperienceMode>('live');
+  const [mode, setModeState] = useState<ExperienceMode>(startMode);
   // Starts as loading: the first live check begins as soon as the provider mounts.
   const [live, setLive] = useState<LiveResult | null>(() => loadingLive(null));
   const [demo, setDemo] = useState<EngineDemoResult | null>(null);
   const [busy, setBusy] = useState(true);
-  const modeRef = useRef<ExperienceMode>('live');
+  const modeRef = useRef<ExperienceMode>(mode);
   const liveRef = useRef<LiveResult | null>(null);
   // Mirrors `live` for callbacks; written whenever `live` is set through applyLive.
   // Each live read gets a number; only the newest one may write its result.

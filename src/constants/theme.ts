@@ -4,120 +4,148 @@
  *
  * Brief (anti-slop-design step 1)
  * - Product: a student's health companion. Reads a watch and explains sleep, stress and recovery.
- * - Mood: calm, clinical-warm, precise.
- * - Fonts: Montserrat throughout (the supplied mockups use it). Weight and size carry hierarchy.
- * - Palette: one accent (signal orange) on deep brand indigo and warm paper neutrals.
- *   The indigo is flat, taken from the supplied splash screen; no gradients on UI.
- * - Shape: cards 24, chips and buttons pill, chart bars 4, avatars circle.
+ *   The one primary action is: understand what last night did to you today.
+ * - Mood: instrument-grade, nocturnal, exact. The app reads like a readout, not a feed.
+ * - Fonts: one family, Inter, after the reference screenshots. Those are an iOS app set in
+ *   SF Pro, which is Apple-licensed and iOS-only; Inter was drawn as a stand-in for exactly
+ *   that face, so it is what gets us the same look on both platforms. Inter Tight takes over
+ *   at display sizes because SF Pro tightens its own letterforms as it grows and plain Inter
+ *   does not. Every number is set with tabular figures so a column cannot dance as it updates.
+ * - Palette: one flat signal, iris `#6650FF`, grown out of the old brand indigo rather than
+ *   replacing it. Mint marks "inside your baseline", amber marks a caveat, red marks an error.
+ *   No gradients on UI surfaces, no glow, no glass.
+ * - Shape: cards 16, sheets 28, chips and buttons pill, chart bars 2, avatars circle.
+ * - Depth: a hairline edge, never a shadow. The two are never combined.
+ * - Dark is the primary scheme: it is what the companion watch shows, so the phone and the
+ *   wrist are the same instrument. Light is a cool graphite inverse, never cream.
  */
 
 const light = {
   // surfaces
-  paper: '#FFFFFF',
-  nav: '#EDE9E6',
-  track: '#E8E7E0',
-  bar: '#D0CDC3',
-  chipFill: '#E4E5DE',
-  hairline: '#E9E7E3',
-  outline: '#D9D6D0',
+  paper: '#F7F7FA',
+  /** A card or row sitting on `paper`. One step up, defined by its hairline, not a shadow. */
+  elevated: '#FFFFFF',
+  nav: '#FFFFFF',
+  track: '#E7E7EE',
+  bar: '#C6C5D4',
+  chipFill: '#EDEDF3',
+  hairline: '#E4E4EC',
+  outline: '#D5D4E0',
+  /** Instrument rules behind charts and metric grids. Sits below `hairline` in weight. */
+  gridline: '#ECECF3',
 
   // brand
-  indigo: '#221343',
-  indigoSoft: '#4D3871',
-  lilac: '#D9C9F5',
-  lilacMuted: '#9A8EAB',
-  accent: '#ED370E',
-  accentText: '#CC2C06',
-  accentOnIndigo: '#F68B6C',
+  /** The deep panel surface. Named `indigo` since the first build; it is the iris at full depth. */
+  indigo: '#141225',
+  indigoSoft: '#3B3270',
+  lilac: '#CFC7FF',
+  lilacMuted: '#8E88A8',
+  /** The signal. Flat fill only - this color is never a gradient. */
+  accent: '#5A43F5',
+  /** The signal as text on `paper`. Darker than `accent` so body-size type clears 4.5:1. */
+  accentText: '#4B35D6',
+  /** A 7% wash of the signal, for a selected chip or an active row. */
+  accentSoft: '#E8E5FD',
+  accentOnIndigo: '#A99BFF',
 
   // text
-  ink: '#17131F',
-  muted: '#6B6772',
+  ink: '#0D0D14',
+  muted: '#5E5E6C',
   onIndigo: '#FFFFFF',
-  onIndigoMuted: '#C2B9DA',
+  onIndigoMuted: '#B9B2E0',
   /** Tappable text on the page (`paper`). `indigo` is a surface colour, never text on paper. */
-  link: '#221343',
+  link: '#4B35D6',
   /** The white pill button that sits on an indigo card, in either theme. */
   buttonOnIndigo: '#FFFFFF',
-  buttonOnIndigoText: '#221343',
+  buttonOnIndigoText: '#141225',
+  /** Keyboard / accessibility focus ring. */
+  focus: '#5A43F5',
 
   // status
-  good: '#2A7D5B',
-  goodBright: '#28DB73',
-  score: '#86C61F',
-  switchOff: '#D0CEC8',
+  good: '#0E7A57',
+  goodBright: '#14B37D',
+  score: '#4B35D6',
+  switchOff: '#C9C8D4',
   /** Caveats: a reading that is measured roughly, or a source not connected yet. */
   warn: '#8A5A08',
+  /** Something failed or is about to be destroyed. Never the signal colour. */
+  danger: '#BE2C1E',
 
   // baseline band on metric charts: where this person's readings normally sit
-  band: '#F0EEE7',
-  bandLine: '#C9C5B8',
+  band: '#EFEEF7',
+  bandLine: '#CFCDE0',
   /** Dimmed page behind a sheet. Brand ink, not neutral black. */
-  scrim: 'rgba(23, 19, 31, 0.45)',
+  scrim: 'rgba(13, 13, 20, 0.5)',
 
-  // watch faces (OLED: true black, one warm accent)
+  // watch faces - identical in both schemes, and identical to xiaomi-watch-app/src/common/theme.js
   watchScreen: '#000000',
-  watchBezel: '#1F1F1F',
-  watchTrack: '#3A3A3A',
-  watchBar: '#6E6E6E',
-  watchBarLight: '#D9D6CF',
+  watchBezel: '#141418',
+  watchTrack: '#2B2B36',
+  watchBar: '#6A6A7C',
+  watchBarLight: '#D8D6E6',
   watchText: '#FFFFFF',
-  watchMuted: '#A3A3A3',
-  watchAccent: '#E2582C',
+  watchMuted: '#9A9AAA',
+  watchAccent: '#7A6BFF',
 } as const;
 
 export type Palette = { -readonly [K in keyof typeof light]: string };
 
 /**
- * Dark is not an inversion. The page goes to a near-black with the brand's violet bias,
- * the accent lifts so it still reads on it, and the indigo cards lift just enough to
- * separate from the page while staying recognisably the same surface. The watch tokens
- * do not change: a watch face is OLED black in either theme.
+ * Dark is not an inversion, and it is the scheme the product was drawn for. The page is a
+ * near-black with an iris bias so it reads as the same material as the watch's OLED, the
+ * signal lifts until it clears 4.5:1 on that page, and the panel surface lifts just enough
+ * to separate without becoming a second background. The watch tokens do not change: a watch
+ * face is OLED black in either theme.
  */
 const dark: Palette = {
-  paper: '#15121C',
-  nav: '#1E1A28',
-  track: '#2A2535',
-  bar: '#3A3346',
-  chipFill: '#241F30',
-  hairline: '#262131',
-  outline: '#393348',
+  paper: '#0A0A0F',
+  elevated: '#121219',
+  nav: '#0E0E15',
+  track: '#1C1C26',
+  bar: '#3A3A4C',
+  chipFill: '#16161F',
+  hairline: '#1E1E28',
+  outline: '#2B2B38',
+  gridline: '#191921',
 
-  indigo: '#2A1B4D',
-  indigoSoft: '#5B4486',
-  lilac: '#BFA8EC',
-  lilacMuted: '#8F86A0',
-  accent: '#FF6B3D',
-  accentText: '#FF8560',
-  accentOnIndigo: '#F8A98E',
+  indigo: '#1A1733',
+  indigoSoft: '#4D3F8C',
+  lilac: '#B5ABFF',
+  lilacMuted: '#8A83A0',
+  accent: '#6650FF',
+  // #6650FF on #0A0A0F is only about 3.2:1, so text-weight signal lifts to this.
+  accentText: '#A79BFF',
+  accentSoft: '#1B1836',
+  accentOnIndigo: '#A99BFF',
 
-  ink: '#F2EFF7',
-  muted: '#A39DB0',
+  ink: '#F2F2F7',
+  muted: '#9A9AAA',
   onIndigo: '#FFFFFF',
-  onIndigoMuted: '#C2B9DA',
-  // Dark `indigo` (#2A1B4D) on dark `paper` is about 1.3:1, so links lift to lilac (about 9:1).
-  link: '#C9B5F2',
+  onIndigoMuted: '#B9B2E0',
+  link: '#A79BFF',
   buttonOnIndigo: '#FFFFFF',
-  buttonOnIndigoText: '#221343',
+  buttonOnIndigoText: '#141225',
+  focus: '#A79BFF',
 
-  good: '#4FB98A',
-  goodBright: '#28DB73',
-  score: '#A3DE3E',
-  switchOff: '#433B52',
-  warn: '#D9A441',
+  good: '#3FE0A8',
+  goodBright: '#3FE0A8',
+  score: '#A79BFF',
+  switchOff: '#343444',
+  warn: '#E8B13C',
+  danger: '#FF7A6B',
 
-  band: '#221D2E',
-  bandLine: '#3D3650',
-  scrim: 'rgba(0, 0, 0, 0.6)',
+  band: '#15151F',
+  bandLine: '#2E2E3E',
+  scrim: 'rgba(0, 0, 0, 0.66)',
 
   watchScreen: '#000000',
-  watchBezel: '#1F1F1F',
-  watchTrack: '#3A3A3A',
-  watchBar: '#6E6E6E',
-  watchBarLight: '#D9D6CF',
+  watchBezel: '#141418',
+  watchTrack: '#2B2B36',
+  watchBar: '#6A6A7C',
+  watchBarLight: '#D8D6E6',
   watchText: '#FFFFFF',
-  watchMuted: '#A3A3A3',
-  watchAccent: '#E2582C',
+  watchMuted: '#9A9AAA',
+  watchAccent: '#7A6BFF',
 };
 
 export const palettes = { light, dark };
@@ -129,8 +157,11 @@ export const palettes = { light, dark };
  */
 export const colors: Palette = light;
 
-/** Brand mark gradient, left to right. Used only by the VQ logo. */
-export const logoGradient = ['#F2152B', '#E3154B', '#B0177F', '#5A20A2'] as const;
+/**
+ * Brand mark ramp, left to right. Used only by the VQ logo, which is a mark and not UI
+ * chrome - no heading, button or surface in the app is ever a gradient.
+ */
+export const logoGradient = ['#C3BBFF', '#8E7BFF', '#6650FF', '#3A23C9'] as const;
 
 /** Pixel-art student palette (Today screen illustration). */
 export const pixelPalette = {
@@ -144,11 +175,18 @@ export const pixelPalette = {
   m: '#B07A92', // backpack
 } as const;
 
+/**
+ * One family. `display*` is Inter Tight, which is the same design drawn narrower and is used
+ * only where type is large enough that plain Inter would read loose; everything at reading
+ * size and below is Inter. Numbers are set tabular at the variant level, not here.
+ */
 export const fonts = {
-  regular: 'Montserrat_400Regular',
-  medium: 'Montserrat_500Medium',
-  semibold: 'Montserrat_600SemiBold',
-  bold: 'Montserrat_700Bold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+  displaySemibold: 'InterTight_600SemiBold',
+  displayBold: 'InterTight_700Bold',
 } as const;
 
 export const space = {
@@ -164,13 +202,20 @@ export const space = {
 } as const;
 
 export const radius = {
-  bar: 4,
-  tag: 12,
-  card: 24,
+  /** Chart bars and the baseline band. Near-square, so a bar reads as a measurement. */
+  bar: 2,
+  tag: 8,
+  card: 16,
+  /** Bottom sheets and the splash panel, where the corner is the whole silhouette. */
+  sheet: 28,
   pill: 999,
 } as const;
 
+/** Hairline weight. One edge defines a surface; there are no shadows in this system. */
+export const HAIRLINE = 1;
 /** Horizontal page margin used by every screen. */
 export const PAGE_X = 24;
 /** Minimum touch target, in points. */
 export const TOUCH = 44;
+/** State-change duration, in ms. Short and ease-out; nothing in the app bounces. */
+export const MOTION = 180;

@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { VitaliqMark } from '@/components/ui/logo';
+import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { SOURCES, WELCOME_STEPS } from '@/data/sample';
 import { useAppState } from '@/state/app-state';
@@ -112,7 +113,7 @@ function TextStep({ index }: { index: number }) {
   return (
     <Animated.View
       key={s.id}
-      entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(duration.base)}
       style={{ paddingTop: space.huge, gap: space.lg }}>
       <AppText
         variant="title"
@@ -154,7 +155,7 @@ function SourceStep() {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(200).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(duration.base)}
       style={{ paddingTop: space.huge, gap: space.lg }}>
       <AppText
         variant="title"

@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
 import { Divider } from '@/components/ui/screen';
-import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { duration } from '@/constants/motion';
+import { fonts, HAIRLINE, PAGE_X, radius, space } from '@/constants/theme';
 import { type Pattern, type PatternChange } from '@/data/sample';
 import { useColors } from '@/state/theme';
 
@@ -25,14 +26,14 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
 
   return (
     <Animated.View
-      layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}
+      layout={LinearTransition.duration(duration.base)}
       style={{
         marginHorizontal: PAGE_X,
         marginTop: space.section,
         borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: colors.outline,
-        backgroundColor: colors.paper,
+        borderWidth: HAIRLINE,
+        borderColor: colors.hairline,
+        backgroundColor: colors.elevated,
         overflow: 'hidden',
       }}>
       <View style={{ padding: space.xl, gap: space.xs }}>
@@ -85,7 +86,7 @@ export function PatternCard({ pattern }: { pattern: Pattern | null }) {
 
         {open ? (
           <Animated.View
-            entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+            entering={FadeIn.duration(duration.fast)}
             style={{ gap: space.lg }}>
             <View style={{ gap: space.sm }}>
               <AppText variant="label" caps color={colors.muted}>
@@ -134,8 +135,8 @@ function NothingUnusual() {
         marginHorizontal: PAGE_X,
         marginTop: space.section,
         paddingVertical: space.xl,
-        borderTopWidth: 1,
-        borderBottomWidth: 1,
+        borderTopWidth: HAIRLINE,
+        borderBottomWidth: HAIRLINE,
         borderColor: colors.hairline,
         gap: space.sm,
       }}>
@@ -179,14 +180,14 @@ function ChangeRow({ change }: { change: PatternChange }) {
       </AppText>
 
       <View style={{ width: RAIL_W, height: 10, justifyContent: 'center' }} aria-hidden>
-        <View style={{ height: 2, backgroundColor: colors.track, borderRadius: 1 }} />
+        <View style={{ height: 2, backgroundColor: colors.track }} />
         <View
           style={{
             position: 'absolute',
             left: up ? half : half - len,
             width: len,
             height: 6,
-            borderRadius: 3,
+            borderRadius: radius.bar,
             backgroundColor: tint,
           }}
         />
@@ -202,9 +203,9 @@ function ChangeRow({ change }: { change: PatternChange }) {
       </View>
 
       <AppText
-        variant="captionStrong"
+        variant="stamp"
         color={away ? colors.accentText : colors.good}
-        style={{ width: 76, textAlign: 'right' }}>
+        style={{ width: 76, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 13 }}>
         {change.change}
       </AppText>
     </Pressable>

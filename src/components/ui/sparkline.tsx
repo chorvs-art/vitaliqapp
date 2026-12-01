@@ -1,5 +1,6 @@
 import { View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
+
 import { useColors } from '@/state/theme';
 
 type Props = {
@@ -8,7 +9,11 @@ type Props = {
   height?: number;
 };
 
-/** Seven-point trend line with an accent dot on the latest reading. */
+/**
+ * Seven-point trend line against the midpoint of its own range, with the signal marking the
+ * latest reading. The baseline rule is what makes it a readout rather than a decoration:
+ * without it a rising and a falling week look the same at this size.
+ */
 export function Sparkline({ values, width = 76, height = 30 }: Props) {
   const colors = useColors();
   const pad = 4;
@@ -21,12 +26,21 @@ export function Sparkline({ values, width = 76, height = 30 }: Props) {
   }));
   const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const last = pts[pts.length - 1];
+  const mid = pad + (height - pad * 2) / 2;
 
   return (
     <View aria-hidden>
       <Svg width={width} height={height}>
-        <Path d={d} fill="none" stroke={colors.ink} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
-        <Circle cx={last.x} cy={last.y} r={2.8} fill={colors.accent} />
+        <Line x1={0} y1={mid} x2={width} y2={mid} stroke={colors.bandLine} strokeWidth={1} />
+        <Path
+          d={d}
+          fill="none"
+          stroke={colors.ink}
+          strokeWidth={1.5}
+          strokeLinejoin="miter"
+          strokeLinecap="butt"
+        />
+        <Circle cx={last.x} cy={last.y} r={3} fill={colors.accent} />
       </Svg>
     </View>
   );

@@ -5,7 +5,7 @@ import { Keyboard, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
-import { fonts } from '@/constants/theme';
+import { fonts, HAIRLINE } from '@/constants/theme';
 import { useColors } from '@/state/theme';
 
 const TABS: { name: string; label: string; Icon: LucideIcon }[] = [
@@ -28,7 +28,8 @@ function TabItem({
   onPress: () => void;
 }) {
   const colors = useColors();
-  // Active state is carried by color and weight alone: no pill, no fill.
+  // Active state is a short rule on the bar's own top edge plus the signal colour. No pill,
+  // no fill: the bar is a rule of five, and the rule marks which one you are reading.
   const tint = focused ? colors.accentText : colors.muted;
   return (
     <Pressable
@@ -44,13 +45,24 @@ function TabItem({
         gap: 6,
         opacity: pressed ? 0.6 : 1,
       })}>
-      <Icon size={22} strokeWidth={focused ? 2.25 : 1.75} color={tint} />
+      <View
+        aria-hidden
+        style={{
+          position: 'absolute',
+          top: -10,
+          width: 22,
+          height: 2,
+          backgroundColor: focused ? colors.accent : 'transparent',
+        }}
+      />
+      <Icon size={22} strokeWidth={focused ? 2.2 : 1.6} color={tint} />
       <AppText
         color={tint}
         style={{
-          fontFamily: focused ? fonts.semibold : fonts.medium,
-          fontSize: 12,
-          lineHeight: 16,
+          fontFamily: focused ? fonts.semibold : fonts.regular,
+          fontSize: 11,
+          lineHeight: 15,
+          letterSpacing: 0.1,
         }}>
         {label}
       </AppText>
@@ -86,8 +98,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       role="tablist"
       style={{
         flexDirection: 'row',
-        backgroundColor: colors.paper,
-        borderTopWidth: 1,
+        backgroundColor: colors.nav,
+        borderTopWidth: HAIRLINE,
         borderTopColor: colors.hairline,
         paddingTop: 10,
         paddingBottom: Math.max(insets.bottom, 10),

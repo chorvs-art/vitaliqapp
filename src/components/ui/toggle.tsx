@@ -8,9 +8,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { MOTION } from '@/constants/theme';
 import { useColors } from '@/state/theme';
 
-const W = 52;
+const W = 50;
 const H = 30;
 const KNOB = 24;
 const PAD = 3;
@@ -24,12 +25,12 @@ type Props = {
 
 export function Toggle({ value, onValueChange, label, onColor }: Props) {
   const colors = useColors();
-  const on = onColor ?? colors.indigo;
+  const on = onColor ?? colors.accent;
   const progress = useSharedValue(value ? 1 : 0);
 
   useEffect(() => {
     progress.value = withTiming(value ? 1 : 0, {
-      duration: 180,
+      duration: MOTION,
       reduceMotion: ReduceMotion.System,
     });
   }, [value, progress]);
@@ -65,7 +66,7 @@ export function Toggle({ value, onValueChange, label, onColor }: Props) {
               width: KNOB,
               height: KNOB,
               borderRadius: KNOB / 2,
-              backgroundColor: colors.paper,
+              backgroundColor: colors.onIndigo,
             },
             knob,
           ]}

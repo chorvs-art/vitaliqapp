@@ -85,7 +85,7 @@ function StateLine({ load, empty, onRetry }: { load: Load<unknown>; empty: strin
   if (load.state === 'error') {
     return (
       <View style={{ gap: space.xs }}>
-        <AppText variant="caption" color={colors.accentText} style={{ lineHeight: 19 }}>
+        <AppText variant="caption" color={colors.danger} style={{ lineHeight: 19 }}>
           Could not reach your account. Nothing is shown in place of it. Check your connection.
         </AppText>
         <Pressable role="button" aria-label="Try again" onPress={onRetry} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -117,7 +117,7 @@ function Freshness({ lastRunAt }: { lastRunAt?: string | null }) {
   if (at === undefined) return null;
   const f = freshness(at, new Date());
   return (
-    <AppText variant="caption" color={f.stale ? colors.accentText : colors.muted}>
+    <AppText variant="caption" color={f.stale ? colors.warn : colors.muted}>
       {f.text}
     </AppText>
   );

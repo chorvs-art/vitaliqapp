@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import { Check, ClipboardPaste, Copy, RefreshCw, Share2, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, Share, TextInput, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/ui/screen';
+import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import type { MetricKey } from '@/lib/database.types';
 import { supabaseConfigured } from '@/lib/supabase';
@@ -96,11 +97,11 @@ export function InviteSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable aria-label="Close" onPress={onClose} style={{ flex: 1, backgroundColor: colors.scrim }} />
       <Animated.View
-        layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}
+        layout={LinearTransition.duration(duration.base)}
         style={{
-          backgroundColor: colors.paper,
-          borderTopLeftRadius: radius.card,
-          borderTopRightRadius: radius.card,
+          backgroundColor: colors.nav,
+          borderTopLeftRadius: radius.sheet,
+          borderTopRightRadius: radius.sheet,
           paddingBottom: insets.bottom + space.lg,
         }}>
         <View
@@ -241,7 +242,7 @@ function InvitePanel({
           {' '}{DISCLOSURE.inviteNoData}
         </AppText>
         {error ? (
-          <AppText variant="caption" color={colors.accentText} accessibilityLiveRegion="polite">
+          <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}
@@ -270,7 +271,7 @@ function InvitePanel({
 
   return (
     <Animated.View
-      entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(duration.fast)}
       style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.lg }}>
       <View
         accessible
@@ -391,7 +392,7 @@ function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean
   if (state === 'sent') {
     return (
       <Animated.View
-        entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+        entering={FadeIn.duration(duration.fast)}
         style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.lg, alignItems: 'center' }}>
         <View
           style={{
@@ -435,7 +436,7 @@ function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean
 
   return (
     <Animated.View
-      entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+      entering={FadeIn.duration(duration.fast)}
       style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.md }}>
       <AppText variant="caption" color={colors.muted}>
         Enter the code they sent you
@@ -491,7 +492,7 @@ function JoinPanel({ onDone, canShare }: { onDone: () => void; canShare: boolean
       </View>
 
       {state === 'bad' ? (
-        <AppText variant="captionStrong" color={colors.accentText} accessibilityLiveRegion="polite">
+        <AppText variant="captionStrong" color={colors.danger} accessibilityLiveRegion="polite">
           {/* The server answers the same way for expired, used, unknown and
               your-own codes, on purpose: a specific reason would let someone
               work out which codes exist. */}

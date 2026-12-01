@@ -10,6 +10,7 @@ import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { PixelStudent } from '@/components/ui/pixel-student';
+import { Reveal } from '@/components/ui/motion';
 import { Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
 import { Sparkline } from '@/components/ui/sparkline';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
@@ -60,18 +61,33 @@ export default function TodayScreen() {
         />
         {mode === 'sample-preview' ? (
           <>
-            {/* Existing sample design, unchanged and labelled above. */}
-            <ReadinessBlock scenario={scenario} onOpenDemo={() => setDemo(true)} />
-            <WeekBars week={scenario.week} />
-            <PatternCard pattern={scenario.pattern} />
-            <MetricList scenario={scenario} />
-            <InsightCard />
+            {/* Existing sample design, unchanged and labelled above. The blocks arrive in
+                reading order so the eye is led down the screen once, on first paint. */}
+            <Reveal index={0}>
+              <ReadinessBlock scenario={scenario} onOpenDemo={() => setDemo(true)} />
+            </Reveal>
+            <Reveal index={1}>
+              <WeekBars week={scenario.week} />
+            </Reveal>
+            <Reveal index={2}>
+              <PatternCard pattern={scenario.pattern} />
+            </Reveal>
+            <Reveal index={3}>
+              <MetricList scenario={scenario} />
+            </Reveal>
+            <Reveal index={4}>
+              <InsightCard />
+            </Reveal>
           </>
         ) : (
           <HealthToday active={active} />
         )}
-        <FamilyRow sample={mode === 'sample-preview'} />
-        <SafetyNote />
+        <Reveal index={5}>
+          <FamilyRow sample={mode === 'sample-preview'} />
+        </Reveal>
+        <Reveal index={6}>
+          <SafetyNote />
+        </Reveal>
       </Screen>
       <DemoSheet visible={demo} onClose={() => setDemo(false)} />
     </>
@@ -91,7 +107,11 @@ function HealthToday({ active }: { active: ActiveHealth }) {
     : [];
   return (
     <>
-      {active.mode === 'live' ? <LiveStatusCard live={active.live} /> : null}
+      {active.mode === 'live' ? (
+        <Reveal index={0}>
+          <LiveStatusCard live={active.live} />
+        </Reveal>
+      ) : null}
       {active.mode === 'engine-demo' && active.demo ? (
         <AppText variant="caption" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.md, lineHeight: 19 }}>
           Historical demonstration fixture date: {active.demo.fixtureDate}. Evaluated days:{' '}
@@ -99,14 +119,18 @@ function HealthToday({ active }: { active: ActiveHealth }) {
         </AppText>
       ) : null}
       {headline.length ? (
-        <>
+        <Reveal index={1}>
           <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
             <SectionLabel>Findings</SectionLabel>
           </View>
           <InterpretationList items={headline} limit={4} />
-        </>
+        </Reveal>
       ) : null}
-      {analysis ? <HealthMetricList analysis={analysis} title="Your measurements" /> : null}
+      {analysis ? (
+        <Reveal index={2}>
+          <HealthMetricList analysis={analysis} title="Your measurements" />
+        </Reveal>
+      ) : null}
       {interpretation ? (
         <Pressable
           role="link"

@@ -37,9 +37,9 @@ export function DemoSheet({ visible, onClose }: { visible: boolean; onClose: () 
       />
       <View
         style={{
-          backgroundColor: colors.paper,
-          borderTopLeftRadius: radius.card,
-          borderTopRightRadius: radius.card,
+          backgroundColor: colors.nav,
+          borderTopLeftRadius: radius.sheet,
+          borderTopRightRadius: radius.sheet,
           paddingBottom: insets.bottom + space.lg,
         }}>
         <View

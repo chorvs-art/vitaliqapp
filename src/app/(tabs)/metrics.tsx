@@ -15,6 +15,7 @@ import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { ReliabilityNote, SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
+import { Reveal } from '@/components/ui/motion';
 import { Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import {
@@ -73,7 +74,7 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
         </AppText>
       ) : null}
       {a && row ? (
-        <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.sm }}>
+        <Reveal index={0} style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.sm }}>
           <AppText variant="title" style={{ fontSize: 22, lineHeight: 28 }}>
             {row.label}
           </AppText>
@@ -128,9 +129,13 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
           <AppText variant="caption" color={colors.muted} style={{ marginTop: space.lg, lineHeight: 19 }}>
             {a.stream.days.length} days with records in the window. Days without records are left out, never filled in.
           </AppText>
-        </View>
+        </Reveal>
       ) : null}
-      {active.mode === 'live' ? <AccountHistory /> : null}
+      {active.mode === 'live' ? (
+        <Reveal index={1}>
+          <AccountHistory />
+        </Reveal>
+      ) : null}
       <SafetyNote />
     </Screen>
   );
@@ -181,7 +186,7 @@ function SampleMetrics() {
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
+      <Reveal index={0} style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
         <AppText variant="label" caps color={colors.muted}>
           {GROUP_LABEL[detail.group]}
         </AppText>
@@ -194,21 +199,23 @@ function SampleMetrics() {
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 6 }}>
           Your normal is {detail.format(detail.baseline.value)}, learned from {detail.baseline.learnedFrom}.
         </AppText>
-      </View>
+      </Reveal>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
+      <Reveal index={1} style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
         <RangeSwitch value={range} onChange={setRange} />
-      </View>
+      </Reveal>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
+      <Reveal index={2} style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
         <BarChart key={`${metric}-${range}`} detail={detail} series={series} range={range} average={stats.average} />
-      </View>
+      </Reveal>
 
-      <StatStrip stats={stats} />
+      <Reveal index={3}>
+        <StatStrip stats={stats} />
+      </Reveal>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
+      <Reveal index={4} style={{ paddingHorizontal: PAGE_X, marginTop: space.xl }}>
         <ReliabilityNote reliability={detail.reliability} source={detail.source} />
-      </View>
+      </Reveal>
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>What moves it</SectionLabel>
@@ -282,7 +289,7 @@ function RangeSwitch({ value, onChange }: { value: Range; onChange: (r: Range) =
               width: seg,
               height: 36,
               borderRadius: radius.pill,
-              backgroundColor: colors.paper,
+              backgroundColor: colors.elevated,
               borderWidth: 1,
               borderColor: colors.outline,
             },

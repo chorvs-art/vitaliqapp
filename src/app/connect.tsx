@@ -1,13 +1,15 @@
 import { Check, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
+import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { SourceBanner } from '@/components/health-ui';
 import { SourceConsentSection } from '@/components/source-consent';
+import { VendorConnection } from '@/components/vendor-connection';
 import { METRIC_DETAIL, SOURCES, WITHOUT_WEARABLE, type DataSource, type SourceState } from '@/data/sample';
 import { liveStatusShort } from '@/health/dashboard';
 import { useHealthData } from '@/state/health-data';
@@ -53,6 +55,9 @@ export default function ConnectScreen() {
         </AppText>
       </View>
       <SourceConsentSection />
+      {/* The one real vendor connection. It shows "Connected" only after the server has verified
+          the account, and reports plainly when this build has no server configured. */}
+      <VendorConnection provider="google_health" />
       <SourceBanner
         mode="sample-preview"
         note="The coverage, sources and connection states below are illustrative. They are not verified connections."
@@ -154,7 +159,7 @@ function SourceRow({
 
   return (
     <Animated.View
-      layout={LinearTransition.duration(200).reduceMotion(ReduceMotion.System)}
+      layout={LinearTransition.duration(duration.base)}
       style={{ paddingVertical: space.lg, gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View style={{ flex: 1, gap: 2 }}>

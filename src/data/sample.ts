@@ -876,7 +876,7 @@ export const ALERT_PREFS: readonly AlertPref[] = [
  * which is how the app gets shown rather than described.
  * ------------------------------------------------------------------------- */
 
-export type ScenarioId = 'normal' | 'exam' | 'illness';
+export type ScenarioId = 'normal' | 'onenight' | 'training' | 'illness' | 'exam' | 'recovery';
 
 export type Scenario = {
   id: ScenarioId;
@@ -913,6 +913,66 @@ const ILLNESS_PATTERN: Pattern = {
     'Vitaliq cannot tell why these readings changed. Skin temperature here is a change from the device baseline, not body temperature, and none of this is a clinical test.',
 };
 
+/**
+ * Hard training, not illness. Resting heart rate and HRV move the same way they would in the
+ * illness scenario, and the readings alone cannot separate the two: the difference is that
+ * active minutes run far above normal and sleep is untouched. The reading text says what moved
+ * and leaves the cause open, exactly as the engine does.
+ */
+const TRAINING_PATTERN: Pattern = {
+  id: 'training-cluster',
+  title: 'Two readings moved together',
+  window: 'Over the last 3 days',
+  changes: [
+    { key: 'rhr', label: 'Resting heart rate', change: '+5 bpm', direction: 'away', magnitude: 0.61 },
+    { key: 'hrv', label: 'HRV', change: '-11%', direction: 'away', magnitude: 0.54 },
+  ],
+  reading:
+    'Resting heart rate rose and HRV fell over the same three days, while sleep stayed inside its usual range and active minutes ran well above it. These sample readings moved together; they do not show why.',
+  couldBe: [
+    'Hypothetical: a heavier training week than usual',
+    'Hypothetical: not enough recovery between sessions',
+    'Hypothetical: a warm sleeping room',
+    'Hypothetical: the watch worn more tightly',
+  ],
+  suggested: [
+    'See whether the readings settle back after an easier day',
+    'Note training sessions in the log so the week has context',
+    'For any health concern, speak to a health professional',
+  ],
+  caution:
+    'Vitaliq cannot tell why these readings changed. A rise in resting heart rate with a fall in HRV looks the same after hard training as it does for several other reasons, and this is not a clinical test.',
+};
+
+/**
+ * Readings returning towards the personal baseline. The only scenario whose changes are
+ * `direction: 'toward'`, so the deviation rail reads the other way. It exists because an app that
+ * only ever reports what went wrong teaches people to dread opening it.
+ */
+const RECOVERY_PATTERN: Pattern = {
+  id: 'recovery-cluster',
+  title: 'Three readings moved back',
+  window: 'Over the last 3 days',
+  changes: [
+    { key: 'sleep', label: 'Sleep duration', change: '+1h 24m', direction: 'toward', magnitude: 0.28 },
+    { key: 'rhr', label: 'Resting heart rate', change: '-6 bpm', direction: 'toward', magnitude: 0.22 },
+    { key: 'hrv', label: 'HRV', change: '+13%', direction: 'toward', magnitude: 0.19 },
+  ],
+  reading:
+    'Sleep duration, resting heart rate and HRV all moved back towards their usual range over three days, after the drift earlier in this sample week.',
+  couldBe: [
+    'Hypothetical: the earlier week ended and routine returned',
+    'Hypothetical: more consistent bed times',
+    'Hypothetical: lighter days than the week before',
+  ],
+  suggested: [
+    'Nothing is being flagged. The readings are back inside their usual range',
+    'Keep the bed times that worked',
+  ],
+  caution:
+    'Vitaliq cannot tell why these readings changed, in either direction. Returning to a personal range is not a sign of health, only of readings close to their own recent history.',
+};
+
 export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'normal',
@@ -922,6 +982,36 @@ export const SCENARIOS: readonly Scenario[] = [
     week: READINESS_WEEK,
     metrics: {},
     pattern: null,
+  },
+  {
+    // The restraint case. One reading leaves the range and nothing else does, so the
+    // persistence rule (2 of the 3 evaluated days) is not met and `pattern` stays null.
+    // This is the most common real result after a late night, and the app says so plainly
+    // rather than raising something.
+    id: 'onenight',
+    label: 'One short night',
+    blurb: 'A single late night. Nothing is flagged.',
+    readiness: { score: 66, summary: 'One short night, and the other readings stayed inside their usual range. One night on its own is treated as noise.' },
+    week: [74, 71, 76, 70, 73, 58, 66],
+    metrics: {
+      sleep: { value: '5h 41m', note: 'Below your normal, for one night' },
+      consistency: { value: '±71m', note: 'One late bed time' },
+    },
+    pattern: null,
+  },
+  {
+    id: 'training',
+    label: 'Hard training block',
+    blurb: 'Two readings drift while activity runs high.',
+    readiness: { score: 61, summary: 'Resting heart rate and HRV drifted while active minutes ran well above their usual range.' },
+    week: [79, 76, 72, 68, 65, 63, 61],
+    metrics: {
+      rhr: { value: '65 bpm', note: '5 bpm above your normal' },
+      hrv: { value: '52 ms', note: '11% below your normal' },
+      active: { value: '142 min', note: 'Well above your normal' },
+      steps: { value: '14,280', note: 'Above your normal' },
+    },
+    pattern: TRAINING_PATTERN,
   },
   {
     id: 'exam',
@@ -953,6 +1043,22 @@ export const SCENARIOS: readonly Scenario[] = [
       active: { value: '22 min', note: 'Far below your normal' },
     },
     pattern: ILLNESS_PATTERN,
+  },
+  {
+    // Movement back towards the baseline. Follows the exam week, so the two read as one
+    // story when shown in order.
+    id: 'recovery',
+    label: 'Settling back',
+    blurb: 'Readings move back towards your usual range.',
+    readiness: { score: 81, summary: 'Sleep, resting heart rate and HRV all moved back towards their usual range over three days.' },
+    week: [54, 51, 58, 64, 71, 77, 81],
+    metrics: {
+      rhr: { value: '61 bpm', note: 'Back inside your normal range' },
+      hrv: { value: '63 ms', note: 'Back inside your normal range' },
+      sleep: { value: '7h 26m', note: 'Back inside your normal range' },
+      consistency: { value: '±38m', note: 'Steadier bed times' },
+    },
+    pattern: RECOVERY_PATTERN,
   },
 ];
 

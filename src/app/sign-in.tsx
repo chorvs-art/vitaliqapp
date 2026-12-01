@@ -205,7 +205,7 @@ function Field({
 function ErrorNote({ message }: { message: string }) {
   const colors = useColors();
   return (
-    <AppText variant="caption" color={colors.accentText} accessibilityLiveRegion="polite">
+    <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
       {message}
     </AppText>
   );

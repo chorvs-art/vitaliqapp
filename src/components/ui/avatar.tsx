@@ -22,15 +22,16 @@ export function Avatar({ initials, size = 44, background, color, style }: Props)
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: background ?? colors.chipFill,
+          backgroundColor: background ?? colors.accentSoft,
         },
         { alignItems: 'center', justifyContent: 'center' },
         style,
       ]}>
       <AppText
-        color={color ?? colors.ink}
+        color={color ?? colors.accentText}
         style={{
           fontFamily: fonts.semibold,
+          letterSpacing: -0.4,
           fontSize: size * 0.34,
           lineHeight: size * 0.44,
         }}>

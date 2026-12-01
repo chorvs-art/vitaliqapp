@@ -6,6 +6,7 @@ import { ProfileHeader } from '@/components/profile-header';
 import { YouSwitch } from '@/components/you-switch';
 import { AppText } from '@/components/ui/app-text';
 import { VitaliqMark } from '@/components/ui/logo';
+import { Reveal } from '@/components/ui/motion';
 import { Divider, Screen, SectionLabel } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
@@ -28,9 +29,11 @@ export default function YouScreen() {
           <YouSwitch active="profile" />
         </>
       }>
-      <WatchCard sample={sample} />
+      <Reveal index={0}>
+        <WatchCard sample={sample} />
+      </Reveal>
 
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
+      <Reveal index={1} style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>Your account</SectionLabel>
         <View style={{ marginTop: space.sm }}>
           <LinkRow title="Settings" detail="Appearance, units, preferences" to="/settings" />
@@ -39,7 +42,7 @@ export default function YouScreen() {
             title="Your data sources"
             detail={
               sample
-                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected (sample)`
+                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected`
                 : active.mode === 'live'
                   ? liveStatusShort(active.live)
                   : 'Live data not active'
@@ -48,14 +51,16 @@ export default function YouScreen() {
           />
           <LinkRow
             title="Notifications"
-            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread (sample)` : 'None from your data yet'}
+            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread` : 'None from your data yet'}
             to="/alerts"
           />
           <LinkRow title="What this is based on" detail="Research and limits" to="/evidence" />
         </View>
-      </View>
+      </Reveal>
 
-      <FamilyCard sample={sample} />
+      <Reveal index={2}>
+        <FamilyCard sample={sample} />
+      </Reveal>
     </Screen>
   );
 }
@@ -93,7 +98,7 @@ function LinkRow({ title, detail, to }: { title: string; detail: string; to: Hre
 function WatchCard({ sample }: { sample: boolean }) {
   const colors = useColors();
   // The watch is not connected in this build, so no sync or battery claim is made outside sample preview.
-  const status = sample ? `${WATCH.status} (sample)` : 'Watch face preview · not connected';
+  const status = sample ? WATCH.status : 'Watch face preview · not connected';
   return (
     <Pressable
       role="link"
@@ -140,7 +145,7 @@ function OnWrist() {
             backgroundColor: colors.goodBright,
           }}
         />
-        <AppText variant="label" caps color={colors.goodBright} style={{ fontSize: 11, fontFamily: fonts.bold }}>
+        <AppText variant="label" caps color={colors.goodBright} style={{ fontSize: 11, fontFamily: fonts.semibold }}>
           On wrist
         </AppText>
       </View>

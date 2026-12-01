@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Divider, SectionLabel } from '@/components/ui/screen';
 import { Sparkline } from '@/components/ui/sparkline';
-import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { fonts, HAIRLINE, PAGE_X, radius, space } from '@/constants/theme';
 import { experienceLabel, livePhaseMessage, metricRows, type MetricRowModel } from '@/health/dashboard';
 import { evidenceHref } from '@/health/evidence';
 import { readingFreshness } from '@/health/freshness';
@@ -37,9 +37,9 @@ export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; n
         paddingHorizontal: space.lg,
         paddingVertical: space.md,
         borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: demo ? colors.accent : colors.outline,
-        backgroundColor: demo ? colors.band : colors.paper,
+        borderWidth: HAIRLINE,
+        borderColor: demo ? colors.accent : colors.hairline,
+        backgroundColor: demo ? colors.accentSoft : colors.elevated,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.md,
@@ -85,8 +85,8 @@ function FreshnessLine({ read }: { read: HealthReadReport }) {
   const f = readingFreshness(read, new Date());
   return (
     <AppText
-      variant="captionStrong"
-      color={f.stale ? colors.accentOnIndigo : colors.onIndigoMuted}
+      variant="stamp"
+      color={f.stale ? colors.warn : colors.onIndigoMuted}
       style={{ lineHeight: 19 }}
       accessibilityRole={f.stale ? 'alert' : undefined}>
       {f.text}
@@ -118,7 +118,7 @@ export function LiveStatusCard({ live }: { live: LiveResult | null }) {
         {msg.body}
       </AppText>
       {live?.read ? (
-        <AppText variant="caption" color={colors.onIndigoMuted}>
+        <AppText variant="stamp" color={colors.onIndigoMuted}>
           Read {new Date(live.read.readAt).toLocaleString()} · last 30 days
         </AppText>
       ) : null}
@@ -225,7 +225,7 @@ export function InterpretationCard({ item: i }: { item: Interpretation }) {
 function Card({ children }: { children: ReactNode }) {
   const colors = useColors();
   return (
-    <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: 1, borderColor: colors.outline, backgroundColor: colors.paper, gap: 2 }}>
+    <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: HAIRLINE, borderColor: colors.hairline, backgroundColor: colors.elevated, gap: 2 }}>
       {children}
     </View>
   );
@@ -288,16 +288,16 @@ function MetricRowView({ row }: { row: MetricRowModel }) {
       accessible
       accessibilityLabel={`${row.label}: ${row.latest ? `${row.latest.text} on ${row.latest.date}` : 'no value'}. ${row.baselineText}. ${row.sourceText}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md }}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="caption" color={colors.muted}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <AppText variant="label" caps color={colors.muted}>
           {row.label}
         </AppText>
-        <AppText variant="bodyStrong">{row.latest ? row.latest.text : 'No value'}</AppText>
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12, lineHeight: 17 }}>
+        <AppText variant="value">{row.latest ? row.latest.text : 'No value'}</AppText>
+        <AppText variant="stamp" color={colors.muted}>
           {row.latest ? `${row.latest.date} · ` : ''}
           {row.baselineText}
         </AppText>
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12, lineHeight: 17 }}>
+        <AppText variant="stamp" color={colors.muted}>
           {row.sourceText}
         </AppText>
       </View>

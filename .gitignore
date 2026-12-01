@@ -57,3 +57,7 @@ example
 *.jks
 *.apk
 *.aab
+# Gradle build output from the local config-plugin module
+.gradle/
+modules/*/android/.gradle/
+modules/*/android/build/

@@ -8,17 +8,19 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-
 import { VitaliqMark, Wordmark } from '@/components/ui/logo';
-import { colors } from '@/constants/theme';
+import { colors, HAIRLINE } from '@/constants/theme';
 
 const HOLD_MS = 1500;
 const FADE_MS = 350;
 
 /**
- * Branded launch screen from the supplied mockup: logo and wordmark over the brand indigo with a
- * warm glow behind them. The logo settles in once, holds, then the whole screen fades out.
+ * Branded launch screen: the mark and wordmark on the flat panel colour, with one hairline rule
+ * under them. The radial glow this screen used to carry is gone - the system has no glow and no
+ * gradient on a surface, and the launch screen is the first thing that has to prove that.
+ *
+ * The logo settling in is the app's one piece of decorative motion. Everything after it moves
+ * only to show a state change.
  */
 export function SplashOverlay({ ready }: { ready: boolean }) {
   const [gone, setGone] = useState(false);
@@ -65,26 +67,10 @@ export function SplashOverlay({ ready }: { ready: boolean }) {
         },
         screenStyle,
       ]}>
-      <View
-        style={{
-          position: 'absolute',
-          width: '90%',
-          maxWidth: 420,
-          aspectRatio: 1,
-        }}>
-        <Svg width="100%" height="100%" viewBox="0 0 100 100">
-          <Defs>
-            <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={colors.accent} stopOpacity={0.6} />
-              <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect width={100} height={100} fill="url(#glow)" />
-        </Svg>
-      </View>
-      <Animated.View style={[{ alignItems: 'center', gap: 14 }, logoStyle]}>
+      <Animated.View style={[{ alignItems: 'center', gap: 18 }, logoStyle]}>
         <VitaliqMark width={170} />
         <Wordmark size={36} />
+        <View style={{ width: 132, height: HAIRLINE, backgroundColor: colors.accent }} />
       </Animated.View>
     </Animated.View>
   );

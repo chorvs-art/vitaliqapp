@@ -77,7 +77,7 @@ export function AccountSharing({ refreshKey = 0 }: { refreshKey?: number }) {
         </AppText>
       ) : error ? (
         <View style={{ gap: space.xs }}>
-          <AppText variant="caption" color={colors.accentText}>
+          <AppText variant="caption" color={colors.danger}>
             Could not reach your account. Sharing cannot be shown or changed until it is reachable.
           </AppText>
           <Pressable role="button" aria-label="Try again" onPress={reload} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -187,7 +187,7 @@ function InviteRow({ invite, onChanged }: { invite: Invite; onChanged: () => voi
         aria-label={`Cancel the code ${prettyCode(invite.code)}`}
         onPress={cancel}
         style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}>
-        <AppText variant="captionStrong" color={colors.accentText}>
+        <AppText variant="captionStrong" color={colors.danger}>
           Cancel
         </AppText>
       </Pressable>
@@ -258,7 +258,7 @@ function OutgoingShare({ share, onChanged }: { share: Share; onChanged: () => vo
         })}
       </View>
       <Pressable role="button" aria-label="Stop sharing with this person" onPress={revoke} style={{ minHeight: 44, justifyContent: 'center' }}>
-        <AppText variant="captionStrong" color={colors.accentText}>
+        <AppText variant="captionStrong" color={colors.danger}>
           Stop sharing
         </AppText>
       </Pressable>
@@ -312,13 +312,13 @@ function IncomingShare({ share, onChanged }: { share: Share; onChanged: () => vo
           </AppText>
         </Pressable>
         <Pressable role="button" aria-label="Stop seeing their readings" onPress={leave} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={colors.accentText}>
+          <AppText variant="captionStrong" color={colors.danger}>
             Stop seeing
           </AppText>
         </Pressable>
       </View>
       {open && failed ? (
-        <AppText variant="caption" color={colors.accentText}>
+        <AppText variant="caption" color={colors.danger}>
           Could not load their readings. The share may have ended.
         </AppText>
       ) : null}

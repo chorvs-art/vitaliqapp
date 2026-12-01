@@ -217,7 +217,7 @@ function Diagnostics() {
                 </AppText>
                 <AppText
                   variant="captionStrong"
-                  color={r.tone === 'good' ? colors.good : r.tone === 'bad' ? colors.accentText : colors.ink}
+                  color={r.tone === 'good' ? colors.good : r.tone === 'bad' ? colors.danger : colors.ink}
                   style={{ flexShrink: 1, textAlign: 'right' }}>
                   {r.value}
                 </AppText>
@@ -231,7 +231,7 @@ function Diagnostics() {
       {error ? (
         <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.sm }}>
           <SectionLabel>Error</SectionLabel>
-          <AppText variant="body" color={colors.accentText} selectable style={{ lineHeight: 22 }}>
+          <AppText variant="body" color={colors.danger} selectable style={{ lineHeight: 22 }}>
             {error}
           </AppText>
         </View>
@@ -280,7 +280,7 @@ function Diagnostics() {
               </View>
             ))}
             {permissions?.error ? (
-              <AppText variant="caption" color={colors.accentText} selectable style={{ marginTop: space.md }}>
+              <AppText variant="caption" color={colors.danger} selectable style={{ marginTop: space.md }}>
                 {permissions.error}
               </AppText>
             ) : null}
@@ -398,7 +398,7 @@ function Results({ report }: { report: HealthReadReport }) {
       </AppText>
       {HEALTH_METRICS.map((m) => {
         const r = report.metrics[m];
-        const tone = r.status === 'ok' ? colors.good : r.status === 'error' ? colors.accentText : colors.muted;
+        const tone = r.status === 'ok' ? colors.good : r.status === 'error' ? colors.danger : colors.muted;
         return (
           <View
             key={m}
@@ -432,7 +432,7 @@ function Results({ report }: { report: HealthReadReport }) {
                 zero.
               </AppText>
             ) : r.error ? (
-              <AppText variant="caption" color={colors.accentText} selectable style={{ lineHeight: 19 }}>
+              <AppText variant="caption" color={colors.danger} selectable style={{ lineHeight: 19 }}>
                 {r.error}
               </AppText>
             ) : null}
@@ -443,7 +443,7 @@ function Results({ report }: { report: HealthReadReport }) {
       <View style={{ marginTop: space.xl, gap: space.sm }}>
         <SectionLabel>Daily steps, local days</SectionLabel>
         {report.dailyStepsError ? (
-          <AppText variant="caption" color={colors.accentText} selectable>
+          <AppText variant="caption" color={colors.danger} selectable>
             {report.dailyStepsError}
           </AppText>
         ) : days ? (
@@ -691,12 +691,12 @@ function SelfTests() {
       />
       {results ? (
         <>
-          <AppText variant="captionStrong" color={passed === results.length ? colors.good : colors.accentText}>
+          <AppText variant="captionStrong" color={passed === results.length ? colors.good : colors.danger}>
             {passed} of {results.length} passed
           </AppText>
           {results.map((r) => (
             <View key={r.name} style={{ gap: 2 }}>
-              <AppText variant="captionStrong" color={r.passed ? colors.good : colors.accentText}>
+              <AppText variant="captionStrong" color={r.passed ? colors.good : colors.danger}>
                 {r.passed ? 'PASS' : 'FAIL'} · {r.name}
               </AppText>
               <AppText variant="caption" color={colors.muted} selectable style={{ lineHeight: 18 }}>
@@ -751,7 +751,7 @@ function Interpretations({ report, permissions }: { report: HealthReadReport | n
         </AppText>
       ) : (
         <>
-          <AppText variant="caption" color={result.safety.violations.length ? colors.accentText : colors.good}>
+          <AppText variant="caption" color={result.safety.violations.length ? colors.danger : colors.good}>
             Wording safety check: {result.safety.checked} interpretations checked, {result.safety.violations.length}{' '}
             violations{result.safety.violations.length ? ' (affected items withheld)' : ''}.
           </AppText>
@@ -820,7 +820,7 @@ function InterpretationCard({ item: i }: { item: Interpretation }) {
   };
   return (
     <View style={{ padding: space.lg, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, gap: 2 }}>
-      <AppText variant="label" caps color={i.status === 'withheld' ? colors.accentText : colors.muted}>
+      <AppText variant="label" caps color={i.status === 'withheld' ? colors.danger : colors.muted}>
         {i.status === 'withheld' ? 'Explanation unavailable' : KIND_LABEL[i.kind]}
       </AppText>
       <AppText variant="bodyStrong">{i.title}</AppText>
@@ -828,7 +828,7 @@ function InterpretationCard({ item: i }: { item: Interpretation }) {
         {i.summary}
       </AppText>
       {i.withheldReason ? (
-        <AppText variant="caption" color={colors.accentText}>
+        <AppText variant="caption" color={colors.danger}>
           Failed rules: {i.withheldReason}
         </AppText>
       ) : null}
@@ -918,7 +918,7 @@ function ApiConnection() {
         </>
       ) : null}
       {failed ? (
-        <AppText variant="caption" color={colors.accentText}>
+        <AppText variant="caption" color={colors.danger}>
           The check could not be completed.
         </AppText>
       ) : null}
@@ -978,7 +978,7 @@ function KeyValue({ label, value, tone, dense }: { label: string; value: string;
       <AppText
         variant="captionStrong"
         selectable
-        color={tone === 'good' ? colors.good : tone === 'bad' ? colors.accentText : colors.ink}
+        color={tone === 'good' ? colors.good : tone === 'bad' ? colors.danger : colors.ink}
         style={{ flexShrink: 1, textAlign: 'right' }}>
         {value}
       </AppText>
