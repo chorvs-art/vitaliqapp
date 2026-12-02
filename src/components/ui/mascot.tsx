@@ -26,13 +26,14 @@ import { duration, travel } from '@/constants/motion';
  * - Settle: every pose change fades in with a small drop; props follow a beat later.
  * - Breathe + Blink: idle motion. A slow 1.5% scale from the feet, and on Calm an eyelid drawn over
  *   the eyes every few seconds. On by default for the idle poses (Calm, Resting), off elsewhere.
- * - Actions, played once when they appear: Nod (a double dip), Slump (sinks and stays down) and
- *   Wave (a side-to-side sway). These are motion stand-ins: there is no Wave, Nod, Slump, Shrug or
- *   neutral Point artwork, so Shrug and Point are not available.
+ * - Actions, played once on a puppet rig cut from the art (assets/mascot/parts): Nod (Calm's head
+ *   dips twice), Shrug (Calm's arms lift and swing out while the head sinks), Wave (Pleased's raised
+ *   arm swings) and Slump (Apologetic's head drops and the body sags, and stays). Point is only the
+ *   pointing drawn in the Patient pose.
  * Reduced motion turns all of it off; Slump then shows its end position directly.
  */
 export type MascotPose = 'main' | 'calm' | 'attentive' | 'working' | 'pleased' | 'patient' | 'apologetic' | 'resting';
-export type MascotAction = 'nod' | 'slump' | 'wave';
+export type MascotAction = 'nod' | 'shrug' | 'slump' | 'wave';
 
 type Art = { source: number; props?: number; w: number; h: number };
 
@@ -82,6 +83,31 @@ const ART: Record<MascotPose, Art> = {
     h: 631,
   },
 };
+
+/**
+ * The puppet rig: each action's pose cut into parts on the same 648x631 canvas as the pose, so the
+ * parts stack back into the original exactly. `base` is everything that does not move, with the
+ * areas a moving part covered refilled in the body's own colour. Pivots are in canvas pixels.
+ */
+const RIG = {
+  calm: {
+    base: require('../../../assets/mascot/parts/calm-base.png'),
+    head: { src: require('../../../assets/mascot/parts/calm-head.png'), pivot: [325, 352] },
+    armL: { src: require('../../../assets/mascot/parts/calm-armL.png'), pivot: [200, 365] },
+    armR: { src: require('../../../assets/mascot/parts/calm-armR.png'), pivot: [452, 365] },
+  },
+  pleased: {
+    base: require('../../../assets/mascot/parts/pleased-base.png'),
+    arm: { src: require('../../../assets/mascot/parts/pleased-arm.png'), pivot: [505, 330] },
+  },
+  apologetic: {
+    base: require('../../../assets/mascot/parts/apologetic-base.png'),
+    head: { src: require('../../../assets/mascot/parts/apologetic-head.png'), pivot: [300, 316] },
+  },
+} as const;
+
+/** The pose each action is rigged on. An action asked of any other pose does not play. */
+const RIGGED: Record<MascotAction, MascotPose> = { nod: 'calm', shrug: 'calm', wave: 'pleased', slump: 'apologetic' };
 
 /**
  * Never draw the art past 2x its pixel size, or it turns visibly soft. With the 4x masters (poses
@@ -136,22 +162,26 @@ function MascotBase({ size, pose = 'calm', action = null, breathe, showProps = t
 
   return (
     <View aria-hidden style={{ width: size, height: size * BOX_ASPECT, alignItems: 'center', justifyContent: 'flex-end' }}>
-      {/* Three views, one transform owner each, so no animation overwrites another: the outer view
-          owns Settle (a layout animation) and remounts per pose; the middle one owns the one-shot
-          action; the inner one owns Breathe. */}
+      {/* One transform owner per view, so no animation overwrites another: the outer view owns
+          Settle (a layout animation) and remounts per pose and action; Breathe owns the next one;
+          each rig part owns its own. */}
       <Animated.View key={`${pose}-${action ?? ''}-${replayKey ?? ''}`} entering={settle} style={{ width: w, height: h }}>
-        <ActionLayer action={action} reduced={reduced} w={w} h={h}>
-          <BreatheLayer on={idle} w={w} h={h}>
-            <Image source={art.source} style={{ width: w, height: h }} contentFit="contain" accessible={false} />
-            {pose === 'calm' ? <Blink on={idle} w={w} h={h} /> : null}
-            {art.props && showProps ? (
-              // Opacity only, so it never competes with a transform; props move with the body.
-              <Animated.View entering={propsIn} style={{ position: 'absolute', left: 0, top: 0 }}>
-                <Image source={art.props} style={{ width: w, height: h }} contentFit="contain" accessible={false} />
-              </Animated.View>
-            ) : null}
-          </BreatheLayer>
-        </ActionLayer>
+        <BreatheLayer on={idle} w={w} h={h}>
+          {action && RIGGED[action] === pose ? (
+            <Rig action={action} reduced={reduced} blink={pose === 'calm' && idle} w={w} h={h} />
+          ) : (
+            <>
+              <Image source={art.source} style={{ width: w, height: h }} contentFit="contain" accessible={false} />
+              {pose === 'calm' ? <Blink on={idle} w={w} h={h} /> : null}
+            </>
+          )}
+          {art.props && showProps ? (
+            // Opacity only, so it never competes with a transform; props move with the body.
+            <Animated.View entering={propsIn} style={{ position: 'absolute', left: 0, top: 0 }}>
+              <Image source={art.props} style={{ width: w, height: h }} contentFit="contain" accessible={false} />
+            </Animated.View>
+          ) : null}
+        </BreatheLayer>
       </Animated.View>
     </View>
   );
@@ -174,38 +204,88 @@ function BreatheLayer({ on, w, h, children }: { on: boolean; w: number; h: numbe
   return <Animated.View style={[{ width: w, height: h, transformOrigin: 'bottom' }, style]}>{children}</Animated.View>;
 }
 
-/** Plays once on mount. Slump stays down; Nod and Wave return to rest. */
-function ActionLayer({ action, reduced, w, h, children }: { action: MascotAction | null; reduced: boolean; w: number; h: number; children: React.ReactNode }) {
-  const dip = useSharedValue(0); // fraction of height pushed down
-  const squash = useSharedValue(1);
-  const tilt = useSharedValue(0); // degrees
+/**
+ * Plays one action on the rig, once, on mount. Nod, Shrug and Wave return to rest; Slump stays down.
+ * Values are in canvas pixels and scaled to the rendered size.
+ */
+function Rig({ action, reduced, blink, w, h }: { action: MascotAction; reduced: boolean; blink: boolean; w: number; h: number }) {
+  const k = w / ART.calm.w; // every rigged pose shares the 648 px canvas
+  const headY = useSharedValue(0);
+  const headSquash = useSharedValue(1);
+  const lift = useSharedValue(0);
+  const swing = useSharedValue(0); // degrees
+  const sag = useSharedValue(1);
   useEffect(() => {
-    if (!action) return;
     const ease = Easing.inOut(Easing.quad);
+    const go = (to: number, ms = 180) => withTiming(to, { duration: ms, easing: ease });
+    const start = duration.base; // let Settle land first
     if (action === 'slump') {
       if (reduced) {
-        dip.value = 0.035;
-        squash.value = 0.95;
+        headY.value = 14;
+        sag.value = 0.97;
         return;
       }
-      dip.value = withDelay(duration.base, withTiming(0.035, { duration: 520, easing: Easing.out(Easing.cubic) }));
-      squash.value = withDelay(duration.base, withTiming(0.95, { duration: 520, easing: Easing.out(Easing.cubic) }));
+      const drop = { duration: 560, easing: Easing.out(Easing.cubic) };
+      headY.value = withDelay(start, withTiming(14, drop));
+      sag.value = withDelay(start, withTiming(0.97, drop));
       return;
     }
     if (reduced) return;
     if (action === 'nod') {
-      const bob = (to: number) => withTiming(to, { duration: 170, easing: ease });
-      dip.value = withDelay(duration.base, withSequence(bob(0.03), bob(0), bob(0.03), bob(0)));
-      return;
+      headY.value = withDelay(start, withSequence(go(16), go(0), go(16), go(0)));
+      headSquash.value = withDelay(start, withSequence(go(0.95), go(1), go(0.95), go(1)));
+    } else if (action === 'shrug') {
+      const up = (to: number) => withDelay(start, withSequence(go(to, 220), withDelay(320, go(0, 260))));
+      lift.value = up(-10);
+      swing.value = up(7);
+      headY.value = up(8);
+    } else {
+      swing.value = withDelay(start, withSequence(go(10), go(-10), go(10), go(-10), go(6), go(0)));
     }
-    // wave: sway side to side around the feet, three times, then settle upright
-    const sway = (to: number) => withTiming(to, { duration: 200, easing: ease });
-    tilt.value = withDelay(duration.base, withSequence(sway(6), sway(-6), sway(6), sway(-6), sway(4), sway(0)));
-  }, [action, reduced, dip, squash, tilt]);
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: dip.value * h }, { scaleY: squash.value }, { rotate: `${tilt.value}deg` }],
-  }));
-  return <Animated.View style={[{ width: w, height: h, transformOrigin: 'bottom' }, style]}>{children}</Animated.View>;
+  }, [action, reduced, headY, headSquash, lift, swing, sag]);
+
+  const headStyle = useAnimatedStyle(() => ({ transform: [{ translateY: headY.value * k }, { scaleY: headSquash.value }] }));
+  const armLStyle = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value * k }, { rotate: `${swing.value}deg` }] }));
+  const armRStyle = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value * k }, { rotate: `${-swing.value}deg` }] }));
+  const waveStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${swing.value}deg` }] }));
+  const sagStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: sag.value }] }));
+
+  const part = (src: number, style?: object, pivot?: readonly number[], extra?: React.ReactNode) => (
+    <Animated.View
+      style={[
+        { position: 'absolute', left: 0, top: 0, width: w, height: h },
+        pivot ? { transformOrigin: [pivot[0] * k, pivot[1] * k, 0] } : null,
+        style,
+      ]}>
+      <Image source={src} style={{ width: w, height: h }} contentFit="contain" accessible={false} />
+      {extra}
+    </Animated.View>
+  );
+
+  if (action === 'wave') {
+    return (
+      <View style={{ width: w, height: h }}>
+        {part(RIG.pleased.base)}
+        {part(RIG.pleased.arm.src, waveStyle, RIG.pleased.arm.pivot)}
+      </View>
+    );
+  }
+  if (action === 'slump') {
+    return (
+      <Animated.View style={[{ width: w, height: h, transformOrigin: 'bottom' }, sagStyle]}>
+        {part(RIG.apologetic.base)}
+        {part(RIG.apologetic.head.src, headStyle, RIG.apologetic.head.pivot)}
+      </Animated.View>
+    );
+  }
+  return (
+    <View style={{ width: w, height: h }}>
+      {part(RIG.calm.base)}
+      {part(RIG.calm.head.src, headStyle, RIG.calm.head.pivot, <Blink on={blink} w={w} h={h} />)}
+      {part(RIG.calm.armL.src, armLStyle, RIG.calm.armL.pivot)}
+      {part(RIG.calm.armR.src, armRStyle, RIG.calm.armR.pivot)}
+    </View>
+  );
 }
 
 /** Calm's blink: lids fade in for a moment every few seconds. Opacity only, on its own view. */

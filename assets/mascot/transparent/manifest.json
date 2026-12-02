@@ -110,15 +110,14 @@
     "implemented": {
       "Settle": "pose change fades in with a small drop; props follow a beat later",
       "Breathe": "1.5% vertical scale from the feet, idle poses only; off with reduced motion",
-      "Blink": "eyelids drawn over Calm's eyes (skin-coloured ellipse + closed-eye line) every ~4.2 s; idle only",
-      "Nod": "motion stand-in: double dip of the pose",
-      "Slump": "motion stand-in: sinks 3.5% and squashes 5%, stays; reduced motion shows the end state",
-      "Wave": "motion stand-in: side-to-side sway around the feet on Pleased"
+      "Blink": "eyelids drawn over Calm's eyes every ~4.2 s; idle only; moves with the head during Nod",
+      "Nod": "rig: Calm's head dips 16 px and squashes 5%, twice",
+      "Shrug": "rig: Calm's arms lift 10 px and swing out 7 degrees from the shoulders while the head sinks 8 px, then return",
+      "Wave": "rig: Pleased's raised arm swings +/-10 degrees from the shoulder, three times",
+      "Slump": "rig: Apologetic's head drops 14 px and the body sags 3%, and stays; reduced motion shows the end state"
     },
     "missing": [
-      "Shrug (no artwork)",
-      "Point with a neutral face (only Patient points)",
-      "Real Wave / Nod / Slump artwork (current versions are motion stand-ins)"
+      "Point with a neutral face (only the Patient artwork points)"
     ]
   },
   "rendering": "Drawn at most 2x the PNG pixel size; at 4x resolution that cap is never reached at the sizes the app uses, so poses and the main illustration both fill their box.",
@@ -133,7 +132,22 @@
     "welcome": "first step: Pleased + Wave once",
     "inviteSheet": "code created: Calm + Nod once",
     "settings": "CSV export ready: Calm + Nod once",
-    "askVitaliq": "Working while answering, then Calm; no idle motion (the screen also lists findings)",
+    "askVitaliq": "Working while answering, then Calm; Shrug once when the coach cannot answer; no idle motion (the screen also lists findings)",
     "neverAnimated": "findings, alerts, evidence, deletion and subscription screens have no mascot"
+  },
+  "rig": {
+    "folder": "../parts",
+    "canvas": [
+      648,
+      631
+    ],
+    "note": "Parts share the pose canvas and stack back into the original. base = the parts that do not move, with areas a moving part covered refilled in body colour. Pivots in canvas px.",
+    "parts": {
+      "calm-head": "pivot 325,352",
+      "calm-armL": "pivot 200,365",
+      "calm-armR": "pivot 452,365",
+      "pleased-arm": "pivot 505,330",
+      "apologetic-head": "pivot 300,316"
+    }
   }
 }
