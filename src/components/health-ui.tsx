@@ -259,9 +259,7 @@ export function InterpretationCard({ item: i, compact = false }: { item: Interpr
       <FindingDetailsSheet
         visible={detailsOpen}
         onClose={() => setDetailsOpen(false)}
-        title={i.title}
-        comparison={i.comparison}
-        persistence={i.persistenceText}
+        item={i}
       />
       {expanded ? (
         <>
@@ -286,7 +284,7 @@ export function InterpretationCard({ item: i, compact = false }: { item: Interpr
               onPress={() => router.navigate(evidenceHref(i.referenceIds))}
               style={{ minHeight: 44, justifyContent: 'center' }}>
               <AppText variant="captionStrong" color={colors.link}>
-                Read the research: {i.referenceIds.map(citation).join(', ')}
+                {`Research · ${i.referenceIds.length} ${i.referenceIds.length === 1 ? 'study' : 'studies'}`}
               </AppText>
             </Pressable>
           ) : null}

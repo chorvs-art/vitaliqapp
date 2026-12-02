@@ -1,6 +1,6 @@
 import { ChevronDown, Pencil, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ProfileForm } from '@/components/profile-form';
@@ -150,7 +150,7 @@ function ProfileSheet({ visible, profile, onClose }: { visible: boolean; profile
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable aria-label="Close" onPress={close} style={{ flex: 1, backgroundColor: colors.scrim }} />
         <View
           style={{

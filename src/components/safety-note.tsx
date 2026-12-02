@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { BookOpen, ChevronRight } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
@@ -34,12 +35,17 @@ export function SafetyNote({ variant = 'short' }: { variant?: 'short' | 'long' }
         onPress={() => router.navigate('/evidence')}
         style={({ pressed }) => ({
           minHeight: 44,
-          justifyContent: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          gap: 6,
           opacity: pressed ? 0.6 : 1,
         })}>
-        <AppText variant="captionStrong" color={colors.ink}>
+        <BookOpen size={16} color={colors.link} strokeWidth={2} />
+        <AppText variant="captionStrong" color={colors.link}>
           What this is based on
         </AppText>
+        <ChevronRight size={16} color={colors.link} strokeWidth={2} />
       </Pressable>
     </View>
   );

@@ -42,6 +42,20 @@ export const COACH_SUGGESTIONS = [
   'How much can I trust this?',
 ] as const;
 
+/**
+ * The suggestions this report can actually answer: "happened before" only when a finding
+ * repeated, comparison and meaning only when there is something to compare or explain.
+ */
+export function suggestionsFor(r: InterpretationReport | null): string[] {
+  const [changed, baseline, repeated, meaning, limitations] = COACH_SUGGESTIONS;
+  if (!r) return [changed, limitations];
+  const ok = r.items.filter((i) => i.status === 'ok');
+  const findings = ok.filter((i) => i.kind === 'deviation' || i.kind === 'co_occurrence');
+  if (!findings.length) return ok.some((i) => i.kind === 'baseline_status') ? [changed, baseline, limitations] : [changed, limitations];
+  const didRepeat = findings.some((i) => i.derivedFrom.persistence?.classification === 'repeated');
+  return [changed, baseline, ...(didRepeat ? [repeated] : []), meaning, limitations];
+}
+
 /** Ordered: the first rule that matches wins. */
 const RULES: { category: Exclude<CoachCategory, 'unsupported'>; pattern: RegExp }[] = [
   { category: 'limitations', pattern: /\b(limit\w*|uncertain\w*|reliab\w*|accura\w*|trust|caveat\w*|confiden\w*|caution)\b/i },

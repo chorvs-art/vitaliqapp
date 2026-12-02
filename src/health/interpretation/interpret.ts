@@ -77,7 +77,7 @@ export function valueText(basis: MeasurementBasis, v: number, bare = false): str
 }
 
 /** "8 bpm higher" or "20 ms lower": the size of a gap, in words. */
-function gapText(basis: MeasurementBasis, d: number): string {
+export function gapText(basis: MeasurementBasis, d: number): string {
   const a = Math.abs(d);
   const size = basis === 'skin_temp_delta_c' ? `${a.toFixed(2)} °C` : valueText(basis, a);
   return `${size} ${d > 0 ? 'higher' : 'lower'}`;

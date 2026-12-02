@@ -4,7 +4,7 @@
  * in Node via `node scripts/test-integration.mjs` without any native module.
  */
 import { ASK_FALLBACK, ASK_REPLIES, TODAY_METRICS } from '../data/sample';
-import { answerQuestion, classifyQuestion, COACH_SUGGESTIONS, type CoachContext } from './coach';
+import { answerQuestion, classifyQuestion, COACH_SUGGESTIONS, suggestionsFor, type CoachContext } from './coach';
 import { metricRows, livePhaseMessage, experienceLabel } from './dashboard';
 import { evidenceHref, referencesFor, resolveReferenceIds } from './evidence';
 import type { HealthConnectStatus } from './health-connect.types';
@@ -366,6 +366,9 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
       const thin = await runLivePipeline(fakeDeps({ readings: live([...Array(11).fill(null), ...RHR_BASELINE.slice(0, 10), 55, 56, 80]) }).deps);
       const b = answerQuestion('How does this compare with my personal baseline?', coachCtx('phone', thin.interpretation));
       check(/need more days of readings/.test(b.text) && /10 of the 14 days we need/.test(b.text), b.text);
+      check(!suggestionsFor(stable.interpretation).includes(COACH_SUGGESTIONS[2]), 'repeat chip shown with no findings');
+      check(suggestionsFor(null).join() === [COACH_SUGGESTIONS[0], COACH_SUGGESTIONS[4]].join(), 'chips without a report');
+      check(suggestionsFor(deviceReport()).includes(COACH_SUGGESTIONS[3]), 'meaning chip missing with findings');
       return 'no-findings and insufficient-baseline answers';
     },
   },

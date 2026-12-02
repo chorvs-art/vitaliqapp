@@ -2,7 +2,6 @@ import { ArrowUp } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   TextInput,
@@ -14,8 +13,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildAiContext } from '@/ai/ai-context';
 import { askAi, useAiEnabled, useAiSections } from '@/ai/use-ai';
-import { AiSummary } from '@/components/ai-section';
+import { AiSuggestions, AiSummary } from '@/components/ai-section';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
+import { heroMascot } from '@/components/overview-model';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { Mascot } from '@/components/ui/mascot';
@@ -23,7 +23,7 @@ import { SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { askCoachAI } from '@/api/coach';
-import { answerQuestion, COACH_SUGGESTIONS } from '@/health/coach';
+import { answerQuestion, suggestionsFor } from '@/health/coach';
 import { checkText } from '@/health/interpretation/safety';
 import { activeInterpretation } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
@@ -64,6 +64,8 @@ function Coach() {
   const [messages, setMessages] = useState<Message[]>([]);
   /** The last answer was one the coach could not give: the mascot shrugs once. */
   const [cantHelp, setCantHelp] = useState(false);
+  // Same mood as the Health hero, so the character does not reset when the screen opens.
+  const mood = heroMascot(active);
 
   const replyFor = (question: string) =>
     answerQuestion(question, {
@@ -109,8 +111,9 @@ function Coach() {
   };
 
   return (
+    // Android is edge-to-edge, so the window no longer resizes: both platforms need padding.
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top }}>
       <ScrollView
         ref={scroll}
@@ -120,13 +123,26 @@ function Coach() {
         contentContainerStyle={{ paddingBottom: space.lg }}>
         <SubScreenHeader
           title="Insights"
-          subtitle="Explanations of your analysed results, worked out on this phone."
+          subtitle={
+            rigAiEnabled
+              ? 'Findings worked out on this phone. Summary and options written by Gemini.'
+              : 'Explanations of your analysed results, worked out on this phone.'
+          }
         />
         <SourceBanner mode={mode} />
 
         {!interpretation ? <LiveStatusCard live={active.live} /> : null}
-        {interpretation ? <InterpretationList items={interpretation.items} /> : null}
+        {interpretation ? (
+          <View style={{ marginTop: space.section }}>
+            <View style={{ paddingHorizontal: PAGE_X }}>
+              <SectionLabel>Findings</SectionLabel>
+            </View>
+            <InterpretationList items={interpretation.items} compact />
+          </View>
+        ) : null}
+        {/* The findings first, then the summary of them and what to try. */}
         <AiSummary sections={aiSections} />
+        <AiSuggestions sections={aiSections} />
 
         <View
           style={{
@@ -134,14 +150,14 @@ function Coach() {
             marginTop: space.section,
             gap: space.sm,
           }}>
-          {/* Working while an answer is prepared, then Calm. No idle Breathe or Blink: this screen
-              also lists findings, which are never animated. */}
+          {/* Working while an answer is prepared, otherwise the Health mood. No idle Breathe or
+              Blink: this screen also lists findings, which are never animated. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <Mascot
               size={56}
-              pose={thinking ? 'working' : 'calm'}
-              action={!thinking && cantHelp ? 'shrug' : null}
-              replayKey={messages.length}
+              pose={thinking ? 'working' : mood.pose}
+              action={thinking ? null : cantHelp ? 'shrug' : mood.action}
+              replayKey={`${mood.replayKey ?? ''}:${messages.length}`}
               breathe={false}
             />
             <View style={{ flex: 1 }}>
@@ -149,7 +165,7 @@ function Coach() {
             </View>
           </View>
           <View style={{ alignItems: 'flex-start', marginTop: space.xs }}>
-            {COACH_SUGGESTIONS.map((q) => (
+            {suggestionsFor(interpretation).map((q) => (
               <Pressable
                 key={q}
                 role="button"
