@@ -239,9 +239,39 @@
     inset-block-start: 3%;
     inset-inline-start: 50%;
     inline-size: 12%;
-    block-size: auto;
     translate: -50% 0;
+    transform-origin: 50% 100%;
     pointer-events: none;
+  }
+
+  .mascot img { display: block; inline-size: 100%; block-size: auto; }
+  /* Props sit on the same canvas as the pose, so they overlay it exactly. */
+  .mascot img + img { position: absolute; inset: 0; }
+
+  /* Replayed whenever the face's data changes: a small drop in, then the pose's own gesture.
+     `translate` and `transform` are separate properties, so the two never fight. */
+  .mascot.play { animation: settle 320ms ease-out both; }
+  .mascot.play[data-action="nod"] { animation: settle 320ms ease-out both, nod 700ms ease-in-out 320ms; }
+  .mascot.play[data-action="wave"] { animation: settle 320ms ease-out both, wave 900ms ease-in-out 320ms; }
+
+  @keyframes settle {
+    from { opacity: 0; translate: -50% -12%; }
+    to { opacity: 1; translate: -50% 0; }
+  }
+
+  @keyframes nod {
+    0%, 50%, 100% { transform: none; }
+    25%, 75% { transform: translateY(6%) scaleY(0.95); }
+  }
+
+  @keyframes wave {
+    0%, 100% { transform: rotate(0deg); }
+    20%, 60% { transform: rotate(-8deg); }
+    40%, 80% { transform: rotate(8deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mascot.play { animation: none; }
   }
 </style>
 </head>
@@ -250,7 +280,10 @@
 <div class="device">
   <div class="band">
     <div class="screen" id="screen" data-asleep="false">
-      <img class="mascot" id="mascot" src="/mascot/calm.png" alt="">
+      <div class="mascot" id="mascot" aria-hidden="true">
+        <img id="mascot-body" src="/mascot/calm.png" alt="">
+        <img id="mascot-props" src="/mascot/props/calm.png" alt="">
+      </div>
       <div class="inner">
         <div class="chrome">
           <span class="title" id="face-title">Today</span>
@@ -291,6 +324,8 @@ const el = {
   battery: document.getElementById('battery'),
   revision: document.getElementById('revision'),
   mascot: document.getElementById('mascot'),
+  mascotBody: document.getElementById('mascot-body'),
+  mascotProps: document.getElementById('mascot-props'),
 };
 
 const NAMES = {
@@ -505,25 +540,70 @@ function drawNav() {
   }));
 }
 
-/** The watch's own data state, never what the readings say: off the wrist first, then
-    whether it has a phone to talk to, then whether it is mid-sync. */
-function drawMascot(status, face) {
-  let pose = 'calm';
-  if (!face.worn) pose = 'apologetic';
-  else if (status.pairedPhones.length === 0) pose = 'patient';
-  else if (status.syncing) pose = 'working';
-  // Polled every second; only swap the image when the pose actually changes.
+/* Which mascot each face shows, from what that face shows. The same table as the app's
+   src/watch/face-mascot.ts; change both together. Data state wins over any reading, and a
+   reading never makes it apologetic: that pose is for things that went wrong. */
+function faceMascot(id, status, face) {
+  if (!face.worn) return { pose: 'resting', action: null, key: 'not-worn' };
+  if (status.pairedPhones.length > 0 && status.syncing) return { pose: 'working', action: null, key: 'syncing' };
+
+  const flagged = new Set(face.moved.filter((m) => m.flagged).map((m) => m.metric));
+  const any = (...metrics) => metrics.some((m) => flagged.has(m));
+  const calm = (key) => ({ pose: 'calm', action: 'nod', key });
+  const attentive = (key) => ({ pose: 'attentive', action: null, key });
+  const t = face.today;
+
+  switch (id) {
+    case 'today':
+    case 'pattern':
+      return flagged.size ? attentive(`${id}:${flagged.size}`) : calm(`${id}:0`);
+    case 'sleep': {
+      const key = `sleep:${Math.round(t.sleepSession)}`;
+      return any('sleepSession') ? attentive(key) : { pose: 'resting', action: null, key };
+    }
+    case 'heart': {
+      // The live rate moves every second; settle again per 5 bpm, not per beat.
+      const key = `heart:${Math.round((face.liveHeartRate ?? 0) / 5)}:${Math.round(t.restingHeartRate)}:${Math.round(t.hrvRmssd)}`;
+      return any('restingHeartRate', 'hrvRmssd') ? attentive(key) : calm(key);
+    }
+    case 'body': {
+      const key = `body:${t.respiratoryRate.toFixed(1)}:${t.skinTemperature.toFixed(2)}`;
+      return any('respiratoryRate', 'skinTemperature') ? attentive(key) : calm(key);
+    }
+    case 'activity': {
+      const steps = face.stepsSoFar;
+      if (steps === null || steps === undefined) return { pose: 'patient', action: null, key: 'activity:none' };
+      const key = `activity:${Math.floor(steps / 1000)}`;
+      return steps >= STEP_GOAL ? { pose: 'pleased', action: 'wave', key } : calm(key);
+    }
+    default:
+      return calm(id);
+  }
+}
+
+/** Polled every second: only touch the image when the pose or the data behind it changed. */
+function drawMascot(id, status, face) {
+  const { pose, action, key } = faceMascot(id, status, face);
+  const signature = `${pose}|${key}`;
+  if (el.mascot.dataset.signature === signature) return;
+  el.mascot.dataset.signature = signature;
   if (el.mascot.dataset.pose !== pose) {
     el.mascot.dataset.pose = pose;
-    el.mascot.src = `/mascot/${pose}.png`;
+    el.mascotBody.src = `/mascot/${pose}.png`;
+    el.mascotProps.src = `/mascot/props/${pose}.png`;
   }
+  el.mascot.dataset.action = action ?? '';
+  // Restart the animation: drop the class, force a reflow, add it back.
+  el.mascot.classList.remove('play');
+  void el.mascot.offsetWidth;
+  el.mascot.classList.add('play');
 }
 
 function draw() {
   if (!latest) return;
   const { status, face } = latest;
   const definition = FACES[index];
-  drawMascot(status, face);
+  drawMascot(definition.id, status, face);
 
   el.title.textContent = definition.title;
   el.clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });

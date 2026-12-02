@@ -96,7 +96,7 @@
     ]
   },
   "appStates": {
-    "note": "mascotPose()/mascotAction() in src/components/overview-model.ts. Data state only; never a reaction to what the readings say.",
+    "note": "mascotPose()/mascotAction() in src/components/overview-model.ts. Data state only; never a reaction to what the readings say. Exception: the watch faces (src/watch/face-mascot.ts, mirrored in simulator watch.html), where each face reacts to its own data: attentive when its readings left the range, pleased + Wave at the step goal, resting on Sleep; never apologetic for a reading.",
     "calm": "default: readings ready, engine demo, sample (Blink + Breathe when idle)",
     "resting": "idle (nothing read yet) and no data",
     "working": "loading, still learning the baseline, and Ask VitaliQ while answering",
@@ -133,6 +133,7 @@
     "inviteSheet": "code created: Calm + Nod once",
     "settings": "CSV export ready: Calm + Nod once",
     "askVitaliq": "Working while answering, then Calm; Shrug once when the coach cannot answer; no idle motion (the screen also lists findings)",
+    "watch": "inside the glass on all six faces, one pose per face from that face's data, settling again on every change",
     "neverAnimated": "findings, alerts, evidence, deletion and subscription screens have no mascot"
   },
   "rig": {

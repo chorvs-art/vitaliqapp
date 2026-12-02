@@ -20,7 +20,8 @@ import { duration, travel } from '@/constants/motion';
 /**
  * The VitaliQ mascot, drawn from the approved artwork in `assets/mascot/transparent/` (see its
  * manifest.json). The seven labelled poses plus `main`, the welcome illustration. Poses follow
- * data state only, never what the readings say (see `mascotPose` / `mascotAction`).
+ * data state only, never what the readings say (see `mascotPose` / `mascotAction`). The one
+ * exception is the watch faces, where each face reacts to its own numbers (`faceMascot`).
  *
  * Motion, all built on the existing art:
  * - Settle: every pose change fades in with a small drop; props follow a beat later.

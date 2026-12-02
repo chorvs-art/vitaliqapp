@@ -105,6 +105,13 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404)
         return FileResponse(MASCOT / f"mascot-{pose}.png", media_type="image/png")
 
+    @app.get("/mascot/props/{pose}.png", include_in_schema=False)
+    def mascot_props(pose: str) -> FileResponse:
+        # The marks that tell poses apart at watch size: Attentive's "!", Resting's "zzz", etc.
+        if pose not in MASCOT_POSES:
+            raise HTTPException(status_code=404)
+        return FileResponse(MASCOT / "props" / f"mascot-{pose}-props.png", media_type="image/png")
+
     @app.get("/watch/v1/state", tags=["watch"])
     def watch_state(request: Request) -> dict[str, Any]:
         """What the watch draws on its own screen. No token: this is the device's own display."""
