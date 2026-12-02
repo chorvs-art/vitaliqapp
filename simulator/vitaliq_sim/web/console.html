@@ -45,7 +45,7 @@
      device and its traffic on the right. */
   main {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr) 21rem;
+    grid-template-columns: 20rem minmax(0, 1fr) 21rem;
     gap: var(--gap-4);
     padding: var(--gap-4) var(--gap-5) var(--gap-6);
     align-items: start;
@@ -87,6 +87,12 @@
 
   .take-name { font-weight: 600; }
 
+  .take-when {
+    display: block;
+    color: var(--text-faint);
+    font-size: var(--size-fine);
+  }
+
   .take-touches {
     display: block;
     color: var(--text-faint);
@@ -99,6 +105,33 @@
     color: var(--text-dim);
     font-size: var(--size-label);
     line-height: 1.6;
+  }
+
+  /* The line to say for the demo step on the band, and the words it introduces. */
+  .script {
+    display: grid;
+    gap: var(--gap-2);
+    padding: var(--gap-3) var(--gap-4);
+    border-block-start: var(--hair) solid var(--edge);
+  }
+
+  .script .say { margin: 0; line-height: 1.5; }
+
+  .terms { display: grid; gap: var(--gap-2); margin: 0; }
+  .terms dt { color: var(--signal); font-size: var(--size-label); font-weight: 600; }
+  .terms dd { margin: 0; color: var(--text-dim); font-size: var(--size-label); line-height: 1.5; }
+
+  .script .expect { padding: 0; border: 0; }
+
+  .raw { border-block-start: var(--hair) solid var(--edge); }
+  .raw summary {
+    min-block-size: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--gap-4);
+    color: var(--text-dim);
+    font-size: var(--size-label);
+    cursor: pointer;
   }
 
   .push-row {
@@ -256,6 +289,7 @@
     <b id="addresses" class="fine">checking</b>
   </div>
 
+  <a class="btn" href="/demo" target="_blank" rel="noopener">Open demo flow</a>
   <a class="btn" href="/watch" target="_blank" rel="noopener">Open watch screen</a>
 </header>
 
@@ -264,11 +298,20 @@
   <!-- Left: which take is playing. -->
   <section class="panel" aria-labelledby="takes-head">
     <div class="panel-head">
-      <h2 id="takes-head">Take</h2>
-      <span class="panel-note">6 defined</span>
+      <h2 id="takes-head">Take: demo flow</h2>
+      <a class="panel-note" href="/demo" target="_blank" rel="noopener">projector view</a>
     </div>
-    <div class="takes" id="takes" role="group" aria-labelledby="takes-head"></div>
-    <p class="expect" id="expect"></p>
+    <div class="takes" id="steps" role="group" aria-labelledby="takes-head"></div>
+    <div class="script">
+      <span class="label">Say</span>
+      <p class="say" id="script-say" aria-live="polite">Pick step 1. Each step plays on the watch, and the phone collects it.</p>
+      <dl class="terms" id="script-terms"></dl>
+      <p class="expect" id="expect"></p>
+    </div>
+    <details class="raw">
+      <summary>All six takes, outside the flow</summary>
+      <div class="takes" id="takes" role="group" aria-label="All six takes"></div>
+    </details>
     <div class="push-row">
       <button class="btn btn-signal" id="push">Push to watch</button>
       <button class="btn" id="release">Release held values</button>
@@ -340,6 +383,9 @@ const el = {
   linkState: document.getElementById('link-state'),
   addresses: document.getElementById('addresses'),
   takes: document.getElementById('takes'),
+  steps: document.getElementById('steps'),
+  scriptSay: document.getElementById('script-say'),
+  scriptTerms: document.getElementById('script-terms'),
   expect: document.getElementById('expect'),
   push: document.getElementById('push'),
   release: document.getElementById('release'),
@@ -377,6 +423,10 @@ const UNITS = {
 };
 
 let scenarios = [];
+/** Demo flow: the steps in order, their short scripts and the key terms. */
+let flow = { steps: [], terms: {} };
+/** What the take lists were last drawn for, so a poll does not rebuild them under the pointer or focus. */
+let drawnFor = '';
 /** Sliders the operator is dragging right now, which a poll must not overwrite. */
 const dragging = new Set();
 
@@ -390,12 +440,19 @@ async function api(path, body) {
 
 /* ---------------------------------------------------------------- scenarios */
 
-function drawTakes(activeId) {
+function drawTakes(activeId, stepId) {
+  const key = `${stepId ?? "-"}|${activeId}`;
+  if (key === drawnFor) return;
+  drawnFor = key;
+  drawSteps(stepId);
+  drawScript(activeId, stepId);
+
   el.takes.replaceChildren(...scenarios.map((s) => {
     const button = document.createElement('button');
     button.className = 'take';
     button.type = 'button';
-    button.setAttribute('aria-pressed', String(s.id === activeId));
+    // Inside the flow, the step is what is pressed; a raw take is pressed only outside it.
+    button.setAttribute('aria-pressed', String(!stepId && s.id === activeId));
     button.dataset.id = s.id;
 
     const name = document.createElement('span');
@@ -412,9 +469,54 @@ function drawTakes(activeId) {
     button.addEventListener('click', () => api('/console/v1/scenario', { id: s.id }).then(render));
     return button;
   }));
+}
 
-  const active = scenarios.find((s) => s.id === activeId);
-  el.expect.textContent = active ? `The app should report: ${active.expect}` : '';
+function drawSteps(stepId) {
+  el.steps.replaceChildren(...flow.steps.map((c, i) => {
+    const button = document.createElement('button');
+    button.className = 'take';
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(c.id === stepId));
+
+    const when = document.createElement('span');
+    when.className = 'take-when';
+    when.textContent = c.optional ? `Step ${i + 1} - optional` : `Step ${i + 1}`;
+
+    const name = document.createElement('span');
+    name.className = 'take-name';
+    name.textContent = c.title;
+
+    const plays = document.createElement('span');
+    plays.className = 'take-touches';
+    plays.textContent = `plays ${c.take.label.toLowerCase()}${c.worn ? '' : ', off the wrist'}`;
+
+    button.append(when, name, plays);
+    button.addEventListener('click', () =>
+      api('/console/v1/demo/play', { id: c.id }).then((r) => render(r.state)));
+    return button;
+  }));
+}
+
+/** The short line and the key terms for what is on the watch now. */
+function drawScript(activeId, stepId) {
+  const step = flow.steps.find((c) => c.id === stepId);
+  const take = scenarios.find((s) => s.id === activeId);
+
+  el.scriptSay.textContent = step
+    ? step.short
+    : `Outside the flow: ${take ? take.label : activeId}. Pick a step to return to the demo flow.`;
+
+  el.scriptTerms.replaceChildren(...(step ? step.terms : []).flatMap((key) => {
+    const entry = flow.terms[key];
+    if (!entry) return [];
+    const term = document.createElement('dt');
+    term.textContent = entry.term;
+    const meaning = document.createElement('dd');
+    meaning.textContent = entry.meaning;
+    return [term, meaning];
+  }));
+
+  el.expect.textContent = take ? `The app should report: ${take.expect}` : '';
 }
 
 /* ----------------------------------------------------------------- channels */
@@ -603,7 +705,7 @@ function render(state) {
     el.phones.append(hint);
   }
 
-  drawTakes(state.scenarioId);
+  drawTakes(state.scenarioId, state.demoStep);
 
   // Rebuild only the channels the operator is not touching, so a drag is never yanked back.
   const existing = new Map([...el.channels.children].map((row) => [row.dataset.metric, row]));
@@ -690,8 +792,9 @@ function stop() {
 document.addEventListener('visibilitychange', () =>
   (document.visibilityState === 'visible' ? start() : stop()));
 
-const [, addresses] = await Promise.all([
+const [, , addresses] = await Promise.all([
   api('/console/v1/scenarios').then((r) => { scenarios = r.scenarios; }),
+  api('/console/v1/demo').then((r) => { flow = r; }),
   api('/addresses').catch(() => ({ addresses: [] })),
 ]);
 

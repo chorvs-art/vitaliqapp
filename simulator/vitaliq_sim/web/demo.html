@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo flow - VITALIQ</title>
+<link rel="stylesheet" href="/rig.css">
+<style>
+  /* Layout only. Every colour, font and dimension token is in rig.css.
+     Built for a projector: the step is the one dominant thing on screen,
+     the rail and the watch are context around it. */
+  body {
+    min-block-size: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-4) var(--gap-5);
+    padding: var(--gap-3) var(--gap-5);
+    border-block-end: var(--hair) solid var(--edge);
+    background: var(--panel);
+  }
+
+  .who { margin-inline-end: auto; }
+  .who h1 { font-size: var(--size-head); }
+  .who p { margin: 0; }
+
+  main {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr) minmax(18rem, 26rem);
+    gap: var(--gap-5);
+    padding: var(--gap-5);
+    align-items: start;
+  }
+
+  @media (width < 1200px) {
+    main { grid-template-columns: 13rem minmax(0, 1fr); }
+    .side { grid-column: 1 / -1; }
+  }
+
+  @media (width < 760px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* --- the flow, down the left: numbered, because the order is the point --- */
+
+  .rail {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--gap-1);
+  }
+
+  .rail button {
+    display: grid;
+    inline-size: 100%;
+    min-block-size: 48px;
+    padding: var(--gap-2) var(--gap-3);
+    border: var(--hair) solid transparent;
+    border-radius: var(--r-control);
+    background: none;
+    text-align: start;
+    transition: background 160ms ease-out;
+  }
+
+  .rail button:hover { background: var(--panel-raised); }
+
+  .rail button[aria-current="step"] {
+    background: var(--panel-raised);
+    border-color: var(--signal);
+  }
+
+  .rail .take { color: var(--text-faint); font-size: var(--size-fine); }
+  .rail .when { color: var(--text-faint); font-size: var(--size-fine); }
+  .rail .name { font-weight: 600; }
+  .rail button[aria-current="step"] .name { color: var(--signal); }
+  .rail button[data-played="true"] .when::after { content: " · played"; }
+
+  /* --- the chapter --- */
+
+  .chapter {
+    display: grid;
+    gap: var(--gap-5);
+    max-inline-size: 60rem;
+    view-transition-name: chapter;
+  }
+
+  .chapter h2 {
+    font-family: var(--font-book);
+    font-size: var(--size-step-title);
+    font-weight: 600;
+    line-height: 1.15;
+  }
+
+  .situation {
+    margin: 0;
+    max-inline-size: 62ch;
+    font-family: var(--font-book);
+    font-size: var(--size-step);
+    line-height: 1.5;
+  }
+
+  /* Without and with, read as one comparison: a table, not two cards. */
+  .compare {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    margin: 0;
+    border-block: var(--hair) solid var(--edge);
+  }
+
+  .compare dt,
+  .compare dd {
+    margin: 0;
+    padding: var(--gap-3) 0;
+  }
+
+  .compare dt { color: var(--text-dim); font-size: var(--size-label); padding-block-start: calc(var(--gap-3) + 4px); }
+  .compare dd { font-family: var(--font-book); font-size: 1.125rem; }
+  .compare dt + dd ~ dt,
+  .compare dt + dd ~ dt + dd { border-block-start: var(--hair) solid var(--edge); }
+  .compare .gain { color: var(--settled); }
+
+  @media (width < 760px) {
+    .compare { grid-template-columns: minmax(0, 1fr); }
+    .compare dd { padding-block-start: 0; }
+  }
+
+  .phone h3,
+  .key h3,
+  .notes h3 { font-size: var(--size-label); color: var(--text-dim); font-weight: 600; margin-block-end: var(--gap-2); }
+
+  .steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--gap-2);
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--gap-3);
+  }
+
+  @media (width < 760px) {
+    .steps li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  }
+
+  .steps .where { font-weight: 600; color: var(--signal); }
+
+  /* Key terms: the words this chapter teaches, defined in one line each. */
+  .terms {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--gap-2) var(--gap-3);
+    margin: 0;
+  }
+
+  .terms dt { font-weight: 600; }
+  .terms dd { margin: 0; color: var(--text-dim); }
+
+  @media (width < 760px) {
+    .terms { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .terms dd { margin-block-end: var(--gap-2); }
+  }
+
+  .notes {
+    padding: var(--gap-4);
+    border: var(--hair) dashed var(--edge-bright);
+    border-radius: var(--r-panel);
+  }
+
+  .notes p { margin: 0 0 var(--gap-2); }
+  .notes .say { font-family: var(--font-book); font-size: 1.125rem; }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-3);
+  }
+
+  .controls .count { margin-inline-start: auto; }
+
+  /* --- the band, on the right --- */
+
+  .side { display: grid; gap: var(--gap-4); }
+
+  .side iframe {
+    inline-size: 100%;
+    /* Taller than square: the watch page puts its face tabs under the dial. */
+    aspect-ratio: 4 / 5;
+    border: 0;
+    border-radius: var(--r-panel);
+    background: var(--bay);
+  }
+
+  .live {
+    display: grid;
+    gap: var(--gap-2);
+    padding: var(--gap-4);
+  }
+
+  .live div { display: flex; justify-content: space-between; gap: var(--gap-3); }
+  .live b { font-variant-numeric: tabular-nums; font-weight: 600; text-align: end; }
+
+  .moved { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .moved li { font-size: var(--size-label); }
+
+  ::view-transition-old(chapter),
+  ::view-transition-new(chapter) { animation-duration: 220ms; animation-timing-function: ease-out; }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="who">
+    <h1>Demo flow</h1>
+    <p class="label">Each step plays one take on the band. The order matters: every step builds on the one before.</p>
+    <p class="fine" id="notice"></p>
+  </div>
+  <button class="btn" id="notes-toggle" type="button" aria-pressed="false" aria-controls="notes">Speaker notes</button>
+  <a class="btn" href="/console" target="_blank" rel="noopener" style="display:inline-grid;place-items:center;text-decoration:none">Open console</a>
+</header>
+
+<main>
+  <nav aria-label="Demo steps">
+    <ol class="rail" id="rail"></ol>
+  </nav>
+
+  <section class="chapter" id="chapter" aria-labelledby="chapter-title" tabindex="-1">
+    <div>
+      <p class="label" id="chapter-when"></p>
+      <h2 id="chapter-title">Loading the demo flow</h2>
+    </div>
+    <p class="situation" id="chapter-situation"></p>
+
+    <dl class="compare" id="compare">
+      <dt>Without VITALIQ</dt>
+      <dd id="chapter-without"></dd>
+      <dt>With VITALIQ</dt>
+      <dd class="gain" id="chapter-with"></dd>
+    </dl>
+
+    <div class="phone" id="phone">
+      <h3>On the phone</h3>
+      <ol class="steps" id="chapter-phone"></ol>
+    </div>
+
+    <div class="key" id="key">
+      <h3>Key terms</h3>
+      <dl class="terms" id="chapter-terms"></dl>
+    </div>
+
+    <div class="notes" id="notes" hidden>
+      <h3>Speaker notes</h3>
+      <p class="fine">Short version</p>
+      <p id="chapter-short"></p>
+      <p class="fine">Full version</p>
+      <p class="say" id="chapter-say"></p>
+      <p class="fine" id="chapter-expect"></p>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="prev" type="button">Previous step</button>
+      <button class="btn btn-signal" id="next" type="button">Play next step</button>
+      <button class="btn" id="replay" type="button">Play this step on the band</button>
+      <span class="fine count" id="count"></span>
+    </div>
+    <p class="fine">Keys: Right arrow or Page Down plays the next step, Left arrow or Page Up goes back, N shows speaker notes.</p>
+  </section>
+
+  <aside class="side" aria-label="The band right now">
+    <iframe src="/watch" title="The VITALIQ Band's own screen" loading="lazy"></iframe>
+    <div class="panel live">
+      <div><span class="label">Band is playing</span><b id="live-take">--</b></div>
+      <div><span class="label">On the wrist</span><b id="live-worn">--</b></div>
+      <div><span class="label">Revision</span><b id="live-revision">--</b></div>
+      <div><span class="label">Phone</span><b id="live-phone">--</b></div>
+      <span class="label">Outside the personal range today</span>
+      <ul class="moved" id="live-moved"></ul>
+    </div>
+  </aside>
+</main>
+
+<p class="visually-hidden" aria-live="polite" id="announce"></p>
+
+<script type="module">
+/* Demo flow. Plain DOM, no build step, like the console. Every value from the
+   server is written with textContent, never innerHTML. The page only picks a
+   step; the rig applies it to the watch, and the phone collects from the
+   watch as it always does. */
+
+const POLL_MS = 1500;
+const NOTES_KEY = 'vitaliq-demo-notes';
+
+/** Metric names as the app says them. */
+const NAMES = {
+  restingHeartRate: 'Resting heart rate',
+  hrvRmssd: 'Heart rate variability',
+  respiratoryRate: 'Respiratory rate',
+  skinTemperature: 'Skin temperature',
+  sleepSession: 'Sleep',
+  steps: 'Steps',
+};
+
+const $ = (id) => document.getElementById(id);
+
+let flow = null;
+/** Index into steps; steps.length means the closing screen. */
+let index = 0;
+const played = new Set();
+/** Plays not yet answered. While one is out, a poll must not pull the page back to the old chapter. */
+let inFlight = 0;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined
+    ? {}
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+  return res.json();
+}
+
+/* ------------------------------------------------------------------ chapter */
+
+function drawRail() {
+  $('rail').replaceChildren(...flow.steps.map((c, i) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    if (i === index) button.setAttribute('aria-current', 'step');
+    button.dataset.played = String(played.has(c.id));
+    const when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = c.optional ? `Step ${i + 1} · optional` : `Step ${i + 1}`;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = c.title;
+    const take = document.createElement('span');
+    take.className = 'take';
+    take.textContent = `plays ${c.take.label.toLowerCase()}${c.worn ? '' : ', off the wrist'}`;
+    button.append(when, name, take);
+    button.addEventListener('click', () => go(i));
+    item.append(button);
+    return item;
+  }));
+}
+
+function drawChapter() {
+  const total = flow.steps.length;
+  const closing = index >= total;
+  const c = closing ? null : flow.steps[index];
+
+  $('chapter-when').textContent = closing ? 'Close' : `Step ${index + 1} of ${total} · Take: ${c.take.label}${c.worn ? '' : ', off the wrist'}`;
+  $('chapter-title').textContent = closing ? 'What the demo showed' : c.title;
+  $('chapter-situation').textContent = closing ? flow.close : c.situation;
+  $('compare').hidden = closing;
+  $('phone').hidden = closing;
+  $('replay').hidden = closing;
+  $('key').hidden = closing || !c.terms.length;
+
+  if (!closing) {
+    $('chapter-without').textContent = c.without;
+    $('chapter-with').textContent = c.with;
+    $('chapter-phone').replaceChildren(...c.phone.map((step) => {
+      const item = document.createElement('li');
+      const where = document.createElement('span');
+      where.className = 'where';
+      where.textContent = step.where;
+      const see = document.createElement('span');
+      see.textContent = step.see;
+      item.append(where, see);
+      return item;
+    }));
+    $('chapter-terms').replaceChildren(...c.terms.flatMap((key) => {
+      const entry = flow.terms[key];
+      if (!entry) return [];
+      const term = document.createElement('dt');
+      term.textContent = entry.term;
+      const meaning = document.createElement('dd');
+      meaning.textContent = entry.meaning;
+      return [term, meaning];
+    }));
+    $('chapter-short').textContent = c.short;
+    $('chapter-say').textContent = c.say;
+    $('chapter-expect').textContent = `Band plays "${c.take.label}". The app should report: ${c.take.expect}`;
+  } else {
+    $('chapter-short').textContent = flow.close;
+    $('chapter-say').textContent = flow.close;
+    $('chapter-expect').textContent = 'Take questions with the band still on the last step.';
+  }
+
+  $('prev').disabled = index === 0;
+  $('next').disabled = closing;
+  $('next').textContent = index === total - 1 ? 'Close the demo' : 'Play next step';
+  $('count').textContent = closing ? `Close · ${total} steps` : `Step ${index + 1} of ${total}`;
+  drawRail();
+}
+
+/** The one animated moment on the page: the step changing. */
+function show(update) {
+  if (document.startViewTransition) document.startViewTransition(update);
+  else update();
+}
+
+async function play(chapter) {
+  inFlight += 1;
+  try {
+    const result = await api('/console/v1/demo/play', { id: chapter.id });
+    played.add(chapter.id);
+    drawRail();
+    drawLive(result.state);
+    $('announce').textContent = `${chapter.title}: playing on the band, revision ${result.state.status.revision}.`;
+  } catch {
+    $('announce').textContent = 'The rig did not answer. Check that python simulator/run.py is still running.';
+  } finally {
+    inFlight -= 1;
+  }
+}
+
+function go(next) {
+  const total = flow.steps.length;
+  index = Math.max(0, Math.min(total, next));
+  show(drawChapter);
+  if (index < total) void play(flow.steps[index]);
+}
+
+/* -------------------------------------------------------------------- live */
+
+function drawLive(state) {
+  const status = state.status;
+  const take = flow?.steps.find((c) => c.take.id === state.scenarioId)?.take;
+  $('live-take').textContent = take ? take.label : state.scenarioId;
+  $('live-worn').textContent = status.worn ? 'Worn' : status.charging ? 'On the charger' : 'Off the wrist';
+  $('live-revision').textContent = String(status.revision);
+  $('live-phone').textContent = status.pairedPhones.length === 0
+    ? 'Not paired'
+    : status.syncing ? 'Not collected yet' : 'Collected';
+
+  const moved = state.channels.filter((ch) => ch.flagged);
+  $('live-moved').replaceChildren(...(moved.length ? moved : [null]).map((ch) => {
+    const item = document.createElement('li');
+    if (!ch) {
+      item.className = 'state-settled';
+      item.textContent = 'Nothing. Every reading inside the range.';
+      return item;
+    }
+    item.className = 'state-moved';
+    item.textContent = `${NAMES[ch.metric] ?? ch.metric}: ${ch.value > ch.median ? 'above' : 'below'} the normal`;
+    return item;
+  }));
+}
+
+let timer = null;
+
+async function tick() {
+  try {
+    const [state, current] = await Promise.all([api('/console/v1/state'), api('/console/v1/demo')]);
+    drawLive(state);
+    // Another window (or a reload) moved the flow: follow it, so both screens agree.
+    const at = flow.steps.findIndex((c) => c.id === current.current);
+    if (!inFlight && at >= 0 && at !== index && index < flow.steps.length) {
+      index = at;
+      played.add(current.current);
+      drawChapter();
+    }
+  } catch {
+    $('live-phone').textContent = 'Rig unreachable';
+  }
+}
+
+function start() {
+  if (timer) return;
+  void tick();
+  timer = setInterval(tick, POLL_MS);
+}
+
+function stop() {
+  clearInterval(timer);
+  timer = null;
+}
+
+document.addEventListener('visibilitychange', () =>
+  (document.visibilityState === 'visible' ? start() : stop()));
+
+/* ----------------------------------------------------------------- controls */
+
+function setNotes(on) {
+  $('notes').hidden = !on;
+  $('notes-toggle').setAttribute('aria-pressed', String(on));
+  localStorage.setItem(NOTES_KEY, on ? '1' : '0');
+}
+
+$('notes-toggle').addEventListener('click', () => setNotes($('notes').hidden));
+$('prev').addEventListener('click', () => go(index - 1));
+$('next').addEventListener('click', () => go(index + 1));
+$('replay').addEventListener('click', () => {
+  if (index < flow.steps.length) void play(flow.steps[index]);
+});
+
+// Presentation clickers send Page Up and Page Down, so those work as well as the arrows.
+document.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
+  if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
+  else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
+  else if (event.key === 'n' || event.key === 'N') setNotes($('notes').hidden);
+});
+
+/* -------------------------------------------------------------------- start */
+
+flow = await api('/console/v1/demo');
+$('notice').textContent = flow.notice;
+
+const resumed = flow.steps.findIndex((c) => c.id === flow.current);
+index = resumed >= 0 ? resumed : 0;
+if (resumed >= 0) played.add(flow.current);
+setNotes(new URLSearchParams(location.search).has('notes') || localStorage.getItem(NOTES_KEY) === '1');
+drawChapter();
+start();
+</script>
+</body>
+</html>

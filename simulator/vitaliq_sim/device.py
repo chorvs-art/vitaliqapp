@@ -219,6 +219,20 @@ class WatchDevice:
             self._bump("console", "Readings written to the watch")
             return self.revision
 
+    def play_step(self, scenario_id: str, *, worn: bool, charging: bool, title: str) -> None:
+        """Set a demo step's take, wrist and charger at once, as one revision.
+
+        One bump rather than three, so the phone collects the step once and the link log
+        reads as one event the room can follow.
+        """
+        with self._lock:
+            chosen = scenario(scenario_id)
+            self.scenario_id = chosen.id
+            self.overrides.clear()
+            self.worn = worn
+            self.charging = charging
+            self._bump("console", f"Demo step: {title} ({chosen.label})")
+
     def reset(self) -> None:
         with self._lock:
             self.scenario_id = DEFAULT_SCENARIO_ID

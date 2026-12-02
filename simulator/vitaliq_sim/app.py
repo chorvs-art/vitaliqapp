@@ -1,6 +1,7 @@
-"""Assembles the simulator: one process, three surfaces.
+"""Assembles the simulator: one process, four surfaces.
 
     /console   operator panel          (changes the watch)
+    /demo      demo flow               (plays the takes in the order the features build)
     /watch     the watch's own screen  (shows what the watch holds)
     /link/v1   the phone's link        (collects what the watch holds)
 
@@ -19,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 
-from . import ai, console, link
+from . import ai, console, demo, link
 from .device import WatchDevice
 
 WEB = Path(__file__).parent / "web"
@@ -67,6 +68,9 @@ def create_app() -> FastAPI:
     )
     ai.load_env_file(Path(__file__).parent.parent / ".env")  # simulator/.env, gitignored
     app.state.watch = WatchDevice()
+    # The demo-flow step last played, shared by every open page. The rig starts on the
+    # ordinary week, which is what step 1 plays.
+    app.state.demo_step = demo.FLOW[0].id
 
     # The phone's bundle is served from a different origin, and on Expo web that means a
     # preflight. Open on purpose: this process only ever holds generated readings, and the
@@ -89,6 +93,15 @@ def create_app() -> FastAPI:
     @app.get("/console", include_in_schema=False)
     def console_page() -> FileResponse:
         return FileResponse(WEB / "console.html")
+
+    @app.get("/demo", include_in_schema=False)
+    def demo_page() -> FileResponse:
+        return FileResponse(WEB / "demo.html")
+
+    @app.get("/story", include_in_schema=False)
+    def story_redirect() -> RedirectResponse:
+        # The page's first name; kept so a bookmarked link still lands.
+        return RedirectResponse("/demo")
 
     @app.get("/watch", include_in_schema=False)
     def watch_page() -> FileResponse:

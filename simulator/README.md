@@ -54,6 +54,41 @@ That last row is the one worth rehearsing. It is the scenario that shows the app
 flagging everything: one bad night on one day does not meet the persistence rule, so the
 honest answer is silence.
 
+## Demo flow
+
+Open `http://<rig>:8900/demo` (the console's **Take** panel runs the same flow). It plays the
+six takes in the order the app's features build on each other, so the demo has a pattern
+instead of a random pick of scenarios:
+
+| Step | Take on the band | What the app shows |
+|---|---|---|
+| 1. Pair the band and set up | Ordinary week | Profile on the phone, pairing with one code |
+| 2. Learn the user's normal | Ordinary week | A personal 21-day baseline; nothing changed, nothing said |
+| 3. Ignore a one-off | One late night | One day out of range is not a pattern, so no alert |
+| 4. Spot a pattern building | Exam week | Readings down together for three days; a rise under the threshold is shown, not flagged |
+| 5. Connect several signals, with evidence | Illness onset | Four readings together, with evidence and no diagnosis |
+| 6. Handle missing data honestly | Illness onset, off the wrist | Missing data stays missing |
+| 7. Show the way back | Returning to normal | Readings returning to the personal range |
+| 8. State the limits *(optional)* | Hard training block | What changed, not why |
+
+Each step shows one factual line about what the take simulates, **Without / With VITALIQ**,
+where to look on the phone, and the key terms it introduces. The speaker notes are about the
+app, not a story.
+
+- **Right arrow / Page Down** plays the next step on the band (presentation clickers send
+  Page Down). **Left / Page Up** goes back. **N** shows speaker notes (a short line, a full line,
+  and what the engine should report); `/demo?notes` opens with them on. Keep notes off on the
+  projector.
+- A step only picks a take and sets the wrist and the charger, as **one** revision, so the
+  phone collects it once. It never writes readings of its own: every finding is still the
+  engine scoring the take.
+- In the console, clicking a step plays it and shows its short line and key terms under the
+  list. The six raw takes are folded under "All six takes, outside the flow".
+- The current step is kept by the rig, so a second window (your laptop, the projector)
+  follows the first. `/story`, the page's first name, redirects here.
+- The watch is embedded on the right with a live strip: what the band plays, worn or not,
+  revision, and whether the phone has collected it.
+
 ## The six takes
 
 | Take | What the app should report |
@@ -123,11 +158,13 @@ real readings.
 |---|---|
 | `vitaliq_sim/physiology.py` | Generates readings shaped to be *scored* by the app's engine |
 | `vitaliq_sim/scenarios.py` | The six takes, written as what the app should conclude |
+| `vitaliq_sim/demo.py` | Demo flow: the takes in the order the features build |
 | `vitaliq_sim/device.py` | The watch: readings, battery, wrist, revisions, pairing |
 | `vitaliq_sim/link.py` | The phone-facing link — the only surface the app may reach |
 | `vitaliq_sim/console.py` | The operator-facing API |
 | `vitaliq_sim/web/console.html` | The panel |
 | `vitaliq_sim/web/watch.html` | The watch's own screen |
+| `vitaliq_sim/web/demo.html` | Demo flow, for the projector |
 | `vitaliq_sim/web/rig.css` | Every colour, font and dimension both pages use |
 
 ## AI explanations (optional)

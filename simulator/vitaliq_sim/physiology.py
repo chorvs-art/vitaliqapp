@@ -213,7 +213,9 @@ def baseline_series(metric: MetricKey, effect: Effect | None) -> list[float]:
     if effect and effect.baseline_strength:
         # Worked out from the unshifted series, then applied to it: the shift must not change
         # the spread it was derived from.
-        shift = flag_delta(values) * effect.baseline_strength * -effect.direction
+        # Towards the strain (``direction``), so the history is the strained part and the recent
+        # ordinary days read as a return: resting heart rate down, HRV and sleep back up.
+        shift = flag_delta(values) * effect.baseline_strength * effect.direction
         values = [v + shift for v in values]
     return values
 

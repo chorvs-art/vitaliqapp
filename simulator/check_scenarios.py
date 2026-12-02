@@ -63,8 +63,47 @@ EXPECTED: dict[str, dict[str, object]] = {
 }
 
 
+#: The numbers the demo script says out loud (docs/demo-script.md, vitaliq_sim/demo.py), as
+#: (scenario, metric, baseline median, last evaluation day). If the generator changes, this
+#: fails before a presenter quotes a number the phone no longer shows.
+SCRIPT_NUMBERS: tuple[tuple[str, str, float, float], ...] = (
+    ("ordinary", "restingHeartRate", 55, 55),
+    ("late-night", "sleepSession", 428, 345),
+    ("exam-week", "hrvRmssd", 50, 34),
+    ("exam-week", "sleepSession", 428, 355),
+    ("exam-week", "steps", 8200, 6176),
+    ("exam-week", "restingHeartRate", 55, 58),
+    ("illness-onset", "skinTemperature", 0.0, 1.09),
+    ("illness-onset", "respiratoryRate", 14.4, 16.3),
+    ("illness-onset", "restingHeartRate", 55, 64),
+    ("illness-onset", "hrvRmssd", 50, 33),
+    ("recovery", "restingHeartRate", 63, 55),
+    ("recovery", "hrvRmssd", 34, 50),
+    ("recovery", "sleepSession", 350, 428),
+    ("hard-training", "restingHeartRate", 55, 63),
+    ("hard-training", "hrvRmssd", 50, 34),
+    ("hard-training", "steps", 8200, 11002),
+)
+
+
+def check_script_numbers() -> int:
+    by_id = {s.id: s for s in SCENARIOS}
+    problems = 0
+    for scenario_id, metric, median, last in SCRIPT_NUMBERS:
+        values = phys.daily_values(metric, by_id[scenario_id].effects.get(metric))
+        got_median = phys.median(values[: phys.BASELINE_DAYS])
+        got_last = values[EVAL_SLICE][-1]
+        if abs(got_median - median) > 0.01 or abs(got_last - last) > 0.01:
+            print(f"FAIL script number {scenario_id}/{metric}: script says {median} -> {last}, "
+                  f"rig makes {got_median:g} -> {got_last:g}")
+            problems += 1
+    print(f"{len(SCRIPT_NUMBERS)} script numbers checked, {problems} problem(s).")
+    return problems
+
+
 def main() -> int:
-    failures = 0
+    failures = check_script_numbers()
+    print()
     for scenario in SCENARIOS:
         result = analyse(scenario)
         want = EXPECTED[scenario.id]

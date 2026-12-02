@@ -24,6 +24,13 @@
   /* Installed faces only: the rig has to work with no network at all. */
   --font-mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", "DejaVu Sans Mono", Consolas, monospace;
 
+  /* Demo flow only: step titles and lines are read from the back of a room, so
+     they get a book face. Installed serifs only, for the same no-network reason. Labels,
+     numbers and controls stay in the mono face, so the page stays a rig page. */
+  --font-book: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --size-step-title: 2.5rem;
+  --size-step: 1.375rem;
+
   --size-readout: 1.75rem;
   --size-head: 1.0625rem;
   --size-body: 0.9375rem;
@@ -45,6 +52,7 @@
   --signal: #f0a830;
   --signal-ink: #1a1203;   /* text placed on the signal colour */
   --signal-quiet: #3a2c12; /* the lamp's unlit housing */
+  --signal-hover: #ffbc45; /* the signal button under the pointer */
 
   /* Reading states. Teal for settled, clay for moved: distinguishable without
      relying on hue alone, since each also carries a word. */
@@ -169,8 +177,8 @@ button {
 }
 
 .btn-signal:hover {
-  background: #ffbc45;
-  border-color: #ffbc45;
+  background: var(--signal-hover);
+  border-color: var(--signal-hover);
 }
 
 .btn[aria-pressed="true"] {

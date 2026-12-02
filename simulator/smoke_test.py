@@ -119,6 +119,42 @@ def main() -> int:
         metrics = {r["metric"] for r in payload["readings"]}
         check(f"{scenario.id} carries all seven record types", len(metrics) == 7, str(sorted(metrics)))
 
+    print("\ndemo flow")
+    check("demo flow page is served", client.get("/demo").status_code == 200)
+    check("the old story link still lands", client.get("/story", follow_redirects=False).status_code in (302, 307))
+    flow = client.get("/console/v1/demo").json()
+    check("demo flow lists its steps", len(flow["steps"]) >= 6, str(len(flow["steps"])))
+    check("demo flow says its readings are generated", "generated" in flow["notice"], flow["notice"])
+    takes_in_order = [s["take"]["id"] for s in flow["steps"]]
+    check("every take appears in the flow", {s.id for s in SCENARIOS} <= set(takes_in_order), str(takes_in_order))
+    for step in flow["steps"]:
+        played = client.post("/console/v1/demo/play", json={"id": step["id"]}).json()
+        status = played["state"]["status"]
+        check(
+            f"step {step['id']} sets its take and wrist",
+            played["state"]["scenarioId"] == step["take"]["id"] and status["worn"] == step["worn"],
+            f"{played['state']['scenarioId']} worn={status['worn']}",
+        )
+        sync = client.get("/link/v1/sync", params={"since": 0}, headers=auth).json()
+        check(
+            f"step {step['id']} reaches the phone only while worn",
+            bool(sync.get("readings")) == step["worn"],
+            f"{len(sync.get('readings') or [])} readings",
+        )
+    check("demo flow remembers the step", client.get("/console/v1/demo").json()["current"] == flow["steps"][-1]["id"])
+    check(
+        "every step has a short script and defined key terms",
+        all(s["short"] and s["terms"] and all(t in flow["terms"] for t in s["terms"]) for s in flow["steps"]),
+    )
+    check(
+        "the console shows which step is playing",
+        client.get("/console/v1/state").json()["demoStep"] == flow["steps"][-1]["id"],
+    )
+    client.post("/console/v1/scenario", json={"id": "ordinary"})
+    check("a raw take leaves the flow", client.get("/console/v1/state").json()["demoStep"] is None)
+    unknown = client.post("/console/v1/demo/play", json={"id": "nonsense"})
+    check("unknown step refused", unknown.status_code == 400, str(unknown.status_code))
+
     print("\npairing lockout")
     app.state.watch.unpair_all()
     for _ in range(7):
@@ -130,6 +166,7 @@ def main() -> int:
     screen = client.get("/watch/v1/state").json()
     check("the watch draws from its own state", "face" in screen and "status" in screen, str(sorted(screen)))
     check("the watch screen needs no token", screen["status"]["model"] == "VQ-B2", str(screen["status"]["model"]))
+
 
     print()
     if failures:
