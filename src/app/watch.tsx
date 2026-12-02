@@ -12,13 +12,10 @@ import {
   SleepFace,
   TodayFace,
 } from '@/components/watch-faces';
-import { mascotAction, mascotPose } from '@/components/overview-model';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { Mascot } from '@/components/ui/mascot';
 import { Card } from '@/components/ui/screen';
 import { fonts, HAIRLINE, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
-import type { LivePhase } from '@/health/pipeline';
 import { useColors, useTheme } from '@/state/theme';
 import { useWatchLink } from '@/state/watch-link';
 import { faceModel } from '@/watch/face-model';
@@ -95,7 +92,7 @@ export default function WatchScreen() {
             style={{ flexGrow: 0, marginTop: space.xl }}>
             {FACES.map(({ key, caption, Face }) => (
               <View key={key} style={{ width, alignItems: 'center', gap: space.xl }}>
-                <Face size={faceSize} model={model} />
+                <Face size={faceSize} model={model} phase={watch.live?.phase ?? null} />
                 <AppText variant="heading" color={colors.muted} style={{ fontFamily: fonts.medium }}>
                   {caption}
                 </AppText>
@@ -117,7 +114,12 @@ export default function WatchScreen() {
             ))}
           </View>
 
-          <Companion phase={watch.live?.phase ?? null} />
+          <AppText
+            variant="caption"
+            color={colors.muted}
+            style={{ textAlign: 'center', marginTop: space.lg, paddingHorizontal: PAGE_X }}>
+            Swipe to see each face as it appears on your wrist.
+          </AppText>
 
           <View style={{ marginTop: 'auto', paddingHorizontal: PAGE_X, paddingBottom: space.lg }}>
             <Pressable
@@ -174,52 +176,6 @@ function DeviceLine() {
 }
 
 /**
- * The mascot, reading the same phase the band's own screen reads for its companion (see
- * watch.html's `drawCompanion`), so the wrist and the phone never show two different moods.
- */
-function Companion({ phase }: { phase: LivePhase | null }) {
-  const colors = useColors();
-  const text =
-    phase === 'out-of-range'
-      ? 'Out of range — showing the last readings it sent.'
-      : phase === 'not-worn'
-        ? 'Off your wrist — not recording.'
-        : phase === 'loading'
-          ? 'Connecting…'
-          : phase === 'ready'
-            ? 'Synced and recording.'
-            : phase === 'permission-required'
-              ? 'Needs permission to read its readings.'
-              : phase === 'insufficient-history'
-                ? 'Still learning your normal.'
-                : phase === 'no-data' || phase === 'idle'
-                  ? 'Nothing recorded yet.'
-                  : 'Something went wrong talking to the band.';
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-        marginTop: space.xl,
-        paddingHorizontal: PAGE_X,
-      }}>
-      <Mascot
-        size={48}
-        pose={mascotPose(phase)}
-        action={mascotAction(phase)}
-        replayKey={phase ?? 'none'}
-        breathe={false}
-      />
-      <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
-        {text}
-      </AppText>
-    </View>
-  );
-}
-
-/**
  * Pairing. The code is shown on the band, typed here, and exchanged once for a token this
  * phone keeps; it is not a password and is never stored. A wrong code says so plainly rather
  * than failing silently, and repeated wrong codes are refused by the band itself.
@@ -246,12 +202,11 @@ function PairPanel() {
   }
 
   return (
-    <Card style={{ margin: PAGE_X, padding: space.xl, gap: space.md, alignItems: 'center' }}>
-      <Mascot size={88} pose="patient" breathe={false} />
-      <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold, alignSelf: 'stretch' }}>
+    <Card style={{ margin: PAGE_X, padding: space.xl, gap: space.md }}>
+      <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
         Pair your band
       </AppText>
-      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19, alignSelf: 'stretch' }}>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
         Open the band and enter the six-digit code on its screen. Once paired, it sends its readings to this
         phone, where they are analysed. Nothing is uploaded.
       </AppText>
@@ -266,7 +221,6 @@ function PairPanel() {
         aria-label="Pairing code from the band"
         maxLength={6}
         style={{
-          alignSelf: 'stretch',
           marginTop: space.sm,
           minHeight: TOUCH,
           paddingHorizontal: space.md,
@@ -283,7 +237,7 @@ function PairPanel() {
       />
 
       {error ? (
-        <AppText variant="caption" color={colors.warn} accessibilityRole="alert" style={{ lineHeight: 19, alignSelf: 'stretch' }}>
+        <AppText variant="caption" color={colors.warn} accessibilityRole="alert" style={{ lineHeight: 19 }}>
           {error}
         </AppText>
       ) : null}
@@ -292,10 +246,9 @@ function PairPanel() {
         label={watch.busy ? 'Pairing…' : 'Pair'}
         onPress={() => void submit()}
         disabled={code.length !== 6 || watch.busy}
-        style={{ alignSelf: 'stretch' }}
       />
 
-      <AppText variant="stamp" color={colors.muted} style={{ lineHeight: 18, alignSelf: 'stretch' }}>
+      <AppText variant="stamp" color={colors.muted} style={{ lineHeight: 18 }}>
         {watch.found ? `${watch.found.name} found nearby.` : 'No band has answered yet. Check it is switched on.'}
       </AppText>
     </Card>

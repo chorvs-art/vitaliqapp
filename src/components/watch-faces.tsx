@@ -2,9 +2,12 @@ import { type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 
+import { mascotAction, mascotPose } from '@/components/overview-model';
 import { AppText } from '@/components/ui/app-text';
+import { Mascot } from '@/components/ui/mascot';
 import { colors, fonts } from '@/constants/theme';
 import type { HealthMetricKey } from '@/health/health-data.types';
+import type { LivePhase } from '@/health/pipeline';
 import type { FaceModel } from '@/watch/face-model';
 
 /**
@@ -14,7 +17,7 @@ import type { FaceModel } from '@/watch/face-model';
  * number comes from the FaceModel, which comes from the same analysis the rest of the app
  * shows. A metric the watch did not send renders as a dash, never as a zero or a guess.
  */
-export type FaceProps = { size: number; model: FaceModel };
+export type FaceProps = { size: number; model: FaceModel; phase?: LivePhase | null };
 
 /** Faces on the band. Must match the page count of the watch's own firmware. */
 export const FACE_COUNT = 6;
@@ -66,16 +69,21 @@ const deltaDigits = (metric: HealthMetricKey) =>
 /**
  * The body of the band: one round screen, the same shape on every face, because the device is
  * one device. The inner square is the circle's inscribed box, so no face can overflow the glass.
+ *
+ * The mascot sits in the arc of glass above that box, the same pose on every face. Like
+ * everywhere else it follows the data state (mascotPose), never what the readings say.
  */
 export function WatchFrame({
   size,
   title,
   page,
+  phase = null,
   children,
 }: {
   size: number;
   title: string;
   page: number;
+  phase?: LivePhase | null;
   children: ReactNode;
 }) {
   const bezel = Math.round(size * 0.055);
@@ -99,6 +107,11 @@ export function WatchFrame({
           justifyContent: 'center',
           overflow: 'hidden',
         }}>
+        {/* The arc above the inscribed box is about a third of the diameter wide at this height,
+            so a mascot 12% of the glass across fits inside the curve. */}
+        <View style={{ position: 'absolute', top: inner * 0.02, left: 0, right: 0, alignItems: 'center' }}>
+          <Mascot size={inner * 0.12} pose={mascotPose(phase)} action={mascotAction(phase)} breathe={false} />
+        </View>
         <View style={{ width: inner * 0.7, height: inner * 0.7, justifyContent: 'space-between' }}>
           <AppText color={colors.watchAccent} style={[t(inner * 0.05), { textAlign: 'center' }]}>
             {title}
@@ -170,10 +183,10 @@ function Pair({ size, label, value }: { size: number; label: string; value: stri
 }
 
 /** How many readings left this person's own range today. The band's at-a-glance face. */
-export function TodayFace({ size, model }: FaceProps) {
+export function TodayFace({ size, model, phase }: FaceProps) {
   const n = model.moved.length;
   return (
-    <WatchFrame size={size} title="Today" page={0}>
+    <WatchFrame size={size} title="Today" page={0} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : (
@@ -191,11 +204,11 @@ export function TodayFace({ size, model }: FaceProps) {
   );
 }
 
-export function SleepFace({ size, model }: FaceProps) {
+export function SleepFace({ size, model, phase }: FaceProps) {
   const minutes = model.latest.sleepSession;
   const median = model.median.sleepSession;
   return (
-    <WatchFrame size={size} title="Sleep" page={1}>
+    <WatchFrame size={size} title="Sleep" page={1} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : (
@@ -212,7 +225,7 @@ export function SleepFace({ size, model }: FaceProps) {
   );
 }
 
-export function HeartFace({ size, model }: FaceProps) {
+export function HeartFace({ size, model, phase }: FaceProps) {
   const w = size * 0.6;
   const h = size * 0.08;
   const bpm = model.heart.lastBpm;
@@ -224,7 +237,7 @@ export function HeartFace({ size, model }: FaceProps) {
   }).join(' ');
 
   return (
-    <WatchFrame size={size} title="Heart" page={2}>
+    <WatchFrame size={size} title="Heart" page={2} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : (
@@ -244,7 +257,7 @@ export function HeartFace({ size, model }: FaceProps) {
 }
 
 /** The two overnight readings a phone cannot take. */
-export function BodyFace({ size, model }: FaceProps) {
+export function BodyFace({ size, model, phase }: FaceProps) {
   const rows: { label: string; value: string }[] = [
     { label: 'RESPIRATORY', value: `${show(model.latest.respiratoryRate, 1)} br/min` },
     {
@@ -254,7 +267,7 @@ export function BodyFace({ size, model }: FaceProps) {
     },
   ];
   return (
-    <WatchFrame size={size} title="Body" page={3}>
+    <WatchFrame size={size} title="Body" page={3} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : (
@@ -278,14 +291,14 @@ export function BodyFace({ size, model }: FaceProps) {
   );
 }
 
-export function ActivityFace({ size, model }: FaceProps) {
+export function ActivityFace({ size, model, phase }: FaceProps) {
   const g = size * 0.32;
   const stroke = g * 0.09;
   const r = g / 2 - stroke;
   const steps = model.latest.steps;
   const pct = steps === undefined ? 0 : Math.min(1, steps / STEP_GOAL);
   return (
-    <WatchFrame size={size} title="Activity" page={4}>
+    <WatchFrame size={size} title="Activity" page={4} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : (
@@ -320,10 +333,10 @@ export function ActivityFace({ size, model }: FaceProps) {
  * Several readings drifting together is the finding worth a buzz on the wrist; one high heart
  * rate is not. The face names the count first, and never a cause.
  */
-export function PatternFace({ size, model }: FaceProps) {
+export function PatternFace({ size, model, phase }: FaceProps) {
   const moved = model.moved;
   return (
-    <WatchFrame size={size} title="Pattern" page={5}>
+    <WatchFrame size={size} title="Pattern" page={5} phase={phase}>
       {model.idle ? (
         <Idle size={size} />
       ) : !moved.length ? (
