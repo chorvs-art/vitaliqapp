@@ -6,10 +6,8 @@ import { useColors } from '@/state/theme';
 /**
  * The type scale. Hierarchy comes from size and weight, never from colour.
  *
- * One family, Inter, with Inter Tight taking over at display sizes - the reference
- * screenshots are an iOS app set in SF Pro, which tightens its own letterforms as it grows,
- * and Inter Tight is how that is reproduced off Apple's platform. Tracking goes negative as
- * size goes up for the same reason, and stays at zero at reading size.
+ * One family, Montserrat (see `fonts` in constants/theme.ts). Tracking goes negative as size
+ * goes up so large type stays compact, and stays at zero at reading size.
  *
  * Anything numeric is set with tabular figures so a readout cannot shift sideways as its
  * value changes. That is why `display`, `metric`, `value`, `unit` and `stamp` carry

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Divider } from '@/components/ui/screen';
+import { Mascot } from '@/components/ui/mascot';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import type { MetricKey } from '@/lib/database.types';
@@ -273,6 +274,10 @@ function InvitePanel({
     <Animated.View
       entering={FadeIn.duration(duration.fast)}
       style={{ paddingHorizontal: PAGE_X, marginTop: space.xl, gap: space.lg }}>
+      {/* Invite made: the mascot nods once. */}
+      <View style={{ alignItems: 'center', marginBottom: -space.sm }}>
+        <Mascot size={88} pose="calm" action="nod" breathe={false} />
+      </View>
       <View
         accessible
         accessibilityLabel={`Your invite code is ${code.split('').join(' ')}`}

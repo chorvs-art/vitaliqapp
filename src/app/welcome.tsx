@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui/app-text';
 import { VitaliqMark } from '@/components/ui/logo';
+import { Mascot } from '@/components/ui/mascot';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { SOURCES, WELCOME_STEPS } from '@/data/sample';
@@ -115,6 +116,12 @@ function TextStep({ index }: { index: number }) {
       key={s.id}
       entering={FadeIn.duration(duration.base)}
       style={{ paddingTop: space.huge, gap: space.lg }}>
+      {/* The mascot greets once, on the first step only. */}
+      {index === 0 ? (
+        <View style={{ alignItems: 'center', marginBottom: space.sm }}>
+          <Mascot size={150} pose="pleased" action="wave" breathe={false} />
+        </View>
+      ) : null}
       <AppText
         variant="title"
         role="heading"

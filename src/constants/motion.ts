@@ -8,6 +8,9 @@
  * a measurement being drawn rather than an image. Nothing loops, nothing bounces, and
  * nothing moves that the person did not cause.
  *
+ * One deliberate exception: the mascot's Breathe (components/ui/mascot.tsx), a 1.5% scale over
+ * several seconds that stops entirely when the OS reduced-motion setting is on.
+ *
  * Every duration here is short on purpose. Anything above about 300ms on a screen this
  * dense reads as the app being slow rather than as the app being smooth.
  */

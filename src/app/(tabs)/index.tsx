@@ -5,12 +5,12 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import { SourceSheet } from '@/components/source-sheet';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
-import { mascotPose, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
+import { mascotAction, mascotPose, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
 import { SafetyNote } from '@/components/safety-note';
 import { StatusOrbit } from '@/components/status-orbit';
 import { AppText } from '@/components/ui/app-text';
 import { IconBadge, METRIC_VISUAL } from '@/components/ui/icon-badge';
-import { Mascot, type MascotPose } from '@/components/ui/mascot';
+import { Mascot, type MascotAction, type MascotPose } from '@/components/ui/mascot';
 import { PressScale, Reveal } from '@/components/ui/motion';
 import { Card, Divider, Screen, ScreenHeader, SectionTitle } from '@/components/ui/screen';
 import { STATUS_WORD, StatusPill } from '@/components/ui/status-mark';
@@ -108,7 +108,11 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
   return (
     <>
       <Reveal index={0}>
-        <Hero items={analysis ? orbitFromAnalysis(analysis) : []} pose={mascotPose(active.live?.phase ?? 'loading')} />
+        <Hero
+          items={analysis ? orbitFromAnalysis(analysis) : []}
+          pose={mascotPose(active.live?.phase ?? 'loading')}
+          action={mascotAction(active.live?.phase ?? 'loading')}
+        />
       </Reveal>
       <Reveal index={1}>
         <LiveStatusCard live={active.live} compactWhenReady />
@@ -137,13 +141,13 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
 }
 
 /** The mascot inside the status orbit, and the counts that summarise it. */
-function Hero({ items, pose }: { items: readonly OrbitItem[]; pose: MascotPose }) {
+function Hero({ items, pose, action }: { items: readonly OrbitItem[]; pose: MascotPose; action: MascotAction | null }) {
   const { width } = useWindowDimensions();
   const size = Math.min(width - PAGE_X * 2, 300);
   const counts = statusCounts(items);
   return (
     <View style={{ marginTop: space.xl, gap: space.lg }}>
-      <StatusOrbit items={items} size={size} center={<Mascot size={size * 0.48} pose={pose} />} />
+      <StatusOrbit items={items} size={size} center={<Mascot size={size * 0.48} pose={pose} action={action} />} />
       {counts.length ? (
         <Pressable
           role="link"
