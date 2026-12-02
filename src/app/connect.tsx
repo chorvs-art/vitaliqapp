@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Check, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -12,6 +13,7 @@ import { VendorConnection } from '@/components/vendor-connection';
 import { METRIC_DETAIL, SOURCES, WITHOUT_WEARABLE, type DataSource, type SourceState } from '@/data/sample';
 import { liveStatusShort } from '@/health/dashboard';
 import { useHealthData } from '@/state/health-data';
+import { useWatchLink } from '@/state/watch-link';
 import { useColors } from '@/state/theme';
 
 /**
@@ -22,15 +24,27 @@ import { useColors } from '@/state/theme';
 export default function ConnectScreen() {
   const colors = useColors();
   const { active } = useHealthData();
-  const [states, setStates] = useState<Record<string, SourceState>>(
+  const watch = useWatchLink();
+  const [picked, setStates] = useState<Record<string, SourceState>>(
     Object.fromEntries(SOURCES.map((s) => [s.id, s.state])),
   );
+  // The watch row reflects the real pairing, never the sample state.
+  const states: Record<string, SourceState> = {
+    ...picked,
+    [WATCH_ID]: watch.paired ? 'connected' : watch.available ? 'available' : 'unavailable',
+  };
 
-  const toggle = (s: DataSource) =>
+  const toggle = (s: DataSource) => {
+    // Pairing and unpairing happen on the watch screen, with a code, not with a switch here.
+    if (s.id === WATCH_ID) {
+      router.navigate('/watch');
+      return;
+    }
     setStates((prev) => ({
       ...prev,
       [s.id]: prev[s.id] === 'connected' ? 'available' : 'connected',
     }));
+  };
 
   const connected = SOURCES.filter((s) => states[s.id] === 'connected');
   const covered = new Set(connected.flatMap((s) => s.provides));
@@ -105,7 +119,11 @@ export default function ConnectScreen() {
           {SOURCES.map((s, i) => (
             <View key={s.id}>
               {i > 0 && <Divider />}
-              <SourceRow source={s} state={states[s.id]} onToggle={() => toggle(s)} />
+              <SourceRow
+                source={s.id === WATCH_ID ? { ...s, detail: watchDetail(watch) } : s}
+                state={states[s.id]}
+                onToggle={() => toggle(s)}
+              />
             </View>
           ))}
         </View>
@@ -137,6 +155,24 @@ export default function ConnectScreen() {
       </View>
     </Screen>
   );
+}
+
+const WATCH_ID = 'vitaliq-watch';
+
+/** What the paired watch last reported about itself, and when its readings were collected. */
+function watchDetail(watch: ReturnType<typeof useWatchLink>): string {
+  if (!watch.paired) return 'Not paired.';
+  const parts: string[] = [];
+  const n = watch.live?.permissions ? Object.values(watch.live.permissions.states).filter((s) => s === 'granted').length : 0;
+  if (n) parts.push(`Sending ${n} of 7 record types`);
+  if (watch.device) {
+    parts.push(`${watch.device.battery}% battery${watch.device.charging ? ', charging' : ''}`);
+    if (!watch.device.worn) parts.push('off your wrist');
+  }
+  if (watch.live?.completedAt && watch.live.phase !== 'loading') {
+    parts.push(`last collected ${new Date(watch.live.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+  }
+  return parts.length ? `${parts.join(' · ')}.` : 'Paired. Waiting for the first readings.';
 }
 
 function SourceRow({
