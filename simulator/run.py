@@ -11,6 +11,7 @@ Nothing in this process holds a real person's readings.
 from __future__ import annotations
 
 import argparse
+import socket
 import sys
 from pathlib import Path
 
@@ -23,6 +24,16 @@ from vitaliq_sim.app import create_app, local_addresses  # noqa: E402
 DEFAULT_PORT = 8900
 
 
+def port_free(host: str, port: int) -> bool:
+    """True when nothing else is listening on ``host:port``. No SO_REUSEADDR, so a live listener fails the bind."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="VITALIQ device simulator")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -33,6 +44,21 @@ def main() -> int:
     )
     parser.add_argument("--reload", action="store_true", help="Reload on file changes while developing.")
     args = parser.parse_args()
+
+    # Check the port before printing a pairing code: a banner followed by a bind error reads as
+    # if the rig started, when the phone is in fact still talking to whatever holds the port.
+    if not port_free(args.host, args.port):
+        print()
+        print(f"  Port {args.port} is already in use, most likely by a simulator that is still running.")
+        print("  Stop it (Ctrl+C in its window), or find it with:")
+        if sys.platform == "win32":
+            print(f"    Get-NetTCPConnection -LocalPort {args.port} -State Listen | Select OwningProcess")
+        else:
+            print(f"    lsof -i :{args.port}")
+        print(f"  Or run this one on another port:  python simulator/run.py --port {args.port + 1}")
+        print("  (the phone's EXPO_PUBLIC_VITALIQ_WATCH_LINK_URL must use the same port)")
+        print()
+        return 1
 
     app = create_app()
     code = app.state.watch.pairing_code
