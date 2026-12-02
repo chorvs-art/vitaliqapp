@@ -12,6 +12,9 @@ import {
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { buildAiContext } from '@/ai/ai-context';
+import { askAi, useAiEnabled, useAiSections } from '@/ai/use-ai';
+import { AiSummary } from '@/components/ai-section';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
@@ -25,6 +28,7 @@ import { checkText } from '@/health/interpretation/safety';
 import { activeInterpretation } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
+import { useWatchLink } from '@/state/watch-link';
 
 /** `ai`: written by Gemini from the finding summaries, and labelled as such. */
 type Message = { id: number; from: 'me' | 'coach'; text: string; ai?: boolean };
@@ -50,6 +54,11 @@ function Coach() {
   // Every answer is worked out from the Task 04 interpretation report, on this phone. There is
   // no lookup table behind it, so a question the report cannot answer is told so plainly.
   const interpretation = activeInterpretation(active);
+  // The paired band's demonstration data can use the AI route in the simulator rig (no account
+  // needed). It sits in front of the backend route below and falls back to it on any failure.
+  const { ai: askRig } = useWatchLink();
+  const rigAiEnabled = useAiEnabled(mode);
+  const aiSections = useAiSections(interpretation, rigAiEnabled);
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -84,6 +93,10 @@ function Coach() {
     setDraft('');
     setThinking(true);
     const rule = replyFor(q);
+    if (rigAiEnabled && interpretation) {
+      const generated = await askAi(askRig, buildAiContext(interpretation), q);
+      if (generated) return answer(generated, false, true);
+    }
     // Only the finding summaries the person can already read leave the phone; never raw readings.
     const findings = interpretation
       ? interpretation.items.filter((i) => i.status !== 'withheld').map((i) => `${i.title}. ${i.summary}`)
@@ -113,6 +126,7 @@ function Coach() {
 
         {!interpretation ? <LiveStatusCard live={active.live} /> : null}
         {interpretation ? <InterpretationList items={interpretation.items} /> : null}
+        <AiSummary sections={aiSections} />
 
         <View
           style={{
@@ -237,7 +251,7 @@ function Coach() {
             value={draft}
             onChangeText={setDraft}
             onSubmitEditing={() => ask(draft)}
-            placeholder="Ask what changed, your baseline or the limits"
+            placeholder="Ask what changed or what it means"
             placeholderTextColor={colors.muted}
             returnKeyType="send"
             aria-label="Ask VitaliQ"

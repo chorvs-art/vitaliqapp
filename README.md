@@ -242,7 +242,7 @@ Automated tests use synthetic fixtures and fake Health Connect functions. They d
 
 - Health records are read from Health Connect on the phone, and the statistics and interpretations are computed on the phone.
 - Results are kept in memory only; the app does not store them.
-- The app's source contains no code that sends health records to a server, and there is no backend, analytics SDK or LLM API in the project.
+- The app never sends raw health records to a server. Two optional AI paths send only the written finding summaries the person already sees: the backend's `/v1/coach/answer` route, and the demonstration rig's `/ai/v1` routes (paired VITALIQ Band only, generated data only). Both call Gemini from a server that holds the key; neither is used for Health Connect readings. There is no analytics SDK.
 - Reference links open the published article in the browser.
 - No encryption, compliance or audit claims are made for this prototype. The in-app disclosure shown in the diagnostics screen is a prototype and has not been reviewed as a production privacy policy.
 

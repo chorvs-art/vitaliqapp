@@ -30,3 +30,6 @@ export const WATCH_POLL_MS = 4000;
 
 /** A link request that has not answered in this long is treated as out of range. */
 export const WATCH_TIMEOUT_MS = 6000;
+
+/** An AI request is a language-model call behind the rig, so it gets far longer than a watch poll. */
+export const AI_TIMEOUT_MS = 30000;

@@ -3,6 +3,8 @@ import { Bell, ChevronRight, MessageCircle, Users } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 
+import { useAiEnabled, useAiSections } from '@/ai/use-ai';
+import { AiSuggestions } from '@/components/ai-section';
 import { SourceSheet } from '@/components/source-sheet';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { mascotAction, mascotPose, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
@@ -105,6 +107,8 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
     ? interpretation.items.filter((i) => i.kind === 'co_occurrence' || i.kind === 'deviation' || i.kind === 'no_findings')
     : [];
   const picks = analysis ? summaryPicks(metricRows(analysis)) : [];
+  // Options written for the paired band's demonstration data; nothing is shown in any other mode.
+  const aiSections = useAiSections(interpretation, useAiEnabled(active.mode));
   return (
     <>
       <Reveal index={0}>
@@ -131,6 +135,7 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
           />
         </Reveal>
       ) : null}
+      <AiSuggestions sections={aiSections} />
       {interpretation ? (
         <Reveal index={3}>
           <Findings>{headline.length ? <InterpretationList items={headline} limit={3} compact /> : null}</Findings>

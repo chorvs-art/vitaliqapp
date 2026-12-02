@@ -10,7 +10,7 @@
  * states the person needs to see, so they come back as values; only a programming error
  * would throw.
  */
-import { WATCH_LINK_URL, WATCH_TIMEOUT_MS } from './link-config';
+import { AI_TIMEOUT_MS, WATCH_LINK_URL, WATCH_TIMEOUT_MS } from './link-config';
 import { parseHello, parseStatus, parseSync, type WatchHello, type WatchStatus, type WatchSync } from './link-protocol';
 
 export type LinkFailure =
@@ -26,13 +26,13 @@ export type LinkResult<T> = { ok: true; value: T } | { ok: false; reason: LinkFa
 
 const fail = <T,>(reason: LinkFailure, status?: number): LinkResult<T> => ({ ok: false, reason, status });
 
-type Call = { path: string; method?: 'GET' | 'POST'; token?: string; json?: unknown };
+type Call = { path: string; method?: 'GET' | 'POST'; token?: string; json?: unknown; timeoutMs?: number };
 
 /** One request to the watch. Returns the status and parsed body, or null when it never answered. */
-async function call({ path, method = 'GET', token, json }: Call): Promise<{ status: number; body: unknown } | null> {
+async function call({ path, method = 'GET', token, json, timeoutMs = WATCH_TIMEOUT_MS }: Call): Promise<{ status: number; body: unknown } | null> {
   if (!WATCH_LINK_URL) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), WATCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${WATCH_LINK_URL}${path}`, {
       method,
@@ -98,4 +98,19 @@ export async function sync(token: string, since: number): Promise<LinkResult<Wat
 /** Tell the watch which revision this phone has stored, which clears its sync indicator. */
 export async function acknowledge(token: string, revision: number): Promise<void> {
   await call({ path: '/link/v1/ack', method: 'POST', token, json: { revision } });
+}
+
+export type AiRoute = 'insights' | 'chat' | 'recommendations';
+
+/**
+ * One AI request, answered by the rig on the PC. The Gemini key stays there: this call carries
+ * only the paired token, the data and the question. Returns the parsed body, or why it failed.
+ */
+export async function aiRequest(token: string, route: AiRoute, json: unknown): Promise<LinkResult<unknown>> {
+  if (!WATCH_LINK_URL) return fail('not-configured');
+  const response = await call({ path: `/ai/v1/${route}`, method: 'POST', token, json, timeoutMs: AI_TIMEOUT_MS });
+  if (response === null) return fail('unreachable');
+  if (response.status === 401) return fail('pair-required', 401);
+  if (response.status !== 200) return fail('refused', response.status);
+  return { ok: true, value: response.body };
 }

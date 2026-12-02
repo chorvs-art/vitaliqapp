@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { ChevronDown, RotateCw } from 'lucide-react-native';
+import { ChevronDown, Info, RotateCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
+import { FindingDetailsSheet } from '@/components/finding-details-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Disclosure } from '@/components/ui/disclosure';
@@ -176,11 +177,11 @@ export function LiveStatusCard({ live, compactWhenReady = false }: { live: LiveR
 }
 
 const KIND: Record<Interpretation['kind'], string> = {
-  co_occurrence: 'Same-day change',
-  deviation: 'Change from baseline',
-  baseline_status: 'Baseline status',
-  descriptive: 'Descriptive only',
-  no_findings: 'No findings',
+  co_occurrence: 'Changed together',
+  deviation: 'Different from usual',
+  baseline_status: 'Your usual range',
+  descriptive: 'For information',
+  no_findings: 'No changes found',
 };
 
 /**
@@ -193,6 +194,7 @@ const KIND: Record<Interpretation['kind'], string> = {
 export function InterpretationCard({ item: i, compact = false }: { item: Interpretation; compact?: boolean }) {
   const colors = useColors();
   const [expanded, setExpanded] = useState(!compact);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   if (i.status === 'withheld') {
     return (
       <Card style={{ gap: 2 }}>
@@ -216,37 +218,65 @@ export function InterpretationCard({ item: i, compact = false }: { item: Interpr
       </AppText>
     </>
   );
+  // The baseline comparison and the persistence result are numbers-heavy. They live behind an
+  // info button that opens a sheet, so the card stays a few short lines.
+  const hasDetails = Boolean(i.comparison || i.persistenceText);
+  const infoButton = hasDetails ? (
+    <Pressable
+      role="button"
+      aria-label={`Numbers behind: ${i.title}`}
+      aria-haspopup="dialog"
+      onPress={() => setDetailsOpen(true)}
+      style={({ pressed }) => ({
+        width: TOUCH,
+        height: TOUCH,
+        marginRight: -10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.6 : 1,
+      })}>
+      <Info size={18} color={colors.link} strokeWidth={2} />
+    </Pressable>
+  ) : null;
   return (
     <Card style={{ gap: 2 }}>
-      {compact ? (
-        <Pressable
-          role="button"
-          aria-expanded={expanded}
-          aria-label={`${KIND[i.kind]}. ${i.title}. ${expanded ? 'Hide summary' : 'Show summary'}`}
-          onPress={() => setExpanded((v) => !v)}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
-          <View style={{ flex: 1, gap: 2 }}>{heading}</View>
-          <ChevronDown size={18} color={colors.muted} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
-        </Pressable>
-      ) : (
-        heading
-      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {compact ? (
+          <Pressable
+            role="button"
+            aria-expanded={expanded}
+            aria-label={`${KIND[i.kind]}. ${i.title}. ${expanded ? 'Hide summary' : 'Show summary'}`}
+            onPress={() => setExpanded((v) => !v)}
+            style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
+            <View style={{ flex: 1, gap: 2 }}>{heading}</View>
+            <ChevronDown size={18} color={colors.muted} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+          </Pressable>
+        ) : (
+          <View style={{ flex: 1 }}>{heading}</View>
+        )}
+        {infoButton}
+      </View>
+      <FindingDetailsSheet
+        visible={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        title={i.title}
+        comparison={i.comparison}
+        persistence={i.persistenceText}
+      />
       {expanded ? (
         <>
           <AppText variant="caption" style={{ lineHeight: 19, marginTop: compact ? space.xs : 0 }}>
             {i.summary}
           </AppText>
-          {i.comparison ? <Field label="Compared with your baseline" text={i.comparison} /> : null}
-          {i.persistenceText ? <Field label="Persistence" text={i.persistenceText} /> : null}
           <Disclosure
-            label="What this means and its limits"
-            accessibilityLabel={{ closed: 'Show explanation and limitations', open: 'Hide explanation and limitations' }}>
+            label="What this means"
+            accessibilityLabel={{ closed: 'Show what this means', open: 'Hide what this means' }}>
             {i.whatChanged && i.whatChanged !== i.summary ? <Field label="What changed" text={i.whatChanged} /> : null}
-            <Field label="What you should understand" text={i.understand} />
-            {i.limitations.length ? <Field label="Limitations" text={i.limitations.join(' ')} /> : null}
-            {i.dataQuality.length ? <Field label="Data quality" text={i.dataQuality.map((w) => w.message).join(' ')} /> : null}
+            <Field label="In short" text={i.understand} />
+            {i.limitations.length ? <Field label="What we cannot tell" text={i.limitations.join(' ')} /> : null}
+            {i.dataQuality.length ? <Field label="About the data" text={i.dataQuality.map((w) => w.message).join(' ')} /> : null}
             {i.sources.length ? (
-              <Field label="Source" text={[...new Set(i.sources.map((s) => `${s.provenanceLabel}${s.origins.length ? ` (${s.origins.join(', ')})` : ''}`))].join('; ')} />
+              <Field label="Where it came from" text={[...new Set(i.sources.map((s) => `${s.provenanceLabel}${s.origins.length ? ` (${s.origins.join(', ')})` : ''}`))].join('; ')} />
             ) : null}
           </Disclosure>
           {i.referenceIds.length ? (
@@ -256,7 +286,7 @@ export function InterpretationCard({ item: i, compact = false }: { item: Interpr
               onPress={() => router.navigate(evidenceHref(i.referenceIds))}
               style={{ minHeight: 44, justifyContent: 'center' }}>
               <AppText variant="captionStrong" color={colors.link}>
-                Research context: {i.referenceIds.map(citation).join(', ')} →
+                Read the research: {i.referenceIds.map(citation).join(', ')}
               </AppText>
             </Pressable>
           ) : null}

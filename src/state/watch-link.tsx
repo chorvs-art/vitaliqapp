@@ -16,7 +16,7 @@ import * as Device from 'expo-device';
 import type { LiveResult } from '@/health/pipeline';
 import { result } from '@/health/pipeline';
 import { collect, EMPTY_DEVICE, failureMessage, type DeviceState } from '@/watch/device-pipeline';
-import { discover, pair as pairDevice, type LinkFailure } from '@/watch/link-client';
+import { aiRequest, discover, pair as pairDevice, type AiRoute, type LinkFailure, type LinkResult } from '@/watch/link-client';
 import { WATCH_POLL_MS, watchLinkConfigured , WATCH_LINK_URL } from '@/watch/link-config';
 import type { WatchHello, WatchStatus } from '@/watch/link-protocol';
 import { clearPairing, loadPairing, savePairing } from '@/watch/link-store';
@@ -40,6 +40,8 @@ type WatchLink = {
   refresh: () => void;
   pair: (code: string) => Promise<PairOutcome>;
   unpair: () => Promise<void>;
+  /** An AI request through the paired rig. The token stays in this file; screens only pass data. */
+  ai: (route: AiRoute, body: unknown) => Promise<LinkResult<unknown>>;
 };
 
 const Ctx = createContext<WatchLink | null>(null);
@@ -175,6 +177,11 @@ export function WatchLinkProvider({ children }: { children: ReactNode }) {
     await clearPairing();
   }, [apply]);
 
+  const ai = useCallback(async (route: AiRoute, body: unknown): Promise<LinkResult<unknown>> => {
+    if (!token.current) return { ok: false, reason: 'pair-required' };
+    return aiRequest(token.current, route, body);
+  }, []);
+
   const value = useMemo<WatchLink>(
     () => ({
       available: watchLinkConfigured,
@@ -187,8 +194,9 @@ export function WatchLinkProvider({ children }: { children: ReactNode }) {
       refresh: () => void runCollect(),
       pair,
       unpair,
+      ai,
     }),
-    [loading, paired, state, busy, found, runCollect, pair, unpair],
+    [loading, paired, state, busy, found, runCollect, pair, unpair, ai],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
