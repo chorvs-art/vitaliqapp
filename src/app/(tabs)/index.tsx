@@ -22,13 +22,17 @@ import type { HealthMetricKey } from '@/health/health-data.types';
 import { activeAnalysis, activeInterpretation, type ActiveHealth } from '@/health/pipeline';
 import { useAppState } from '@/state/app-state';
 import { useAuth } from '@/state/auth';
+import { faceMascot } from '@/watch/face-mascot';
+import { faceModel } from '@/watch/face-model';
 import { useHealthData } from '@/state/health-data';
+import { useProfile } from '@/state/profile';
 import { useColors, useTheme } from '@/state/theme';
 import { listShares } from '@/sync/sharing';
 
 /** Health: the landing tab. The mascot and status orbit, a three-value summary, then findings. */
 export default function HealthScreen() {
   const { onboarded, loading } = useAppState();
+  const { profile, loaded: profileLoaded } = useProfile();
   const { mode, active } = useHealthData();
   const [sourceOpen, setSourceOpen] = useState(false);
 
@@ -36,10 +40,11 @@ export default function HealthScreen() {
   // until that read lands. Redirecting during it would send a returning student
   // back through the welcome flow on every cold start, so wait for the read.
   // The splash overlay is still up at this point, so this renders nothing.
-  if (loading) return null;
+  if (loading || !profileLoaded) return null;
 
   // First run opens the welcome flow instead of a screen full of numbers with no context.
-  if (!onboarded) return <Redirect href="/welcome" />;
+  // No profile yet (first run, or onboarded before profiles existed): the welcome flow asks for one.
+  if (!onboarded || !profile) return <Redirect href="/welcome" />;
 
   return (
     <View style={{ flex: 1 }}>
@@ -112,11 +117,7 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
   return (
     <>
       <Reveal index={0}>
-        <Hero
-          items={analysis ? orbitFromAnalysis(analysis) : []}
-          pose={mascotPose(active.live?.phase ?? 'loading')}
-          action={mascotAction(active.live?.phase ?? 'loading')}
-        />
+        <Hero items={analysis ? orbitFromAnalysis(analysis) : []} {...heroMascot(active)} />
       </Reveal>
       <Reveal index={1}>
         <LiveStatusCard live={active.live} compactWhenReady />
@@ -145,14 +146,38 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
   );
 }
 
+/**
+ * The hero's character. With the band as the source it is the band's own Today-face mascot
+ * (faceMascot), so Health and the watch show the same pose, nod and settle at the same moments.
+ * Health Connect has no watch face to match, so it keeps following the data state only.
+ */
+function heroMascot(active: ActiveHealth): { pose: MascotPose; action: MascotAction | null; replayKey?: string } {
+  const phase = active.live?.phase ?? 'loading';
+  if (active.mode === 'device') {
+    const m = faceMascot('today', faceModel(active.live), phase);
+    return { pose: m.pose, action: m.action, replayKey: m.key };
+  }
+  return { pose: mascotPose(phase), action: mascotAction(phase) };
+}
+
 /** The mascot inside the status orbit, and the counts that summarise it. */
-function Hero({ items, pose, action }: { items: readonly OrbitItem[]; pose: MascotPose; action: MascotAction | null }) {
+function Hero({
+  items,
+  pose,
+  action,
+  replayKey,
+}: {
+  items: readonly OrbitItem[];
+  pose: MascotPose;
+  action: MascotAction | null;
+  replayKey?: string;
+}) {
   const { width } = useWindowDimensions();
   const size = Math.min(width - PAGE_X * 2, 300);
   const counts = statusCounts(items);
   return (
     <View style={{ marginTop: space.xl, gap: space.lg }}>
-      <StatusOrbit items={items} size={size} center={<Mascot size={size * 0.48} pose={pose} action={action} />} />
+      <StatusOrbit items={items} size={size} center={<Mascot size={size * 0.48} pose={pose} action={action} replayKey={replayKey} />} />
       {counts.length ? (
         <Pressable
           role="link"

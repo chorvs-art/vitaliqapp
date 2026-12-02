@@ -1,4 +1,5 @@
 import { Redirect } from 'expo-router';
+import { runProfileSelfTests } from '@/lib/profile';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 
@@ -686,7 +687,7 @@ function SelfTests() {
         hint="Runs deterministic tests of the analysis engine and the interpretation layer"
         disabled={false}
         onPress={() => {
-          const sync = [...runSelfTests(), ...runInterpretationSelfTests(), ...runUiSelfTests(), ...runOverviewSelfTests()];
+          const sync = [...runSelfTests(), ...runInterpretationSelfTests(), ...runUiSelfTests(), ...runOverviewSelfTests(), ...runProfileSelfTests()];
           setResults(sync);
           runIntegrationSelfTests().then((integration) => setResults([...sync, ...integration]));
         }}

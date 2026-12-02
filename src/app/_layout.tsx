@@ -18,6 +18,7 @@ import { duration } from '@/constants/motion';
 import { AppStateProvider } from '@/state/app-state';
 import { AuthProvider } from '@/state/auth';
 import { HealthDataProvider } from '@/state/health-data';
+import { ProfileProvider } from '@/state/profile';
 import { ReadingSync } from '@/sync/use-reading-sync';
 import { ThemeProvider, useTheme } from '@/state/theme';
 import { WatchLinkProvider } from '@/state/watch-link';
@@ -47,6 +48,7 @@ export default function RootLayout() {
             account, so app state needs to know whether there is a session. */}
         <AuthProvider>
           <AppStateProvider>
+          <ProfileProvider>
             {/* The watch link sits outside HealthDataProvider: the paired device is one of
                 the two reading sources, so it has to exist before the source is chosen. */}
             <WatchLinkProvider>
@@ -56,6 +58,7 @@ export default function RootLayout() {
               <Shell ready={ready} />
               </HealthDataProvider>
             </WatchLinkProvider>
+          </ProfileProvider>
           </AppStateProvider>
         </AuthProvider>
       </ThemeProvider>

@@ -9,9 +9,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { VitaliqMark, Wordmark } from '@/components/ui/logo';
+import { Mascot } from '@/components/ui/mascot';
 import { colors, HAIRLINE } from '@/constants/theme';
 
-const HOLD_MS = 1500;
+const HOLD_MS = 1800; // long enough for the mascot's wave (~1.3s) to finish
 const FADE_MS = 350;
 
 /**
@@ -64,11 +65,14 @@ export function SplashOverlay({ ready }: { ready: boolean }) {
           backgroundColor: colors.indigo,
           alignItems: 'center',
           justifyContent: 'center',
+          gap: 12,
         },
         screenStyle,
       ]}>
+      {/* Hello on every launch; mounted at ready so the wave plays while the splash is up. */}
+      {ready ? <Mascot size={130} pose="pleased" action="wave" breathe={false} /> : null}
       <Animated.View style={[{ alignItems: 'center', gap: 18 }, logoStyle]}>
-        <VitaliqMark width={170} />
+        <VitaliqMark width={120} />
         <Wordmark size={36} />
         <View style={{ width: 132, height: HAIRLINE, backgroundColor: colors.accent }} />
       </Animated.View>

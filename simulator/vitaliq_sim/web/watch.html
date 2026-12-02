@@ -253,6 +253,8 @@
   .mascot.play { animation: settle 320ms ease-out both; }
   .mascot.play[data-action="nod"] { animation: settle 320ms ease-out both, nod 700ms ease-in-out 320ms; }
   .mascot.play[data-action="wave"] { animation: settle 320ms ease-out both, wave 900ms ease-in-out 320ms; }
+  /* Slump sinks and stays down, like the app's Slump; `forwards` keeps the lowered position. */
+  .mascot.play[data-action="slump"] { animation: settle 320ms ease-out both, slump 900ms ease-in 320ms forwards; }
 
   @keyframes settle {
     from { opacity: 0; translate: -50% -12%; }
@@ -270,8 +272,15 @@
     40%, 80% { transform: rotate(8deg); }
   }
 
+  @keyframes slump {
+    from { transform: none; }
+    to { transform: translateY(6%) scaleY(0.94); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .mascot.play { animation: none; }
+    /* Without motion, Slump still shows its lowered position, as in the app. */
+    .mascot[data-action="slump"] { transform: translateY(6%) scaleY(0.94); }
   }
 </style>
 </head>
@@ -280,9 +289,10 @@
 <div class="device">
   <div class="band">
     <div class="screen" id="screen" data-asleep="false">
-      <div class="mascot" id="mascot" aria-hidden="true">
-        <img id="mascot-body" src="/mascot/calm.png" alt="">
-        <img id="mascot-props" src="/mascot/props/calm.png" alt="">
+      <!-- Opens with a hello: Pleased waves once, then the face's own mascot takes over. -->
+      <div class="mascot play" id="mascot" data-pose="pleased" data-action="wave" aria-hidden="true">
+        <img id="mascot-body" src="/mascot/pleased.png" alt="">
+        <img id="mascot-props" src="/mascot/props/pleased.png" alt="">
       </div>
       <div class="inner">
         <div class="chrome">
@@ -556,7 +566,7 @@ function faceMascot(id, status, face) {
   switch (id) {
     case 'today':
     case 'pattern':
-      return flagged.size ? attentive(`${id}:${flagged.size}`) : calm(`${id}:0`);
+      return moodMascot(face.moved.filter((m) => m.flagged), id);
     case 'sleep': {
       const key = `sleep:${Math.round(t.sleepSession)}`;
       return any('sleepSession') ? attentive(key) : { pose: 'resting', action: null, key };
@@ -581,8 +591,25 @@ function faceMascot(id, status, face) {
   }
 }
 
+/* The overall mood from the metrics flagged today, first match wins. The same rules as the app's
+   moodMascot in src/watch/face-mascot.ts; change both together. Illness-like body signals
+   (skin temperature, respiratory rate) slump; far more steps than usual waves; short sleep
+   rests; anything else is attentive; nothing flagged is calm with a nod. */
+function moodMascot(moved, id) {
+  const delta = (metric) => moved.find((m) => m.metric === metric)?.delta;
+  const key = `${id}:${moved.map((m) => `${m.metric}${m.delta > 0 ? '+' : '-'}`).sort().join(',') || '0'}`;
+  if (delta('skinTemperature') !== undefined || delta('respiratoryRate') !== undefined) return { pose: 'apologetic', action: 'slump', key };
+  if ((delta('steps') ?? 0) > 0) return { pose: 'pleased', action: 'wave', key };
+  if ((delta('sleepSession') ?? 0) < 0) return { pose: 'resting', action: null, key };
+  return moved.length ? { pose: 'attentive', action: null, key } : { pose: 'calm', action: 'nod', key };
+}
+
+/** The opening wave: settle 320ms + wave 900ms, plus a beat. */
+const greetUntil = Date.now() + 1500;
+
 /** Polled every second: only touch the image when the pose or the data behind it changed. */
 function drawMascot(id, status, face) {
+  if (Date.now() < greetUntil) return; // let the opening wave finish
   const { pose, action, key } = faceMascot(id, status, face);
   const signature = `${pose}|${key}`;
   if (el.mascot.dataset.signature === signature) return;

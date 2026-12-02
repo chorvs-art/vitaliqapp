@@ -1,40 +1,65 @@
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ProfileForm } from '@/components/profile-form';
 import { AppText } from '@/components/ui/app-text';
 import { VitaliqMark } from '@/components/ui/logo';
 import { Mascot } from '@/components/ui/mascot';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { SOURCES, WELCOME_STEPS } from '@/data/sample';
+import { draftOf, validateProfile, type ProfileDraft } from '@/lib/profile';
 import { useAppState } from '@/state/app-state';
+import { useProfile } from '@/state/profile';
 import { useColors } from '@/state/theme';
 
 /**
  * First run. Three things a student has to know before the numbers mean anything:
  * that nothing needs logging, that their own history is the yardstick, and where
- * the app stops. The fourth screen connects a source, because a reading has to come
- * from somewhere.
+ * the app stops. Then the profile (name, age, weight, height), which stands in for an
+ * account and is kept on this phone. The last screen connects a source, because a
+ * reading has to come from somewhere.
+ *
+ * The intro can be skipped; the profile cannot. Someone who finished the intro before
+ * profiles existed lands straight on the profile step.
  */
 export default function WelcomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { finishOnboarding } = useAppState();
-  const [step, setStep] = useState(0);
-  const total = WELCOME_STEPS.length + 1;
-  const onSource = step === WELCOME_STEPS.length;
+  const { finishOnboarding, onboarded } = useAppState();
+  const { profile, saveProfile } = useProfile();
+  const PROFILE_STEP = WELCOME_STEPS.length;
+  const [step, setStep] = useState(onboarded ? PROFILE_STEP : 0);
+  const total = WELCOME_STEPS.length + 2;
+  const onProfile = step === PROFILE_STEP;
+  const onSource = step === PROFILE_STEP + 1;
+  const [draft, setDraft] = useState<ProfileDraft>(() => draftOf(profile));
+  const [showErrors, setShowErrors] = useState(false);
+  const checked = validateProfile(draft);
 
   const done = () => {
     finishOnboarding();
     router.replace('/');
   };
+  // Skip leaves the intro, never the profile.
+  const skip = () => (profile ? done() : setStep(PROFILE_STEP));
+  const next = () => {
+    if (onSource) return done();
+    if (onProfile) {
+      if (!checked.ok) return setShowErrors(true);
+      void saveProfile(checked.value);
+    }
+    setStep((s) => s + 1);
+  };
+  const cta = onSource ? 'Start using VitaliQ' : onProfile ? 'Save and continue' : 'Next';
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{
         flex: 1,
         backgroundColor: colors.indigo,
@@ -50,10 +75,13 @@ export default function WelcomeScreen() {
           paddingTop: space.md,
         }}>
         <VitaliqMark width={44} />
+        {onProfile || onSource ? (
+          <View style={{ minHeight: TOUCH }} />
+        ) : (
         <Pressable
           role="button"
           aria-label="Skip the introduction"
-          onPress={done}
+          onPress={skip}
           style={({ pressed }) => ({
             minHeight: TOUCH,
             justifyContent: 'center',
@@ -64,12 +92,25 @@ export default function WelcomeScreen() {
             Skip
           </AppText>
         </Pressable>
+        )}
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: PAGE_X, paddingBottom: space.xl }}>
-        {onSource ? <SourceStep /> : <TextStep index={step} />}
+        {onSource ? (
+          <SourceStep />
+        ) : onProfile ? (
+          <ProfileStep
+            draft={draft}
+            onChange={setDraft}
+            errors={checked.ok ? {} : checked.errors}
+            showErrors={showErrors}
+          />
+        ) : (
+          <TextStep index={step} />
+        )}
       </ScrollView>
 
       <View style={{ paddingHorizontal: PAGE_X, paddingBottom: space.lg, gap: space.lg }}>
@@ -89,8 +130,8 @@ export default function WelcomeScreen() {
 
         <Pressable
           role="button"
-          aria-label={onSource ? 'Start using VitaliQ' : 'Next'}
-          onPress={() => (onSource ? done() : setStep((s) => s + 1))}
+          aria-label={cta}
+          onPress={next}
           style={({ pressed }) => ({
             height: 56,
             borderRadius: radius.pill,
@@ -100,11 +141,29 @@ export default function WelcomeScreen() {
             opacity: pressed ? 0.85 : 1,
           })}>
           <AppText variant="heading" color={colors.buttonOnIndigoText} style={{ fontFamily: fonts.semibold }}>
-            {onSource ? 'Start using VitaliQ' : 'Next'}
+            {cta}
           </AppText>
         </Pressable>
       </View>
-    </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** The profile instead of an account: four fields, stored on this phone only. */
+function ProfileStep(props: Omit<Parameters<typeof ProfileForm>[0], 'tone'>) {
+  const colors = useColors();
+  return (
+    <Animated.View entering={FadeIn.duration(duration.base)} style={{ paddingTop: space.huge, gap: space.lg }}>
+      <AppText variant="title" role="heading" aria-level={1} color={colors.onIndigo} style={{ fontSize: 32, lineHeight: 40 }}>
+        Tell us about you.
+      </AppText>
+      <AppText variant="body" color={colors.onIndigoMuted} style={{ lineHeight: 25 }}>
+        No account needed. This stays on your phone, and you can change it any time from You.
+      </AppText>
+      <View style={{ marginTop: space.sm }}>
+        <ProfileForm {...props} tone="indigo" />
+      </View>
+    </Animated.View>
   );
 }
 
