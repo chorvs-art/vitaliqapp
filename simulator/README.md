@@ -129,3 +129,26 @@ real readings.
 | `vitaliq_sim/web/console.html` | The panel |
 | `vitaliq_sim/web/watch.html` | The watch's own screen |
 | `vitaliq_sim/web/rig.css` | Every colour, font and dimension both pages use |
+
+## AI explanations (optional)
+
+The rig can also answer for the app's Insights screen: plain-language cards, a few
+everyday-habit options and the Ask VitaliQ chat, written by Gemini from the findings the app
+already shows. It exists so the demonstration works with no account and no backend.
+
+```
+  phone  --(paired token)-->  rig /ai/v1/{insights,recommendations,chat}  -->  Gemini
+```
+
+- Put the key in `simulator/.env` (gitignored): `VITALIQ_GEMINI_API_KEY=...`. It stays on this
+  machine. Never put it in the app's `.env`: anything prefixed `EXPO_PUBLIC_` ships in the APK.
+- Optional: `VITALIQ_AI_MODEL` (default `gemini-3.5-flash-lite`).
+- Only a phone that has paired with the watch can call it. Requests are capped in size and
+  limited to 20 a minute per phone. Each route has fixed instructions; the app cannot send its
+  own prompt.
+- The app checks every answer with the same wording rules as its built-in text and drops
+  anything that diagnoses, names causes, instructs or claims certainty. If the rig, the key or
+  the network fails, the app shows exactly what it showed before.
+- Without `simulator/.env` the routes answer `503 ai_not_configured` and nothing else changes.
+- Restart the rig after adding the key. Generated data only: this is not approved for a real
+  person's readings, and the app does not use it for Health Connect.
