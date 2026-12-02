@@ -18,9 +18,6 @@ import type { LiveResult } from './pipeline';
 
 export type LogCategory = 'sleep' | 'movement' | 'body';
 
-export const LOG_FILTERS = ['All', 'Sleep', 'Movement', 'Body', 'Changes'] as const;
-export type LogFilter = (typeof LOG_FILTERS)[number];
-
 export type LogEntry = {
   id: string;
   /** ISO instant used for ordering. */
@@ -37,14 +34,11 @@ export type LogEntry = {
   change: string | null;
 };
 
-export type LogSummaryItem = { metric: HealthMetricKey; label: string; value: string | null };
-
 export type DayLog = {
   date: DateKey;
   /** True when `date` is the read's own today. */
   isToday: boolean;
   entries: LogEntry[];
-  summary: LogSummaryItem[];
   changes: number;
 };
 
@@ -86,7 +80,7 @@ function clock(iso: string, offsetSeconds: number | null): string {
 }
 
 /** Same day assignment as the engine (daily.ts): sleep belongs to the day it ends on. */
-function dayOf(r: NormalizedReading): DateKey | null {
+export function dayOf(r: NormalizedReading): DateKey | null {
   return localDateOf(r.metric === 'sleepSession' ? r.end : r.start, r.zoneOffsetSeconds)?.date ?? null;
 }
 
@@ -242,23 +236,102 @@ export function dayLog(live: LiveResult | null, date?: DateKey): DayLog | null {
 
   entries.sort((a, b) => (a.at === b.at ? a.id.localeCompare(b.id) : Date.parse(a.at) - Date.parse(b.at)));
 
-  const rhr = streamFor(analysis, 'restingHeartRate', 'resting_bpm');
-  const rhrValue = dayValue(rhr, day);
   return {
     date: day,
     isToday: day === analysis.today,
     entries,
-    summary: [
-      { metric: 'sleepSession', label: 'Sleep', value: sessionMin !== null ? duration(sessionMin) : null },
-      { metric: 'steps', label: 'Steps', value: stepCount !== null ? Math.round(stepCount).toLocaleString() : null },
-      { metric: 'restingHeartRate', label: 'Resting HR', value: rhrValue !== null ? `${Math.round(rhrValue)} bpm` : null },
-    ],
     changes: entries.filter((e) => e.change).length,
   };
 }
 
-export function filterLog(entries: readonly LogEntry[], filter: LogFilter): LogEntry[] {
-  if (filter === 'All') return [...entries];
-  if (filter === 'Changes') return entries.filter((e) => e.change);
-  return entries.filter((e) => e.category === filter.toLowerCase());
+// ------------------------------------------------------------------ ranges
+
+/** A stream averaged over a range. Heart rate is descriptive only and has no daily value. */
+const AVERAGED: { metric: HealthMetricKey; basis: MeasurementBasis; title: string }[] = [
+  { metric: 'sleepSession', basis: 'sleep_session_min', title: 'Sleep' },
+  { metric: 'sleepSession', basis: 'sleep_asleep_min', title: 'Time asleep' },
+  { metric: 'steps', basis: 'daily_steps', title: 'Steps' },
+  { metric: 'restingHeartRate', basis: 'resting_bpm', title: 'Resting heart rate' },
+  { metric: 'hrvRmssd', basis: 'rmssd_ms', title: 'Heart rate variability' },
+  { metric: 'respiratoryRate', basis: 'breaths_per_min', title: 'Respiratory rate' },
+  { metric: 'skinTemperature', basis: 'skin_temp_delta_c', title: 'Skin temperature' },
+];
+
+export type RangeAverage = {
+  id: string;
+  metric: HealthMetricKey;
+  title: string;
+  /** Mean of the engine's daily values in the range, formatted. */
+  value: string;
+  /** Days in the range that had a value for this stream. */
+  days: number;
+  /** Lowest and highest daily value, formatted. */
+  low: string;
+  high: string;
+  /** Days in the range the engine scored this stream away from your normal. */
+  changes: number;
+};
+
+export type RangeLog = {
+  from: DateKey;
+  to: DateKey;
+  /** Days in the range with at least one value. */
+  daysWithData: number;
+  averages: RangeAverage[];
+  changes: number;
+};
+
+function rangeText(basis: MeasurementBasis, v: number): string {
+  if (basis === 'sleep_session_min' || basis === 'sleep_asleep_min') return duration(v);
+  if (basis === 'daily_steps') return `${Math.round(v).toLocaleString()} steps`;
+  return valueText(basis, v, true);
+}
+
+/** `days` back from `to`, inclusive: lastDays('2026-12-02', 7) starts on 2026-11-26. */
+export function rangeStart(to: DateKey, days: number): DateKey {
+  const d = new Date(`${to}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (days - 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Averages of each stream's daily values from `from` to `to` (inclusive, either order). Today's
+ * steps are still being counted, so they are left out of the step average.
+ */
+export function rangeLog(live: LiveResult | null, from: DateKey, to: DateKey): RangeLog | null {
+  if (!live?.read || !live.analysis) return null;
+  const { analysis } = live;
+  const [lo, hi] = from <= to ? [from, to] : [to, from];
+  const inRange = (d: DateKey) => d >= lo && d <= hi;
+  const covered = new Set<DateKey>();
+  const averages: RangeAverage[] = [];
+  for (const a of AVERAGED) {
+    const s = streamFor(analysis, a.metric, a.basis);
+    if (!s) continue;
+    const values: number[] = [];
+    for (const d of s.stream.days) {
+      if (d.value === null || !inRange(d.date) || (a.basis === 'daily_steps' && d.date === analysis.today)) continue;
+      covered.add(d.date);
+      values.push(d.value);
+    }
+    if (!values.length) continue;
+    const mean = values.reduce((n, v) => n + v, 0) / values.length;
+    averages.push({
+      id: s.stream.id,
+      metric: a.metric,
+      title: a.title,
+      value: rangeText(a.basis, mean),
+      days: values.length,
+      low: rangeText(a.basis, Math.min(...values)),
+      high: rangeText(a.basis, Math.max(...values)),
+      changes: analysis.deviations.filter((x) => x.streamId === s.stream.id && inRange(x.date)).length,
+    });
+  }
+  return {
+    from: lo,
+    to: hi,
+    daysWithData: covered.size,
+    averages,
+    changes: averages.reduce((n, a) => n + a.changes, 0),
+  };
 }

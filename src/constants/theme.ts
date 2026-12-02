@@ -54,6 +54,8 @@ const light = {
   muted: '#5E5E6C',
   onIndigo: '#FFFFFF',
   onIndigoMuted: '#B9B2E0',
+  /** Error text on the indigo welcome screens, in both themes (indigo is dark in both). */
+  dangerOnIndigo: '#FF9C90',
   /** Tappable text on the page (`paper`). `indigo` is a surface colour, never text on paper. */
   link: '#4B35D6',
   /** The white pill button that sits on an indigo card, in either theme. */
@@ -134,6 +136,8 @@ const dark: Palette = {
   muted: '#9A9AAA',
   onIndigo: '#FFFFFF',
   onIndigoMuted: '#B9B2E0',
+  /** Error text on the indigo welcome screens, in both themes (indigo is dark in both). */
+  dangerOnIndigo: '#FF9C90',
   link: '#A79BFF',
   buttonOnIndigo: '#FFFFFF',
   buttonOnIndigoText: '#141225',

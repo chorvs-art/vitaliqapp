@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ChevronUp } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, View, type ScrollViewInstance } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountHistory } from '@/components/account-results';
 import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
+import { BandLine, DayBars, DivergingBars, StageBar, TodaySeries } from '@/components/metric-charts';
 import { MetricTile, TileGrid } from '@/components/metric-tile';
 import { latestZ, streamStatus } from '@/components/overview-model';
 import { SafetyNote } from '@/components/safety-note';
@@ -15,14 +16,16 @@ import { DayStrip, shortDay } from '@/components/ui/day-strip';
 import { Disclosure } from '@/components/ui/disclosure';
 import { IconBadge, metricHue } from '@/components/ui/icon-badge';
 import { Reveal } from '@/components/ui/motion';
-import { Card, Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
+import { Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
 import { Sparkline } from '@/components/ui/sparkline';
 import { STATUS_WORD } from '@/components/ui/status-mark';
-import { PAGE_X, PAGE_X_GRID, space, TOUCH } from '@/constants/theme';
+import { PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { metricRows, type MetricRowModel } from '@/health/dashboard';
+import { duration } from '@/health/day-log';
 import { INTELLIGENCE_CONFIG } from '@/health/intelligence/config';
-import type { StreamAnalysis } from '@/health/intelligence/types';
-import { activeAnalysis, type ActiveHealth } from '@/health/pipeline';
+import type { MeasurementBasis, StreamAnalysis } from '@/health/intelligence/types';
+import { chartKind, dayPoints, hasToday, lastNightStages, recordToday, todaySeries, usualBand } from '@/health/metric-analytics';
+import { activeAnalysis, type ActiveHealth, type LiveResult } from '@/health/pipeline';
 import { friendlyDate, persistenceText, valueText } from '@/health/interpretation/interpret';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
@@ -40,60 +43,29 @@ export default function MetricsScreen() {
 
 const EVAL_LABEL = { deviation: 'Different from usual', within_baseline: 'Close to usual', missing: 'No reading', not_scored: 'Not compared' } as const;
 
-/**
- * The grid, and the selected tile's detail below it on the same screen. Tapping a tile (or arriving
- * from a Health link with `?metric=`) scrolls to the detail; the detail's "All metrics" control
- * scrolls back to the grid.
- */
-function useGridSelection(linked: string | undefined) {
-  const scroll = useRef<ScrollViewInstance>(null);
-  const animated = !useReducedMotion();
-  const detailY = useRef(0);
-  const wantScroll = useRef(false);
-  const [picked, setPicked] = useState<string | null>(linked ?? null);
-
-  // Health and the sample pattern card link here with ?metric=… Follow a new link during render.
-  const [followed, setFollowed] = useState(linked);
-  if (linked !== followed) {
-    setFollowed(linked);
-    if (linked) setPicked(linked);
-  }
-  useEffect(() => {
-    if (!followed) return;
-    wantScroll.current = true;
-    if (detailY.current > 0) scroll.current?.scrollTo({ y: detailY.current, animated });
-  }, [followed, animated]);
-
-  return {
-    scroll,
-    picked,
-    select: (id: string) => {
-      wantScroll.current = true;
-      setPicked(id);
-    },
-    onDetailLayout: (e: LayoutChangeEvent) => {
-      detailY.current = Math.max(0, e.nativeEvent.layout.y - space.lg);
-      if (wantScroll.current) {
-        wantScroll.current = false;
-        scroll.current?.scrollTo({ y: detailY.current, animated });
-      }
-    },
-    toGrid: () => scroll.current?.scrollTo({ y: 0, animated }),
-  };
-}
-
 function HealthMetrics({ active }: { active: ActiveHealth }) {
   const colors = useColors();
   const params = useLocalSearchParams<{ metric?: string }>();
-  const { scroll, picked, select, onDetailLayout, toGrid } = useGridSelection(params.metric);
+  const [picked, setPicked] = useState<string | null>(params.metric ?? null);
+  // Health and the sample pattern card link here with ?metric=...: a new link opens that metric.
+  const [followed, setFollowed] = useState(params.metric);
+  if (params.metric !== followed) {
+    setFollowed(params.metric);
+    if (params.metric) setPicked(params.metric);
+  }
   const analysis = activeAnalysis(active);
   const rows = analysis ? metricRows(analysis) : [];
-  const streamId = rows.some((r) => r.streamId === picked) ? picked : (rows[0]?.streamId ?? null);
   const streamOf = (id: string) => analysis?.streams.find((x) => x.stream.id === id) ?? null;
-  const a = streamId ? streamOf(streamId) : null;
-  const row = rows.find((r) => r.streamId === streamId) ?? null;
+  const a = picked ? streamOf(picked) : null;
+  const row = rows.find((r) => r.streamId === picked) ?? null;
+
+  // Keep today's running values as they arrive, so the Today chart can draw the day's curve.
+  useEffect(() => {
+    for (const s of analysis?.streams ?? []) recordToday(active.live, s);
+  }, [active.live, analysis]);
+
   return (
-    <Screen scrollRef={scroll} header={<ScreenHeader title="Metrics" />}>
+    <Screen header={<ScreenHeader title="Metrics" />}>
       <SourceBanner mode={active.mode} />
       {!analysis || active.live?.phase !== 'ready' ? <LiveStatusCard live={active.live} /> : null}
       {rows.length ? (
@@ -111,8 +83,8 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
                   date={r.latest?.date}
                   status={status}
                   visual={s ? <StreamVisual a={s} row={r} /> : null}
-                  selected={r.streamId === streamId}
-                  onPress={() => select(r.streamId)}
+                  selected={r.streamId === picked}
+                  onPress={() => setPicked(r.streamId)}
                   accessibilityLabel={`${r.label}: ${r.latest ? `${r.latest.text} on ${r.latest.date}` : 'no value'}.${status ? ` ${STATUS_WORD[status]}.` : ''} ${r.baselineText}.`}
                 />
               );
@@ -124,13 +96,7 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
           No eligible measurements. Nothing is shown in their place.
         </AppText>
       ) : null}
-      {a && row ? (
-        <View key={row.streamId} onLayout={onDetailLayout}>
-          <Reveal index={1}>
-            <StreamDetail a={a} row={row} onBack={toGrid} />
-          </Reveal>
-        </View>
-      ) : null}
+      <StreamSheet a={a} row={row} live={active.live} onClose={() => setPicked(null)} />
       {active.mode === 'phone' ? (
         <Reveal index={2}>
           <AccountHistory />
@@ -153,12 +119,64 @@ function StreamVisual({ a, row, wide = false }: { a: StreamAnalysis; row: Metric
   return <BaselineGauge value={null} range={[0, 1]} band={[0, 0]} color={hue} startLabel=" " endLabel=" " />;
 }
 
-/** The selected stream: value and gauge first, the last days at a glance, every statistic one tap down. */
-function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowModel; onBack: () => void }) {
+/** Values in each chart's own words: hours of sleep, whole steps, the unit everywhere else. */
+function fmtFor(basis: MeasurementBasis): (v: number) => string {
+  if (basis === 'sleep_session_min' || basis === 'sleep_asleep_min') return duration;
+  if (basis === 'daily_steps') return (v) => Math.round(v).toLocaleString();
+  if (basis === 'hr_series') return (v) => `${Math.round(v)}`;
+  return (v) => valueText(basis, v, true);
+}
+
+/** A tapped tile opens here: value and gauge first, then today, then the charts for its type, every statistic one tap down. */
+function StreamSheet({
+  a,
+  row,
+  live,
+  onClose,
+}: {
+  a: StreamAnalysis | null;
+  row: MetricRowModel | null;
+  live: LiveResult | null;
+  onClose: () => void;
+}) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   return (
-    <Card style={{ marginHorizontal: PAGE_X_GRID, marginTop: space.xl, padding: space.xl, gap: space.md }}>
-      <DetailHeader metric={row.metric} title={row.label} onBack={onBack} />
+    <Modal visible={!!(a && row)} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable aria-label="Close" onPress={onClose} style={{ flex: 1, minHeight: 48, backgroundColor: colors.scrim }} />
+      {a && row ? (
+        <View
+          style={{
+            maxHeight: '92%',
+            backgroundColor: colors.card,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+          }}>
+          <View style={{ paddingHorizontal: PAGE_X, paddingTop: space.xl }}>
+            <SheetHeader metric={row.metric} title={row.label} onClose={onClose} />
+          </View>
+          <ScrollView
+            contentContainerStyle={{ paddingHorizontal: PAGE_X, paddingTop: space.md, paddingBottom: insets.bottom + space.xl, gap: space.md }}>
+            <StreamBody a={a} row={row} live={live} />
+          </ScrollView>
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+function StreamBody({ a, row, live }: { a: StreamAnalysis; row: MetricRowModel; live: LiveResult | null }) {
+  const colors = useColors();
+  const hue = metricHue(colors, row.metric);
+  const basis = a.stream.basis;
+  const fmt = fmtFor(basis);
+  const points = dayPoints(a);
+  const today = hasToday(basis) ? todaySeries(live, a) : null;
+  const night = lastNightStages(live, a);
+  const kind = chartKind(basis);
+  const usual = basis === 'hr_series' ? null : a.baseline.median;
+  return (
+    <>
       <AppText variant="stamp" color={colors.muted}>
         {row.sourceText}
       </AppText>
@@ -172,16 +190,66 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
       </View>
       <StreamVisual a={a} row={row} wide />
       <AppText variant="body">{row.baselineText}</AppText>
+
+      {today ? (
+        <View style={{ gap: space.sm, marginTop: space.md }}>
+          <SectionLabel>Today</SectionLabel>
+          {today.length ? (
+            <TodaySeries
+              points={today}
+              color={hue}
+              cumulative={basis === 'daily_steps'}
+              fmt={basis === 'hr_series' ? (v) => `${Math.round(v)} bpm` : fmt}
+              unit={basis === 'hr_series' ? 'Heart rate' : 'Steps'}
+            />
+          ) : (
+            <AppText variant="caption" color={colors.muted}>
+              No readings yet today.
+            </AppText>
+          )}
+        </View>
+      ) : null}
+
+      {night ? (
+        <View style={{ gap: space.sm, marginTop: space.md }}>
+          <SectionLabel>{`Night of ${friendlyDate(night.date)}`}</SectionLabel>
+          <StageBar stages={night.stages} fmt={duration} color={hue} />
+        </View>
+      ) : null}
+
+      {points.some((p) => p.value !== null) ? (
+        <View style={{ gap: space.sm, marginTop: space.md }}>
+          <SectionLabel>{basis === 'hr_series' ? 'Samples per day' : `Last ${points.length} days`}</SectionLabel>
+          {kind === 'band-line' ? (
+            <BandLine points={points} band={usualBand(a)} color={hue} fmt={fmt} unit={row.label} />
+          ) : kind === 'diverging' ? (
+            <DivergingBars points={points} color={hue} fmt={fmt} />
+          ) : (
+            <DayBars
+              points={points}
+              usual={usual}
+              color={hue}
+              fmt={fmt}
+              today={live?.analysis?.today}
+              unit={basis === 'hr_series' ? 'Heart rate samples' : row.label}
+            />
+          )}
+        </View>
+      ) : null}
+
       {a.stream.baselineEligible && a.evaluation.length ? (
-        <DayStrip
-          days={a.evaluation.map((e) => ({
-            key: e.date,
-            label: shortDay(e.date),
-            spoken: e.date,
-            value: e.observed === null ? null : valueText(a.stream.basis, e.observed),
-            status: e.status,
-          }))}
-        />
+        <View style={{ gap: space.sm, marginTop: space.md }}>
+          <SectionLabel>Compared with your usual</SectionLabel>
+          <DayStrip
+            days={a.evaluation.map((e) => ({
+              key: e.date,
+              label: shortDay(e.date),
+              spoken: e.date,
+              value: e.observed === null ? null : valueText(a.stream.basis, e.observed),
+              status: e.status,
+            }))}
+          />
+        </View>
       ) : null}
       <Disclosure label="Details" accessibilityLabel={{ closed: 'Show your usual and day-by-day details', open: 'Hide details' }}>
         <View style={{ gap: 4 }}>
@@ -208,7 +276,10 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
                   <AppText variant="caption" color={colors.muted}>
                     {friendlyDate(e.date)}
                   </AppText>
-                  <AppText variant="captionStrong" color={e.status === 'deviation' ? colors.accentText : colors.ink} style={{ flexShrink: 1, textAlign: 'right' }}>
+                  <AppText
+                    variant="captionStrong"
+                    color={e.status === 'deviation' ? colors.accentText : colors.ink}
+                    style={{ flexShrink: 1, textAlign: 'right' }}>
                     {e.observed === null ? EVAL_LABEL[e.status] : `${valueText(a.stream.basis, e.observed)} · ${EVAL_LABEL[e.status]}`}
                   </AppText>
                 </View>
@@ -224,37 +295,32 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
           {a.stream.days.length} days with records in the window. Days without records are left out, never filled in.
         </AppText>
       </Disclosure>
-    </Card>
+    </>
   );
 }
 
-/** Badge, title and the way back up to the grid. */
-function DetailHeader({ metric, title, onBack }: { metric: MetricRowModel['metric']; title: string; onBack: () => void }) {
+/** Badge, title and the close control. */
+function SheetHeader({ metric, title, onClose }: { metric: MetricRowModel['metric']; title: string; onClose: () => void }) {
   const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <IconBadge metric={metric} />
-      <AppText variant="title" role="heading" aria-level={2} style={{ flex: 1, fontSize: 22, lineHeight: 28 }}>
+      <AppText variant="title" role="heading" aria-level={1} style={{ flex: 1, fontSize: 22, lineHeight: 28 }}>
         {title}
       </AppText>
       <Pressable
         role="button"
-        aria-label="Back to all metrics"
-        onPress={onBack}
+        aria-label="Close"
+        onPress={onClose}
         style={({ pressed }) => ({
-          minWidth: TOUCH,
-          minHeight: TOUCH,
-          marginRight: -space.sm,
-          flexDirection: 'row',
+          width: TOUCH,
+          height: TOUCH,
+          marginRight: -10,
           alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 2,
+          justifyContent: 'center',
           opacity: pressed ? 0.6 : 1,
         })}>
-        <AppText variant="captionStrong" color={colors.link}>
-          All
-        </AppText>
-        <ChevronUp size={16} color={colors.link} />
+        <X size={20} color={colors.ink} />
       </Pressable>
     </View>
   );

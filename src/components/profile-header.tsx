@@ -1,16 +1,23 @@
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown, Pencil, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ProfileForm } from '@/components/profile-form';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
-import { PAGE_X, radius, space } from '@/constants/theme';
+import { Button } from '@/components/ui/button';
+import { PAGE_X, radius, space, TOUCH } from '@/constants/theme';
+import { draftOf, initialsOf, validateProfile, type Profile, type ProfileDraft } from '@/lib/profile';
 import { useAuth } from '@/state/auth';
+import { useProfile } from '@/state/profile';
 import { useColors } from '@/state/theme';
 
 /**
- * Who is signed in. The name and initials come from the account, never from sample data: a
- * hardcoded student name reads as the viewer's own and there is no label that fixes that.
+ * Who this is. The name, initials, age, weight and height come from the on-phone profile made in
+ * the welcome flow (lib/profile.ts), never from sample data: a hardcoded student name reads as the
+ * viewer's own and there is no label that fixes that. Without a profile it falls back to the
+ * account address. The pencil opens the same form to edit it.
  *
  * Signed out is a supported state, not an error — the readings, baselines and findings are all
  * worked out on this phone, so the app is fully usable without an account. The status chip says
@@ -29,10 +36,14 @@ function initialsFor(email: string): string {
 export function ProfileHeader() {
   const colors = useColors();
   const { status, email } = useAuth();
+  const { profile } = useProfile();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const signedIn = status === 'signed-in' && !!email;
-  const name = signedIn ? email : 'Not signed in';
+  const name = profile?.name ?? (signedIn ? email : 'Not signed in');
+  const facts = profile ? `${profile.age} yrs · ${profile.weightKg} kg · ${profile.heightCm} cm` : null;
+  const known = !!profile || signedIn;
   const chip = signedIn ? 'Signed in' : status === 'unconfigured' ? 'No account server' : 'On this phone only';
   const detail = signedIn
     ? 'Signed in. Preferences and family invites sync to this account.'
@@ -44,10 +55,10 @@ export function ProfileHeader() {
     <View style={{ paddingHorizontal: PAGE_X, paddingTop: space.xl, gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <Avatar
-          initials={signedIn ? initialsFor(email) : '--'}
+          initials={profile ? initialsOf(profile.name) : signedIn ? initialsFor(email) : '--'}
           size={64}
-          background={signedIn ? colors.accent : colors.chipFill}
-          color={signedIn ? colors.onIndigo : colors.muted}
+          background={known ? colors.accent : colors.chipFill}
+          color={known ? colors.onIndigo : colors.muted}
         />
         <View style={{ flex: 1, gap: space.xs, alignItems: 'flex-start' }}>
           <AppText
@@ -55,9 +66,14 @@ export function ProfileHeader() {
             role="heading"
             aria-level={1}
             numberOfLines={1}
-            style={{ fontSize: signedIn ? 18 : 22, lineHeight: 28, alignSelf: 'stretch' }}>
+            style={{ fontSize: profile ? 22 : signedIn ? 18 : 22, lineHeight: 28, alignSelf: 'stretch' }}>
             {name}
           </AppText>
+          {facts ? (
+            <AppText variant="caption" color={colors.muted} aria-label={`${profile?.age} years, ${profile?.weightKg} kilograms, ${profile?.heightCm} centimetres`}>
+              {facts}
+            </AppText>
+          ) : null}
           <Pressable
             role="button"
             aria-expanded={open}
@@ -82,12 +98,97 @@ export function ProfileHeader() {
             </View>
           </Pressable>
         </View>
+        {profile ? (
+          <Pressable
+            role="button"
+            aria-label="Edit your profile"
+            onPress={() => setEditing(true)}
+            style={({ pressed }) => ({
+              width: TOUCH,
+              height: TOUCH,
+              borderRadius: TOUCH / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.chipFill,
+              opacity: pressed ? 0.6 : 1,
+            })}>
+            <Pencil size={18} color={colors.ink} />
+          </Pressable>
+        ) : null}
       </View>
+      {profile ? <ProfileSheet visible={editing} profile={profile} onClose={() => setEditing(false)} /> : null}
       {open ? (
         <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
           {detail}
         </AppText>
       ) : null}
     </View>
+  );
+}
+
+/** Edit the on-phone profile: the welcome form, on a sheet. */
+function ProfileSheet({ visible, profile, onClose }: { visible: boolean; profile: Profile; onClose: () => void }) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { saveProfile } = useProfile();
+  const [draft, setDraft] = useState<ProfileDraft>(() => draftOf(profile));
+  const [showErrors, setShowErrors] = useState(false);
+  const checked = validateProfile(draft);
+
+  // Every opening starts from what is saved, not from an abandoned edit.
+  const close = () => {
+    setDraft(draftOf(profile));
+    setShowErrors(false);
+    onClose();
+  };
+  const save = () => {
+    if (!checked.ok) return setShowErrors(true);
+    // The creation date belongs to the profile, not to this edit.
+    void saveProfile({ ...checked.value, createdAt: profile.createdAt });
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <Pressable aria-label="Close" onPress={close} style={{ flex: 1, backgroundColor: colors.scrim }} />
+        <View
+          style={{
+            maxHeight: '90%',
+            backgroundColor: colors.card,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+          }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAGE_X, paddingTop: space.xl }}>
+            <AppText variant="title" role="heading" aria-level={1} style={{ flex: 1, fontSize: 20, lineHeight: 26 }}>
+              Your profile
+            </AppText>
+            <Pressable
+              role="button"
+              aria-label="Close"
+              onPress={close}
+              style={({ pressed }) => ({
+                width: TOUCH,
+                height: TOUCH,
+                marginRight: -10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.6 : 1,
+              })}>
+              <X size={20} color={colors.ink} />
+            </Pressable>
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: PAGE_X, paddingTop: space.md, paddingBottom: insets.bottom + space.lg, gap: space.lg }}>
+            <AppText variant="caption" color={colors.muted}>
+              Kept on this phone only.
+            </AppText>
+            <ProfileForm draft={draft} onChange={setDraft} errors={checked.ok ? {} : checked.errors} showErrors={showErrors} tone="card" />
+            <Button label="Save" onPress={save} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }

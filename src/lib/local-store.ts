@@ -46,4 +46,5 @@ export async function removeKey(key: string): Promise<void> {
 
 export const STORE_KEYS = {
   preferences: 'vitaliq.preferences.v1',
+  profile: 'vitaliq.profile.v1',
 } as const;

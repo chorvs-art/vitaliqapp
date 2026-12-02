@@ -5,8 +5,10 @@
  * one exception: each face has its own mascot that reacts to the face's own numbers, so the wrist
  * feels alive. It stays inside the same limits, though:
  * - Data state comes first: off the wrist, loading, waiting and errors win over any reading.
- * - A reading never makes it apologetic or slump; those stay for things that went wrong.
- * - Attentive means "something here left your range, take a look", never a diagnosis.
+ * - The Today and Pattern faces (and Health, which mirrors Today) show a mood from what moved on
+ *   the latest day, so each simulator scenario reads at a glance (moodMascot below). The mood names
+ *   a pattern of readings, never a diagnosis.
+ * - Attentive means "something here left your range, take a look".
  *
  * The simulator's watch.html carries the same table (`faceMascot`); change both together.
  * Pure and free of React so it can run in Node.
@@ -48,10 +50,9 @@ export function faceMascot(face: FaceKey, model: FaceModel, phase: LivePhase | n
   switch (face) {
     case 'today':
     case 'pattern': {
-      const n = model.moved.length;
       // Nothing read yet is not the same as "everything is in range".
-      if (n === 0 && Object.keys(latest).length === 0) return at('patient', `${face}:none`);
-      return n === 0 ? calm(`${face}:0`) : at('attentive', `${face}:${n}`);
+      if (model.moved.length === 0 && Object.keys(latest).length === 0) return at('patient', `${face}:none`);
+      return moodMascot(model.moved, face);
     }
     case 'sleep': {
       const minutes = latest.sleepSession;
@@ -83,3 +84,22 @@ export function faceMascot(face: FaceKey, model: FaceModel, phase: LivePhase | n
 }
 
 const show = (v: number | undefined, digits = 0) => (v === undefined ? '-' : v.toFixed(digits));
+
+/**
+ * The overall mood from the metrics flagged on the latest day, first match wins:
+ * - skin temperature or respiratory rate flagged (the body signals that move when you are run
+ *   down, as in the Illness onset scenario): apologetic, slumping. "Sad";
+ * - steps far above your usual (Hard training): pleased, waving;
+ * - sleep below your usual (One late night, Exam week): resting. "Tired";
+ * - anything else flagged: attentive;
+ * - nothing flagged (Ordinary week): calm, with a nod.
+ * The simulator's watch.html has the same rules (`moodMascot`); change both together.
+ */
+export function moodMascot(moved: readonly { metric: HealthMetricKey; delta: number }[], face: FaceKey = 'today'): FaceMascot {
+  const delta = (m: HealthMetricKey) => moved.find((x) => x.metric === m)?.delta;
+  const key = `${face}:${moved.map((m) => `${m.metric}${m.delta > 0 ? '+' : '-'}`).sort().join(',') || '0'}`;
+  if (delta('skinTemperature') !== undefined || delta('respiratoryRate') !== undefined) return at('apologetic', key, 'slump');
+  if ((delta('steps') ?? 0) > 0) return at('pleased', key, 'wave');
+  if ((delta('sleepSession') ?? 0) < 0) return at('resting', key);
+  return moved.length ? at('attentive', key) : calm(key);
+}
