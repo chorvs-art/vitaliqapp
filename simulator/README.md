@@ -62,19 +62,21 @@ instead of a random pick of scenarios:
 
 | Step | Take on the band | What the app shows |
 |---|---|---|
-| 1. Pair the band and set up | Ordinary week | Profile on the phone, pairing with one code |
+| 1. Pair the band and set up *(optional)* | Ordinary week | Profile on the phone, pairing with one code |
 | 2. Learn the user's normal | Ordinary week | A personal 21-day baseline; nothing changed, nothing said |
 | 3. Ignore a one-off | One late night | One day out of range is not a pattern, so no alert |
 | 4. Spot a pattern building | Exam week | Readings down together for three days; a rise under the threshold is shown, not flagged |
 | 5. Connect several signals, with evidence | Illness onset | Four readings together, with evidence and no diagnosis |
 | 6. Handle missing data honestly | Illness onset, off the wrist | Missing data stays missing |
-| 7. Show the way back | Returning to normal | Readings returning to the personal range |
+| 7. Show the way back *(optional)* | Returning to normal | Readings returning to the personal range |
 | 8. State the limits *(optional)* | Hard training block | What changed, not why |
 
 Each step shows one factual line about what the take simulates, **Without / With VITALIQ**,
 where to look on the phone, and the key terms it introduces. The speaker notes are about the
 app, not a story.
 
+- **2-minute run** (button, or `/demo?quick`) makes next and previous skip the optional steps,
+  so the flow is 2 → 3 → 4 → 5 → 6 → close. Pair the phone before going on stage.
 - **Right arrow / Page Down** plays the next step on the band (presentation clickers send
   Page Down). **Left / Page Up** goes back. **N** shows speaker notes (a short line, a full line,
   and what the engine should report); `/demo?notes` opens with them on. Keep notes off on the

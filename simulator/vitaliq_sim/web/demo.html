@@ -234,6 +234,7 @@
     <p class="label">Each step plays one take on the band. The order matters: every step builds on the one before.</p>
     <p class="fine" id="notice"></p>
   </div>
+  <button class="btn" id="quick-toggle" type="button" aria-pressed="false">2-minute run</button>
   <button class="btn" id="notes-toggle" type="button" aria-pressed="false" aria-controls="notes">Speaker notes</button>
   <a class="btn" href="/console" target="_blank" rel="noopener" style="display:inline-grid;place-items:center;text-decoration:none">Open console</a>
 </header>
@@ -282,7 +283,7 @@
       <button class="btn" id="replay" type="button">Play this step on the band</button>
       <span class="fine count" id="count"></span>
     </div>
-    <p class="fine">Keys: Right arrow or Page Down plays the next step, Left arrow or Page Up goes back, N shows speaker notes.</p>
+    <p class="fine">2-minute run skips the optional steps. Keys: Right arrow or Page Down plays the next step, Left arrow or Page Up goes back, N shows speaker notes.</p>
   </section>
 
   <aside class="side" aria-label="The band right now">
@@ -308,6 +309,9 @@
 
 const POLL_MS = 1500;
 const NOTES_KEY = 'vitaliq-demo-notes';
+const QUICK_KEY = 'vitaliq-demo-quick';
+/** In the 2-minute run, next and previous step over the optional steps. */
+let quick = false;
 
 /** Metric names as the app says them. */
 const NAMES = {
@@ -347,7 +351,7 @@ function drawRail() {
     button.dataset.played = String(played.has(c.id));
     const when = document.createElement('span');
     when.className = 'when';
-    when.textContent = c.optional ? `Step ${i + 1} · optional` : `Step ${i + 1}`;
+    when.textContent = c.optional ? `Step ${i + 1} · not in the 2-minute run` : `Step ${i + 1}`;
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = c.title;
@@ -405,9 +409,9 @@ function drawChapter() {
     $('chapter-expect').textContent = 'Take questions with the band still on the last step.';
   }
 
-  $('prev').disabled = index === 0;
+  $('prev').disabled = neighbour(index, -1) === index;
   $('next').disabled = closing;
-  $('next').textContent = index === total - 1 ? 'Close the demo' : 'Play next step';
+  $('next').textContent = neighbour(index, 1) >= total ? 'Close the demo' : 'Play next step';
   $('count').textContent = closing ? `Close · ${total} steps` : `Step ${index + 1} of ${total}`;
   drawRail();
 }
@@ -431,6 +435,13 @@ async function play(chapter) {
   } finally {
     inFlight -= 1;
   }
+}
+
+/** The next index in a direction, stepping over optional steps in the 2-minute run. */
+function neighbour(from, direction) {
+  let at = from + direction;
+  while (quick && at >= 0 && at < flow.steps.length && flow.steps[at].optional) at += direction;
+  return at < 0 ? from : at;
 }
 
 function go(next) {
@@ -507,8 +518,17 @@ function setNotes(on) {
 }
 
 $('notes-toggle').addEventListener('click', () => setNotes($('notes').hidden));
-$('prev').addEventListener('click', () => go(index - 1));
-$('next').addEventListener('click', () => go(index + 1));
+
+function setQuick(on) {
+  quick = on;
+  $('quick-toggle').setAttribute('aria-pressed', String(on));
+  localStorage.setItem(QUICK_KEY, on ? '1' : '0');
+  drawChapter();
+}
+
+$('quick-toggle').addEventListener('click', () => setQuick(!quick));
+$('prev').addEventListener('click', () => go(neighbour(index, -1)));
+$('next').addEventListener('click', () => go(neighbour(index, 1)));
 $('replay').addEventListener('click', () => {
   if (index < flow.steps.length) void play(flow.steps[index]);
 });
@@ -517,8 +537,8 @@ $('replay').addEventListener('click', () => {
 document.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
-  if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(index + 1); }
-  else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
+  if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go(neighbour(index, 1)); }
+  else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(neighbour(index, -1)); }
   else if (event.key === 'n' || event.key === 'N') setNotes($('notes').hidden);
 });
 
@@ -531,6 +551,8 @@ const resumed = flow.steps.findIndex((c) => c.id === flow.current);
 index = resumed >= 0 ? resumed : 0;
 if (resumed >= 0) played.add(flow.current);
 setNotes(new URLSearchParams(location.search).has('notes') || localStorage.getItem(NOTES_KEY) === '1');
+quick = new URLSearchParams(location.search).has('quick') || localStorage.getItem(QUICK_KEY) === '1';
+$('quick-toggle').setAttribute('aria-pressed', String(quick));
 drawChapter();
 start();
 </script>

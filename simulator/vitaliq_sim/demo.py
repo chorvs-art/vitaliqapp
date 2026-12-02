@@ -51,7 +51,7 @@ class Step:
     scenario_id: str
     worn: bool = True
     charging: bool = False
-    #: Steps a short slot can skip.
+    #: Steps the 2-minute run skips. Step 1 is done before going on stage (pairing).
     optional: bool = False
 
     def as_json(self) -> dict[str, Any]:
@@ -88,9 +88,10 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("You → Connect", "Band row: Sending 7 of 7 record types · battery · last collected."),
         ),
         say="The band sends seven kinds of readings on its own: heart rate, resting heart rate, HRV, breathing rate, skin temperature, sleep and steps. VITALIQ already holds 21 days of them, and those 21 days become this user's personal normal. The user typed a profile and one pairing code, nothing else.",
-        short="Seven kinds of readings, 21 days of them: that is this user's normal. Setup was a profile and one code.",
+        short="One pairing code. From then on, 21 days of readings become this user's own normal.",
         terms=("baseline", "on-phone"),
         scenario_id="ordinary",
+        optional=True,
     ),
     Step(
         id="baseline",
@@ -103,7 +104,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Metrics → Resting heart rate", "Sheet: the usual line and the range around it."),
         ),
         say="This user's normal resting heart rate is 55 bpm, and a day only counts as unusual if it is about 5 bpm away, because that is how much this person normally varies. The last three days are all at 55. Every other reading is on its normal too, so the app shows no findings: nothing changed, so nothing is said.",
-        short='Normal resting heart rate is 55; a day counts only if it is about 5 bpm away. Last 3 days: 55. No findings.',
+        short='Resting heart rate 55, every day. VITALIQ compares this user only with their own last 21 days. Nothing moved, so nothing is flagged.',
         terms=("baseline", "mad"),
         scenario_id="ordinary",
     ),
@@ -118,7 +119,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Log → Pick a date → yesterday", "Time asleep: \"Below your normal of …\", nothing else marked."),
         ),
         say='Last night the user slept 5 hours 45 minutes. Their normal is 7 hours 8 minutes, so that night is clearly out of range, and the Log marks it. But it happened on 1 of the last 3 days, and a finding needs 2. So no alert: one bad night is not a pattern, and an app that alerts on every bad night gets ignored.',
-        short='Slept 5 h 45 m against a normal of 7 h 08 m, on 1 of 3 days. A finding needs 2, so no alert.',
+        short="One night of 5 h 45 instead of the usual 7 h. That's 1 day out of 3, and a finding needs 2. So no alert.",
         terms=("persistence",),
         scenario_id="late-night",
     ),
@@ -134,7 +135,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Log → Last 7 days", "Averages, each with \"N days away from your normal\"."),
         ),
         say="Three days in a row: sleep down to 5 hours 55 minutes, HRV down from 50 to 34 milliseconds, steps down from 8,200 to about 6,200. All three moved the same way on the same days, so VITALIQ shows them together as one pattern. Resting heart rate went from 55 to 58. You can see it on the chart, but it is inside this person's usual swing of about 5 bpm, so it is not flagged.",
-        short='3 days running: sleep 5 h 55 m, HRV 50 to 34, steps 8,200 to 6,200. Resting heart rate 55 to 58 stays inside its usual swing.',
+        short='Now three days in a row: HRV 50 down to 34, sleep under 6 hours, fewer steps. Same days, same direction, so it shows them as one pattern.',
         terms=("co-occurrence", "z-score"),
         scenario_id="exam-week",
     ),
@@ -150,7 +151,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Ask VitaliQ", "Ask \"What changed?\", then \"What are the limitations?\""),
         ),
         say='On the last two days, four readings moved at once: skin temperature up 1.1 degrees, breathing rate from 14.4 to 16.3 per minute, resting heart rate from 55 to 64, HRV down from 50 to 33. Steps dropped too. Any one of these alone could be noise; four together, two days running, is worth showing. The evidence screen explains what changed, what it cannot tell, and the research behind it. It never says the user is sick.',
-        short='2 days running: skin temperature +1.1 °C, breathing 14.4 to 16.3, resting heart rate 55 to 64, HRV 50 to 33. Shown with evidence, no diagnosis.',
+        short='Two days: temperature up 1.1 °C, breathing 14 to 16, heart rate 55 to 64, HRV down. Four together is a signal. It shows the evidence, never a diagnosis.',
         terms=("co-occurrence", "evidence", "safety-check"),
         scenario_id="illness-onset",
     ),
@@ -165,7 +166,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Log → Today", "Nothing invented for the hours the band was off."),
         ),
         say='The band is now on the charger, so it measures nothing. The phone says "off your wrist", and the Log shows no readings for those hours. Nothing is filled with zeros: a fake zero-step day would drag this person\'s normal down and cause false findings later.',
-        short='Band on the charger: no readings, no zeros. A fake zero-step day would pull the normal down.',
+        short='Band off the wrist: no readings, and no fake zeros that would skew the normal.',
         terms=("missing-data", "provenance"),
         scenario_id="illness-onset",
         worn=False,
@@ -183,9 +184,10 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Metrics → Sleep", "The history chart climbing back to the usual line."),
         ),
         say='Compare with the strained weeks before: resting heart rate was around 63 and is back at 55. HRV was around 34 and is back at 50. Sleep was under 6 hours and is back to 7 hours 8 minutes. The app marks these against the last three weeks, so they read as below or above that strained normal: the user sees the recovery in their own numbers instead of guessing.',
-        short='Strained weeks before: resting heart rate 63, HRV 34, sleep 5 h 50 m. Now 55, 50 and 7 h 08 m.',
+        short='Before: heart rate 63, HRV 34. Now back to 55 and 50. Recovery, in their own numbers.',
         terms=("baseline",),
         scenario_id="recovery",
+        optional=True,
     ),
     Step(
         id="limits",
@@ -197,7 +199,7 @@ FLOW: Final[tuple[Step, ...]] = (
             PhoneStep("Health", "Resting heart rate and HRV flagged; steps far above normal; the mascot waves."),
         ),
         say='Hard training: resting heart rate 63 and HRV 34, almost the same as the illness step. What is different: steps up to about 11,000, and skin temperature unchanged. The heart readings alone cannot tell training from illness, so the app reports what changed and leaves the reason to the user.',
-        short='Resting heart rate 63, HRV 34, like illness. But steps 11,000 and skin temperature unchanged. What changed, not why.',
+        short='Heart rate 63 and HRV 34 look like illness, but steps are 11,000 and temperature is unchanged. It says what changed, not why.',
         terms=("what-not-why",),
         scenario_id="hard-training",
         optional=True,
@@ -225,10 +227,8 @@ BY_STEP: Final[dict[str, Step]] = {s.id: s for s in FLOW}
 assert all(t in TERMS for s in FLOW for t in s.terms), "demo step names an undefined term"
 
 CLOSE: Final = (
-    "Everything you saw came from one rule set: compare each reading with this person's own last "
-    "21 days, speak only when several readings move together for more than one day, show the "
-    "evidence, and keep it all on the phone. Not a medical device: a clearer view of data the "
-    "user already has."
+    "Your own normal, alerts only when several readings agree across days, evidence behind "
+    "each one, all on the phone."
 )
 
 
