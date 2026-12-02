@@ -1,122 +1,154 @@
-import { BookOpen, Footprints, Moon, Zap, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
+import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
+import { SourceSheet } from '@/components/source-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
+import { shortDay } from '@/components/ui/day-strip';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Reveal } from '@/components/ui/motion';
 import { Card, Screen, ScreenHeader } from '@/components/ui/screen';
-import { duration, travel } from '@/constants/motion';
-import { fonts, PAGE_X, space, type Palette } from '@/constants/theme';
-import { LOG_ENTRIES, LOG_FILTERS, LOG_SUMMARY, type LogCategory, type LogEntry } from '@/data/sample';
+import { STATUS_WORD, StatusMark } from '@/components/ui/status-mark';
+import { duration } from '@/constants/motion';
+import { fonts, PAGE_X, space } from '@/constants/theme';
+import { dayLog, filterLog, LOG_FILTERS, logDates, type LogEntry, type LogFilter } from '@/health/day-log';
+import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
-type Filter = (typeof LOG_FILTERS)[number];
-
-/**
- * Category icon and colour, resolved against the active palette rather than fixed at import time.
- * Each category has its own glyph, so it never rests on colour alone.
- */
-const toneFor = (colors: Palette): Record<LogCategory, { Icon: LucideIcon; color: string }> => ({
-  sleep: { Icon: Moon, color: colors.hueSleep },
-  movement: { Icon: Footprints, color: colors.hueSteps },
-  study: { Icon: BookOpen, color: colors.hueBreath },
-  stress: { Icon: Zap, color: colors.hueTemp },
-});
-
-const SUMMARY_TONE: Record<(typeof LOG_SUMMARY)[number]['label'], LogCategory> = {
-  Active: 'movement',
-  Study: 'study',
-  Sleep: 'sleep',
-};
-
+/** Today and the three completed days the engine evaluates (INTELLIGENCE_CONFIG.evaluationDays). */
+const DAYS_SHOWN = 4;
 const BADGE = 32;
 const TIME_W = 48;
 
+/**
+ * Log: one day of what the chosen source recorded, in time order. Rebuilt from the live result
+ * on every read, so a new sync (or a simulator scenario change) changes it like every other tab.
+ */
 export default function LogScreen() {
   const colors = useColors();
-  const tones = toneFor(colors);
-  const [filter, setFilter] = useState<Filter>('All');
-  const entries = useMemo(
-    () => (filter === 'All' ? LOG_ENTRIES : LOG_ENTRIES.filter((e) => e.category === filter.toLowerCase())),
-    [filter],
-  );
+  const { mode, active } = useHealthData();
+  const [filter, setFilter] = useState<LogFilter>('All');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
+
+  // Today plus the completed days the engine compares with your normal. Today itself is never
+  // scored (the day is not over), so changes show up on the days before it.
+  const days = useMemo(() => logDates(active.live).slice(0, DAYS_SHOWN), [active.live]);
+  const today = active.live?.analysis?.today ?? null;
+  // A pick from another source or an older read falls back to the default day.
+  const date = picked && days.includes(picked) ? picked : undefined;
+  const log = useMemo(() => dayLog(active.live, date), [active.live, date]);
+  const entries = useMemo(() => (log ? filterLog(log.entries, filter) : []), [log, filter]);
+  const subtitle = log ? (log.isToday ? `Today · ${shortDay(log.date)}` : shortDay(log.date)) : undefined;
 
   return (
-    <Screen header={<ScreenHeader title="Log" />}>
-      <Reveal index={0}>
-        <Card style={{ marginHorizontal: PAGE_X, marginTop: space.xl, flexDirection: 'row', padding: space.sm, gap: 0 }}>
-          {LOG_SUMMARY.map((s) => {
-            const tone = tones[SUMMARY_TONE[s.label]];
-            return (
-              <View key={s.label} accessible accessibilityLabel={`${s.label} ${s.value}`} style={{ flex: 1, padding: space.sm, gap: space.xs }}>
-                <IconBadge Icon={tone.Icon} color={tone.color} size={24} />
-                <AppText variant="value" style={{ marginTop: space.xs }}>
-                  {s.value}
-                </AppText>
-                <AppText variant="captionStrong" color={colors.muted}>
-                  {s.label}
-                </AppText>
-              </View>
-            );
-          })}
-        </Card>
-      </Reveal>
+    <View style={{ flex: 1 }}>
+      <Screen header={<ScreenHeader title="Log" subtitle={subtitle} />}>
+        <SourceBanner mode={mode} onChange={() => setSourceOpen(true)} />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        role="radiogroup"
-        aria-label="Filter log"
-        contentContainerStyle={{
-          paddingHorizontal: PAGE_X,
-          gap: 8,
-          marginTop: space.lg,
-        }}>
-        {LOG_FILTERS.map((f) => (
-          <Chip key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />
-        ))}
-      </ScrollView>
-
-      <View style={{ marginTop: space.lg, paddingHorizontal: PAGE_X }}>
-        {entries.length === 0 ? (
-          <AppText variant="body" color={colors.muted} style={{ paddingVertical: space.xl }}>
-            Nothing under {filter.toLowerCase()} yet today.
-          </AppText>
+        {!log || !log.entries.length ? (
+          <Reveal index={0}>
+            <LiveStatusCard live={active.live} />
+          </Reveal>
         ) : (
-          entries.map((e, i) => (
-            <Reveal key={e.id} index={i} distance={travel.sm}>
-              <Row entry={e} last={i === entries.length - 1} />
+          <>
+            {days.length > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                role="radiogroup"
+                aria-label="Day"
+                contentContainerStyle={{ paddingHorizontal: PAGE_X, gap: 8, marginTop: space.lg }}>
+                {days.map((d) => (
+                  <Chip key={d} label={d === today ? 'Today' : shortDay(d)} selected={d === log.date} onPress={() => setPicked(d)} />
+                ))}
+              </ScrollView>
+            ) : null}
+
+            <Reveal index={0}>
+              <Card style={{ marginHorizontal: PAGE_X, marginTop: space.lg, flexDirection: 'row', padding: space.sm, gap: 0 }}>
+                {log.summary.map((s) => (
+                  <View
+                    key={s.label}
+                    accessible
+                    accessibilityLabel={`${s.label} ${s.value ?? 'no reading'}`}
+                    style={{ flex: 1, padding: space.sm, gap: space.xs }}>
+                    <IconBadge metric={s.metric} size={24} />
+                    <AppText variant="value" color={s.value ? colors.ink : colors.muted} style={{ marginTop: space.xs }}>
+                      {s.value ?? '—'}
+                    </AppText>
+                    <AppText variant="captionStrong" color={colors.muted}>
+                      {s.label}
+                    </AppText>
+                  </View>
+                ))}
+              </Card>
             </Reveal>
-          ))
+            {log.isToday ? (
+              <AppText variant="stamp" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.sm }}>
+                Today is compared with your normal once the day is over.
+              </AppText>
+            ) : null}
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              role="radiogroup"
+              aria-label="Filter log"
+              contentContainerStyle={{ paddingHorizontal: PAGE_X, gap: 8, marginTop: space.lg }}>
+              {LOG_FILTERS.map((f) => (
+                <Chip
+                  key={f}
+                  label={f === 'Changes' && log.changes ? `Changes ${log.changes}` : f}
+                  selected={f === filter}
+                  onPress={() => setFilter(f)}
+                />
+              ))}
+            </ScrollView>
+
+            <View style={{ marginTop: space.lg, paddingHorizontal: PAGE_X }}>
+              {entries.length === 0 ? (
+                <AppText variant="body" color={colors.muted} style={{ paddingVertical: space.xl }}>
+                  {filter === 'Changes'
+                    ? 'Nothing moved away from your normal on this day.'
+                    : `No ${filter.toLowerCase()} readings on this day.`}
+                </AppText>
+              ) : (
+                entries.map((e, i) => (
+                  <Reveal key={e.id} index={i}>
+                    <Row entry={e} last={i === entries.length - 1} />
+                  </Reveal>
+                ))
+              )}
+            </View>
+          </>
         )}
-      </View>
-    </Screen>
+      </Screen>
+      <SourceSheet visible={sourceOpen} onClose={() => setSourceOpen(false)} />
+    </View>
   );
 }
 
-/** One entry on the day's rail: time, the category badge on the rail, then title and detail. */
+/** One reading on the day's rail: time, the metric badge on the rail, then title, value and status. */
 function Row({ entry, last }: { entry: LogEntry; last: boolean }) {
   const colors = useColors();
-  const tone = toneFor(colors)[entry.category];
+  const statusWord = entry.status ? STATUS_WORD[entry.status] : null;
   return (
     <Animated.View
       layout={LinearTransition.duration(duration.base)}
       exiting={FadeOut.duration(duration.fast)}
       accessible
-      accessibilityLabel={`${entry.time}. ${entry.title}. ${entry.detail}. ${entry.category}.`}
+      accessibilityLabel={[entry.time, entry.title, entry.detail, entry.change ?? statusWord].filter(Boolean).join('. ')}
       style={{ flexDirection: 'row', gap: space.md, minHeight: 76 }}>
       <AppText variant="stamp" color={colors.muted} style={{ width: TIME_W, paddingTop: 8 }}>
         {entry.time}
       </AppText>
 
       <View style={{ width: BADGE, alignItems: 'center' }}>
-        {!last ? (
-          <View style={{ position: 'absolute', top: BADGE, bottom: 0, width: 1, backgroundColor: colors.hairline }} />
-        ) : null}
-        <IconBadge Icon={tone.Icon} color={tone.color} size={BADGE} />
+        {!last ? <View style={{ position: 'absolute', top: BADGE, bottom: 0, width: 1, backgroundColor: colors.hairline }} /> : null}
+        <IconBadge metric={entry.metric} size={BADGE} />
       </View>
 
       <View style={{ flex: 1, paddingTop: 4, paddingBottom: space.lg }}>
@@ -126,6 +158,14 @@ function Row({ entry, last }: { entry: LogEntry; last: boolean }) {
         <AppText variant="caption" color={colors.muted} style={{ marginTop: 2 }}>
           {entry.detail}
         </AppText>
+        {entry.status && entry.status !== 'descriptive' && entry.status !== 'not_scored' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs }}>
+            <StatusMark status={entry.status} />
+            <AppText variant="captionStrong" color={entry.change ? colors.accentText : colors.muted} style={{ flexShrink: 1 }}>
+              {entry.change ?? statusWord}
+            </AppText>
+          </View>
+        ) : null}
       </View>
     </Animated.View>
   );

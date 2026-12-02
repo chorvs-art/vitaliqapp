@@ -562,76 +562,6 @@ export const ASK_REPLIES: Record<string, string> = {
 };
 export const ASK_FALLBACK = 'I can answer from your last 30 days. Try asking about a specific night.';
 
-export type LogCategory = 'sleep' | 'movement' | 'study' | 'stress';
-
-export type LogEntry = {
-  id: string;
-  time: string;
-  title: string;
-  detail: string;
-  category: LogCategory;
-};
-
-export const LOG_SUMMARY = [
-  { value: '1h 35m', label: 'Active' },
-  { value: '4h 10m', label: 'Study' },
-  { value: '7h 12m', label: 'Sleep' },
-] as const;
-
-export const LOG_ENTRIES: readonly LogEntry[] = [
-  {
-    id: 'l1',
-    time: '07:48',
-    title: 'Woke up',
-    detail: '7h 12m asleep · 1h 34m deep',
-    category: 'sleep',
-  },
-  {
-    id: 'l2',
-    time: '08:32',
-    title: 'Walk to campus',
-    detail: '21 min · 2,140 steps',
-    category: 'movement',
-  },
-  {
-    id: 'l3',
-    time: '09:00',
-    title: 'Lecture',
-    detail: 'From timetable · 1h 50m',
-    category: 'study',
-  },
-  {
-    id: 'l4',
-    time: '11:15',
-    title: 'Raised heart rate at rest',
-    detail: '92 bpm for 14 min, no movement',
-    category: 'stress',
-  },
-  {
-    id: 'l5',
-    time: '13:05',
-    title: 'Focused study, library',
-    detail: '2h 20m low movement',
-    category: 'study',
-  },
-  {
-    id: 'l6',
-    time: '16:10',
-    title: 'Strength training',
-    detail: '48 min · avg 128 bpm',
-    category: 'movement',
-  },
-  {
-    id: 'l7',
-    time: '18:40',
-    title: 'Walk',
-    detail: '26 min · 2,980 steps',
-    category: 'movement',
-  },
-];
-
-export const LOG_FILTERS = ['All', 'Movement', 'Study', 'Stress', 'Sleep'] as const;
-
 export const PROFILE = {
   initials: 'AO',
   name: 'Erich Owen',
@@ -721,7 +651,7 @@ export const SOURCES: readonly DataSource[] = [
 /** What you still get with no wearable at all, spelled out rather than hidden. */
 export const WITHOUT_WEARABLE = [
   { label: 'Steps and rough activity', available: true },
-  { label: 'Study and movement log', available: true },
+  { label: 'Daily step log', available: true },
   { label: 'Sleep, HRV, heart and temperature readings', available: false },
   { label: 'Readiness and multi-metric patterns', available: false },
 ];
