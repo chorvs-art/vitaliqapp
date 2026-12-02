@@ -15,14 +15,19 @@ import socket
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 
-from . import console, link
+from . import ai, console, link
 from .device import WatchDevice
 
 WEB = Path(__file__).parent / "web"
+
+# The approved artwork lives once, in the app's own asset folder, and the watch screen borrows
+# it from there rather than keeping a second copy that could drift out of sync.
+MASCOT = Path(__file__).parent.parent.parent / "assets" / "mascot" / "transparent"
+MASCOT_POSES = {"calm", "resting", "working", "patient", "apologetic", "attentive", "pleased"}
 
 
 def local_addresses() -> list[str]:
@@ -60,6 +65,7 @@ def create_app() -> FastAPI:
         version="1.0.0",
         description="Drives a simulated wearable that the VITALIQ app pairs with over the local network.",
     )
+    ai.load_env_file(Path(__file__).parent.parent / ".env")  # simulator/.env, gitignored
     app.state.watch = WatchDevice()
 
     # The phone's bundle is served from a different origin, and on Expo web that means a
@@ -73,6 +79,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(link.router)
+    app.include_router(ai.router)
     app.include_router(console.router)
 
     @app.get("/", include_in_schema=False)
@@ -90,6 +97,13 @@ def create_app() -> FastAPI:
     @app.get("/rig.css", include_in_schema=False)
     def stylesheet() -> FileResponse:
         return FileResponse(WEB / "rig.css", media_type="text/css")
+
+    @app.get("/mascot/{pose}.png", include_in_schema=False)
+    def mascot_asset(pose: str) -> FileResponse:
+        # Only the known poses, never an arbitrary path under the asset folder.
+        if pose not in MASCOT_POSES:
+            raise HTTPException(status_code=404)
+        return FileResponse(MASCOT / f"mascot-{pose}.png", media_type="image/png")
 
     @app.get("/watch/v1/state", tags=["watch"])
     def watch_state(request: Request) -> dict[str, Any]:

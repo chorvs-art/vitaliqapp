@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Mascot } from '@/components/ui/mascot';
 import { Card } from '@/components/ui/screen';
 import { fonts, HAIRLINE, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
+import type { LivePhase } from '@/health/pipeline';
 import { useColors, useTheme } from '@/state/theme';
 import { useWatchLink } from '@/state/watch-link';
 import { faceModel } from '@/watch/face-model';
@@ -78,15 +79,6 @@ export default function WatchScreen() {
           </AppText>
           <DeviceLine />
         </View>
-        {watch.paired ? (
-          <Mascot
-            size={40}
-            pose={mascotPose(watch.live?.phase ?? 'loading')}
-            action={mascotAction(watch.live?.phase ?? 'loading')}
-            replayKey={watch.live?.phase}
-            breathe={false}
-          />
-        ) : null}
       </View>
 
       {watch.paired ? (
@@ -125,12 +117,7 @@ export default function WatchScreen() {
             ))}
           </View>
 
-          <AppText
-            variant="caption"
-            color={colors.muted}
-            style={{ textAlign: 'center', marginTop: space.lg, paddingHorizontal: PAGE_X }}>
-            Swipe to see each face as it appears on your wrist.
-          </AppText>
+          <Companion phase={watch.live?.phase ?? null} />
 
           <View style={{ marginTop: 'auto', paddingHorizontal: PAGE_X, paddingBottom: space.lg }}>
             <Pressable
@@ -180,6 +167,52 @@ function DeviceLine() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {device?.charging ? <BatteryCharging size={13} color={colors.good} strokeWidth={2} /> : null}
       <AppText variant="caption" color={phase === 'out-of-range' ? colors.warn : colors.muted} style={{ flexShrink: 1 }}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+/**
+ * The mascot, reading the same phase the band's own screen reads for its companion (see
+ * watch.html's `drawCompanion`), so the wrist and the phone never show two different moods.
+ */
+function Companion({ phase }: { phase: LivePhase | null }) {
+  const colors = useColors();
+  const text =
+    phase === 'out-of-range'
+      ? 'Out of range — showing the last readings it sent.'
+      : phase === 'not-worn'
+        ? 'Off your wrist — not recording.'
+        : phase === 'loading'
+          ? 'Connecting…'
+          : phase === 'ready'
+            ? 'Synced and recording.'
+            : phase === 'permission-required'
+              ? 'Needs permission to read its readings.'
+              : phase === 'insufficient-history'
+                ? 'Still learning your normal.'
+                : phase === 'no-data' || phase === 'idle'
+                  ? 'Nothing recorded yet.'
+                  : 'Something went wrong talking to the band.';
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        marginTop: space.xl,
+        paddingHorizontal: PAGE_X,
+      }}>
+      <Mascot
+        size={48}
+        pose={mascotPose(phase)}
+        action={mascotAction(phase)}
+        replayKey={phase ?? 'none'}
+        breathe={false}
+      />
+      <AppText variant="caption" color={colors.muted} style={{ flex: 1 }}>
         {text}
       </AppText>
     </View>

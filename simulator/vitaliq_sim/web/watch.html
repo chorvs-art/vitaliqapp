@@ -229,6 +229,26 @@
     border-color: var(--watch-accent);
     color: var(--text);
   }
+
+  /* The same mascot the phone app shows, borrowed from its own asset folder (see
+     app.py's /mascot/<pose>.png) so the two never draw it differently. It sits beside the
+     band rather than on the glass: the faces above are a rendering of the device's own
+     firmware, and the firmware does not know this character. */
+  .companion {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-3);
+    max-inline-size: 22rem;
+  }
+
+  .companion img {
+    inline-size: 48px;
+    block-size: 48px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
+  .companion .label { color: var(--text-dim); text-align: start; }
 </style>
 </head>
 <body>
@@ -245,6 +265,11 @@
         <div class="dots" id="dots" aria-hidden="true"></div>
       </div>
     </div>
+  </div>
+
+  <div class="panel companion" id="companion">
+    <img id="mascotImg" src="/mascot/calm.png" alt="" />
+    <span class="label" id="mascotLabel">Checking in on the band…</span>
   </div>
 
   <nav class="faces-nav" id="nav" aria-label="Watch faces"></nav>
@@ -275,6 +300,8 @@ const el = {
   link: document.getElementById('link'),
   battery: document.getElementById('battery'),
   revision: document.getElementById('revision'),
+  mascotImg: document.getElementById('mascotImg'),
+  mascotLabel: document.getElementById('mascotLabel'),
 };
 
 const NAMES = {
@@ -489,10 +516,32 @@ function drawNav() {
   }));
 }
 
+/** Same reading the app's mascot takes: off the wrist first, then whether it has a phone to
+    talk to, then whether it is mid-sync. Nothing here is a second health judgement. */
+function drawCompanion(status, face) {
+  const phones = status.pairedPhones;
+  let pose = 'calm';
+  let text = 'Synced and recording.';
+  if (!face.worn) {
+    pose = 'apologetic';
+    text = 'Off the wrist — not recording.';
+  } else if (phones.length === 0) {
+    pose = 'patient';
+    text = 'On the wrist, waiting to pair with a phone.';
+  } else if (status.syncing) {
+    pose = 'working';
+    text = `Sending to ${phones[0].label}…`;
+  }
+  el.mascotImg.src = `/mascot/${pose}.png`;
+  el.mascotImg.alt = `VitaliQ mascot, ${pose}`;
+  el.mascotLabel.textContent = text;
+}
+
 function draw() {
   if (!latest) return;
   const { status, face } = latest;
   const definition = FACES[index];
+  drawCompanion(status, face);
 
   el.title.textContent = definition.title;
   el.clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
