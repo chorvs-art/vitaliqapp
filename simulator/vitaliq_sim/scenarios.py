@@ -7,10 +7,11 @@ has drifted, and the demonstration should be stopped rather than explained away.
 The set deliberately includes two cases that produce *no* alarm:
 
 - ``ordinary`` - nothing moves, so nothing is reported.
-- ``late-night`` - one metric leaves the range on one day only. The persistence rule needs
-  two of three days, so the app correctly stays quiet. This is the most common real result
-  after a bad night, and it is the scenario worth showing to anyone who suspects the app
-  simply flags everything.
+- ``late-night`` - one metric leaves the range on one day only. The app shows that one day,
+  marked "Once only", and links nothing to it: the persistence rule needs two of three days
+  and co-occurrence needs two metrics. This is the most common real result after a bad night,
+  and it is the scenario worth showing to anyone who suspects the app turns everything into
+  a pattern.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
     Scenario(
         id="late-night",
         label="One late night",
-        expect="Sleep flagged on one day only, so no repeated deviation and no pattern.",
+        expect="Sleep flagged on one day only, marked Once only. No repeated deviation and no pattern.",
         effects={
             # Yesterday alone: one of three days never satisfies persistence.
             "sleepSession": Effect(strength=1.6, direction=-1, days=(3,)),
@@ -65,7 +66,7 @@ SCENARIOS: Final[tuple[Scenario, ...]] = (
     Scenario(
         id="illness-onset",
         label="Illness onset",
-        expect="Four readings move together on two days: skin temperature, respiratory rate, resting heart rate, HRV.",
+        expect="Five readings move together on two days: skin temperature, respiratory rate, resting heart rate, HRV and steps.",
         effects={
             "skinTemperature": Effect(strength=2.1, direction=+1, days=(2, 3)),
             "respiratoryRate": Effect(strength=1.8, direction=+1, days=(2, 3)),

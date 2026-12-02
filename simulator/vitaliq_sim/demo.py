@@ -3,7 +3,7 @@
 The takes in ``scenarios.py`` each prove one engine rule. Played in a random order they read as
 a list; played in this order they read as one flow, where each step needs the one before it:
 
-    set up -> learn the normal -> ignore a one-off -> spot a pattern -> connect several
+    set up -> learn the normal -> tell a one-off from a pattern -> spot a pattern -> connect several
     signals -> handle missing data -> show the way back -> state the limits
 
 Each step says what the take simulates (one factual line, no narrative), what the user would
@@ -32,7 +32,7 @@ class PhoneStep:
 @dataclass(frozen=True)
 class Step:
     id: str
-    #: What the app does in this step, e.g. "Ignore a one-off".
+    #: What the app does in this step, e.g. "Tell a one-off from a pattern".
     title: str
     #: What the take simulates, in one factual line.
     situation: str
@@ -100,7 +100,7 @@ FLOW: Final[tuple[Step, ...]] = (
         without="A dashboard of numbers to read and judge every day.",
         with_app="Every reading inside the personal range and no findings.",
         phone=(
-            PhoneStep("Health", "Every metric within range, no findings, the mascot is calm."),
+            PhoneStep("Health", "One card: \"No changes found\". 6 of 6 readings compared with the user's usual; the mascot is calm."),
             PhoneStep("Metrics → Resting heart rate", "Sheet: the usual line and the range around it."),
         ),
         say="This user's normal resting heart rate is 55 bpm, and a day only counts as unusual if it is about 5 bpm away, because that is how much this person normally varies. The last three days are all at 55. Every other reading is on its normal too, so the app shows no findings: nothing changed, so nothing is said.",
@@ -110,16 +110,21 @@ FLOW: Final[tuple[Step, ...]] = (
     ),
     Step(
         id="one-off",
-        title="Ignore a one-off",
+        title="Tell a one-off from a pattern",
         situation="One short night, then back to normal.",
-        without="A red sleep score in the morning.",
-        with_app="The short night is in the log. No finding.",
+        without="A red sleep score, with no way to tell one bad night from a trend.",
+        with_app="One card for sleep, marked \"Once only\": 1 of the last 3 days. Nothing else is linked to it.",
         phone=(
-            PhoneStep("Health", "No new finding."),
-            PhoneStep("Log → Pick a date → yesterday", "Time asleep: \"Below your normal of …\", nothing else marked."),
+            PhoneStep("Health", "One card: \"Sleep length: lower than usual\". Tap its info button: \"Once only\". The mascot is resting."),
+            PhoneStep("Log → Pick a date → yesterday", "\"Woke up after 5h 45m: Below your normal of 7h 08m\". Nothing else marked."),
         ),
-        say='Last night the user slept 5 hours 45 minutes. Their normal is 7 hours 8 minutes, so that night is clearly out of range, and the Log marks it. But it happened on 1 of the last 3 days, and a finding needs 2. So no alert: one bad night is not a pattern, and an app that alerts on every bad night gets ignored.',
-        short="One night of 5 h 45 instead of the usual 7 h. That's 1 day out of 3, and a finding needs 2. So no alert.",
+        say=(
+            "Last night the user slept 5 hours 45 minutes against a normal of 7 hours 8 minutes. The app "
+            "shows it, because it really happened, but it marks it \"Once only\": 1 of the last 3 days, "
+            "and no other reading moved with it. That is the difference between a bad night and a pattern, "
+            "and the next step shows a pattern."
+        ),
+        short="Slept 5 h 45 against a normal of 7 h 08. Shown, but marked \"Once only\": 1 day of 3, nothing else moved. Not a pattern.",
         terms=("persistence",),
         scenario_id="late-night",
     ),
@@ -130,7 +135,7 @@ FLOW: Final[tuple[Step, ...]] = (
         without="Each day looks only a little off, so the trend is missed.",
         with_app="HRV, sleep and steps flagged together. Resting heart rate shown, but under the threshold.",
         phone=(
-            PhoneStep("Health", "Findings: HRV, sleep and steps below the user's normal; the mascot is resting."),
+            PhoneStep("Health", "Top card: \"3 readings changed on the same days\" (steps, HRV, sleep); the mascot is resting."),
             PhoneStep("Metrics → Heart rate variability", "Bars under the usual line on the last three days."),
             PhoneStep("Log → Last 7 days", "Averages, each with \"N days away from your normal\"."),
         ),
@@ -144,14 +149,20 @@ FLOW: Final[tuple[Step, ...]] = (
         title="Connect several signals, with evidence",
         situation="Skin temperature, breathing rate and heart readings shift on the same two days.",
         without="The change is noticed only once symptoms arrive.",
-        with_app="Four readings flagged together, with explanation, limitations and references. No diagnosis.",
+        with_app="Five readings flagged together, with explanation, limitations and references. No diagnosis.",
         phone=(
-            PhoneStep("Health", "Skin temperature, respiratory rate, resting heart rate and HRV flagged on the same days; the mascot slumps."),
-            PhoneStep("Insights → open a card → Evidence", "Explanation, limitations, references."),
+            PhoneStep("Health", "Top card: \"5 readings changed on the same days\"; the mascot slumps."),
+            PhoneStep("Tap the card → Read the research", "What changed, what we cannot tell, and the references."),
             PhoneStep("Ask VitaliQ", "Ask \"What changed?\", then \"What are the limitations?\""),
         ),
-        say='On the last two days, four readings moved at once: skin temperature up 1.1 degrees, breathing rate from 14.4 to 16.3 per minute, resting heart rate from 55 to 64, HRV down from 50 to 33. Steps dropped too. Any one of these alone could be noise; four together, two days running, is worth showing. The evidence screen explains what changed, what it cannot tell, and the research behind it. It never says the user is sick.',
-        short='Two days: temperature up 1.1 °C, breathing 14 to 16, heart rate 55 to 64, HRV down. Four together is a signal. It shows the evidence, never a diagnosis.',
+        say=(
+            "On the last two days, five readings moved at once: skin temperature up 1.1 degrees, breathing "
+            "rate from 14.4 to 16.3 per minute, resting heart rate from 55 to 64, HRV down from 50 to 33, "
+            "and steps down to about 5,900. Any one of these alone could be noise; five together, two days "
+            "running, is worth showing. The card explains what changed, what it cannot tell, and the "
+            "research behind it. It never says the user is sick."
+        ),
+        short="Two days: temperature up 1.1 °C, breathing 14.4 to 16.3, heart rate 55 to 64, HRV 50 to 33, fewer steps. Five together is a signal. Evidence, never a diagnosis.",
         terms=("co-occurrence", "evidence", "safety-check"),
         scenario_id="illness-onset",
     ),
@@ -160,13 +171,17 @@ FLOW: Final[tuple[Step, ...]] = (
         title="Handle missing data honestly",
         situation="The band is on the charger, not on the wrist.",
         without="Gaps filled with zeros or guesses that bend the averages.",
-        with_app="Connect shows \"off your wrist\". The hours stay empty and out of the baseline.",
+        with_app="The app says the band is not recording. Nothing is shown in place of the missing readings.",
         phone=(
+            PhoneStep("Health", "\"The watch is not on a wrist, so it is not recording.\" No findings shown."),
             PhoneStep("You → Connect", "Band row ends with \"off your wrist\"."),
-            PhoneStep("Log → Today", "Nothing invented for the hours the band was off."),
         ),
-        say='The band is now on the charger, so it measures nothing. The phone says "off your wrist", and the Log shows no readings for those hours. Nothing is filled with zeros: a fake zero-step day would drag this person\'s normal down and cause false findings later.',
-        short='Band off the wrist: no readings, and no fake zeros that would skew the normal.',
+        say=(
+            "The band is now on the charger, so it measures nothing. The app says so: not on a wrist, not "
+            "recording. It shows no readings at all rather than zeros, because a fake zero-step day would "
+            "drag this person's normal down and cause false findings later."
+        ),
+        short="Band off the wrist: the app says it is not recording. No readings, no fake zeros to skew the normal.",
         terms=("missing-data", "provenance"),
         scenario_id="illness-onset",
         worn=False,
@@ -179,7 +194,7 @@ FLOW: Final[tuple[Step, ...]] = (
         without="Recovery judged by feel.",
         with_app="Readings moving back towards the personal range, day by day.",
         phone=(
-            PhoneStep("Health", "Readings back towards the range; the mascot is calm again."),
+            PhoneStep("Health", "Top card: \"3 readings changed on the same days\", now the healthy way: resting heart rate lower, HRV and sleep higher."),
             PhoneStep("Log → Last month", "Monthly averages, with the days away from normal."),
             PhoneStep("Metrics → Sleep", "The history chart climbing back to the usual line."),
         ),
@@ -227,8 +242,7 @@ BY_STEP: Final[dict[str, Step]] = {s.id: s for s in FLOW}
 assert all(t in TERMS for s in FLOW for t in s.terms), "demo step names an undefined term"
 
 CLOSE: Final = (
-    "Your own normal, alerts only when several readings agree across days, evidence behind "
-    "each one, all on the phone."
+    "Your own normal, a bad day kept apart from a real pattern, evidence behind every finding, all on the phone."
 )
 
 

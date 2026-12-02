@@ -45,14 +45,14 @@ Put the console and the watch page side by side on the projector, phone on the c
 |---|---|---|
 | Pick **Illness onset** | console | Four channels leave the range; the watch's Pattern face fills in |
 | Watch **Link traffic** | console | `console` writes, then `phone` collects revision *n* |
-| Phone refreshes | phone | Four readings moved together, with the engine's own wording |
+| Phone refreshes | phone | Five readings moved together, with the engine's own wording |
 | Drag **Skin temperature** | console | Value moves on the watch, then on the phone |
 | Press **Worn → Off the wrist** | console | Watch says it is not measuring; the phone stops getting readings |
-| Pick **One late night** | console | Sleep leaves the range and the app deliberately raises *nothing* |
+| Pick **One late night** | console | Sleep leaves the range on one day; the app marks it *Once only* and links nothing to it |
 
 That last row is the one worth rehearsing. It is the scenario that shows the app is not just
-flagging everything: one bad night on one day does not meet the persistence rule, so the
-honest answer is silence.
+turning everything into a pattern: one bad night is shown as what it is, once only, and
+does not meet the persistence rule or the co-occurrence rule.
 
 ## Demo flow
 
@@ -64,9 +64,9 @@ instead of a random pick of scenarios:
 |---|---|---|
 | 1. Pair the band and set up *(optional)* | Ordinary week | Profile on the phone, pairing with one code |
 | 2. Learn the user's normal | Ordinary week | A personal 21-day baseline; nothing changed, nothing said |
-| 3. Ignore a one-off | One late night | One day out of range is not a pattern, so no alert |
+| 3. Tell a one-off from a pattern | One late night | One day out of range is shown, marked Once only, not a pattern |
 | 4. Spot a pattern building | Exam week | Readings down together for three days; a rise under the threshold is shown, not flagged |
-| 5. Connect several signals, with evidence | Illness onset | Four readings together, with evidence and no diagnosis |
+| 5. Connect several signals, with evidence | Illness onset | Five readings together, with evidence and no diagnosis |
 | 6. Handle missing data honestly | Illness onset, off the wrist | Missing data stays missing |
 | 7. Show the way back *(optional)* | Returning to normal | Readings returning to the personal range |
 | 8. State the limits *(optional)* | Hard training block | What changed, not why |
@@ -96,9 +96,9 @@ app, not a story.
 | Take | What the app should report |
 |---|---|
 | Ordinary week | No findings. Everything inside the personal range. |
-| One late night | Sleep flagged on one day only — no repeated deviation, no pattern. |
+| One late night | Sleep flagged on one day only, marked Once only — no repeated deviation, no pattern. |
 | Hard training block | Resting heart rate up, HRV down, three days. Steps far above normal. |
-| Illness onset | Four readings move together on two days, sleep untouched. |
+| Illness onset | Five readings move together on two days, sleep untouched. |
 | Exam week | HRV down with short sleep. Resting heart rate rises but stays under the threshold. |
 | Returning to normal | Sleep, resting heart rate and HRV all move back towards the range. |
 

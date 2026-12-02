@@ -95,7 +95,7 @@ Task: answer the person's question in at most 3 sentences and 45 words, using on
 Return JSON only: {"text":"the answer"}""",
     "recommendations": RULES
     + """
-Task: give 2 or 3 everyday-habit options (sleep timing, daily movement, wind-down routine, water, wearing the watch) that relate to the findings. Each option is one short sentence about something the person could do, starting with a verb such as "Try", "Keep", "Aim for" or "Wind down". Never restate a finding: no numbers, no measurement names, no "baseline". Examples of the right kind: "Keep a steady bedtime this week.", "Try a 10 minute walk after lunch.", "Drink water through the day.", "Keep the watch on overnight." Never about medicine or treatment, and never an order. If there are no findings, suggest keeping the routine and wearing the watch.
+Task: give 2 or 3 everyday-habit options (sleep timing, daily movement, wind-down routine, water, wearing the watch) that relate to the findings. Each option is one short sentence about something the person could do, starting with a verb such as "Try", "Keep", "Aim for" or "Wind down". Only options: do not list or repeat the findings, and use no numbers, no measurement names and no "baseline". Examples of the right kind: "Keep a steady bedtime this week.", "Try a short walk after lunch.", "Drink water through the day.", "Keep the watch on overnight." Never about medicine or treatment, and never an order. If there are no findings, suggest keeping the routine and wearing the watch.
 Return JSON only: {"items":[{"title":"max 4 words","body":"one sentence, max 12 words","metrics":["metric names it relates to"]}]}""",
 }
 
@@ -187,7 +187,11 @@ def _clean_items(value: dict[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(items, list):
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "ai_unavailable:bad_shape")
     out: list[dict[str, Any]] = []
-    for item in items[:3]:
+    # Filter first, then keep three. The model often lists the findings back before its real
+    # options; cutting to three first threw the options away and left nothing to show.
+    for item in items[:12]:
+        if len(out) == 3:
+            break
         if not isinstance(item, dict):
             continue
         title, body = str(item.get("title", "")).strip(), str(item.get("body", "")).strip()

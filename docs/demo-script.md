@@ -4,12 +4,12 @@
 and shows one thing the app does. Every step builds on the one before:
 
 ```
-set up → learn the normal → ignore a one-off → spot a pattern → connect several signals
+set up → learn the normal → tell a one-off from a pattern → spot a pattern → connect several signals
        → handle missing data → show the way back → state the limits
 ```
 
 The points to land: **personal baselines, several measurements changing together, evidence behind
-every explanation, analysis on the phone**, and an app that stays quiet when nothing real changed.
+every explanation, analysis on the phone**, and an app that keeps one bad day apart from a real pattern.
 
 ---
 
@@ -38,6 +38,8 @@ pip install -r simulator/requirements.txt
 python simulator/check_scenarios.py      # 6 scenarios checked, 0 problem(s)
 python simulator/smoke_test.py           # includes the demo-flow checks
 node scripts/test-integration.mjs
+python simulator/run.py                  # then, in a second terminal:
+node scripts/test-demo-flow.mjs          # each step, through the app's own code: what the phone will show
 npx expo run:android                     # or: npx eas-cli build --profile development --platform android
 ```
 
@@ -69,22 +71,28 @@ Pair the phone **before** you go on (step 1 is not in the 2-minute run). On the 
 
 | # | Step | Take on the band | On the phone | Say |
 |---|---|---|---|---|
-| 2 | **Learn the user's normal** | Ordinary week | Health | "Resting heart rate 55, every day. VITALIQ compares this user only with their own last 21 days. Nothing moved, so nothing is flagged." |
-| 3 | **Ignore a one-off** | One late night | Health, then Log → yesterday | "One night of 5 h 45 instead of the usual 7 h. That's 1 day out of 3, and a finding needs 2. So no alert." |
-| 4 | **Spot a pattern building** | Exam week | Health | "Now three days in a row: HRV 50 down to 34, sleep under 6 hours, fewer steps. Same days, same direction, so it shows them as one pattern." |
-| 5 | **Connect several signals, with evidence** | Illness onset | Health, then tap a card → Evidence | "Two days: temperature up 1.1 °C, breathing 14 to 16, heart rate 55 to 64, HRV down. Four together is a signal. It shows the evidence, never a diagnosis." |
-| 6 | **Handle missing data honestly** | Illness onset, off the wrist | You → Connect | "Band off the wrist: no readings, and no fake zeros that would skew the normal." |
-| → | **Close** | | | "Your own normal, alerts only when several readings agree across days, evidence behind each one, all on the phone." |
+| 2 | **Learn the user's normal** | Ordinary week | Health: one card, "No changes found" | "Resting heart rate 55, every day. VITALIQ compares this user only with their own last 21 days. Nothing moved, so the app says: no changes found." |
+| 3 | **Tell a one-off from a pattern** | One late night | Health: "Sleep length: lower than usual" → info button: "Once only" | "One short night: 5 h 45 against a normal of 7 h 08. The app shows it, but marks it Once only: 1 day out of 3, and nothing else moved. A bad night, not a pattern." |
+| 4 | **Spot a pattern building** | Exam week | Health: "3 readings changed on the same days" | "Now three days in a row: HRV 50 down to 34, sleep under 6 hours, fewer steps. Same days, same direction, so the app joins them into one pattern." |
+| 5 | **Connect several signals, with evidence** | Illness onset | Health: "5 readings changed on the same days" → tap → Read the research | "Two days: temperature up 1.1 °C, breathing 14.4 to 16.3, heart rate 55 to 64, HRV 50 to 33, fewer steps. Five together is a signal. It shows the evidence, never a diagnosis." |
+| 6 | **Handle missing data honestly** | Illness onset, off the wrist | Health: "not on a wrist, so it is not recording" | "Band off the wrist: the app says it is not recording. No readings, and no fake zeros that would skew the normal." |
+| → | **Close** | | | "Your own normal, a bad day kept apart from a real pattern, evidence behind every finding, all on the phone." |
 
-About 20 seconds per step, plus 10 for the close. If you run over, cut the Log part of step 3,
-not the step: it's the proof that the app doesn't flag everything.
+**Options to try** (Health tab, above the findings) are a few everyday habits written by Gemini
+through the rig and checked by the app's wording rules. They change a little between runs and
+need internet, so don't read them out. If they're showing, point at them once, on step 4 or 5:
+"and a few everyday options to try, checked so they never give medical advice." If they're
+missing, skip it: the findings don't depend on them.
+
+About 20 seconds per step, plus 10 for the close. If you run over, skip the info button in step 3,
+not the step: steps 3 and 4 side by side are what show a bad day is not treated as a pattern.
 
 ### If you have more time
 
 | # | Step | Take on the band | On the phone | Say |
 |---|---|---|---|---|
 | 1 | **Pair the band and set up** | Ordinary week | Welcome → profile; You → Connect | "One pairing code. From then on, 21 days of readings become this user's own normal." |
-| 7 | **Show the way back** | Returning to normal | Health; Metrics → Sleep | "Before: heart rate 63, HRV 34. Now back to 55 and 50. Recovery, in their own numbers." |
+| 7 | **Show the way back** | Returning to normal | Health: "3 readings changed", now the healthy way; Metrics → Sleep | "Before: heart rate 63, HRV 34. Now back to 55 and 50. Recovery, in their own numbers." |
 | 8 | **State the limits** | Hard training block | Health | "Heart rate 63 and HRV 34 look like illness, but steps are 11,000 and temperature is unchanged. It says what changed, not why." |
 
 Longer explanations for each step are in the demo page's speaker notes (press N), for judge
@@ -122,6 +130,8 @@ questions. The numbers are fixed: the rig has no randomness, and
 - **The wrong step is on the band:** click the step in the list. It plays it again.
 - **Log says "No readings on this day":** the band wasn't worn, or the phone hasn't collected yet.
   Replay a worn step and pull to refresh.
+- **No "Options to try" on Health:** they need the internet and `simulator/.env`'s Gemini key.
+  The app hides the section rather than showing an error. Nothing else changes, so carry on.
 - **Same result every run:** the rig has no randomness, so the numbers in the script are the numbers on the phone.
 
 ## Likely judge questions
@@ -134,5 +144,5 @@ questions. The numbers are fixed: the rig has no randomness, and
   more than one day. Step 8 shows why it doesn't guess the cause.
 - **What about privacy?** Analysis happens on the phone. The profile is stored on the phone only, and
   results are kept in memory.
-- **Why not alert on every change?** Step 3: one-off alerts would come every week, and users would
-  stop trusting them.
+- **Doesn't it flag every bad night?** It shows the night, marked "Once only". A pattern needs the
+  same change on 2 of 3 days, or several readings changing together (steps 3 and 4).

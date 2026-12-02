@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from vitaliq_sim import ai  # noqa: E402
 from vitaliq_sim.app import create_app  # noqa: E402
 from vitaliq_sim.scenarios import SCENARIOS  # noqa: E402
 
@@ -154,6 +155,23 @@ def main() -> int:
     check("a raw take leaves the flow", client.get("/console/v1/state").json()["demoStep"] is None)
     unknown = client.post("/console/v1/demo/play", json={"id": "nonsense"})
     check("unknown step refused", unknown.status_code == 400, str(unknown.status_code))
+
+    print("\nai options (no network)")
+    # A real answer for the Illness onset step: five restated findings, then the two options.
+    restated = [
+        {"title": name, "body": f"{name} was different on 2 of the last 3 days.", "metrics": [name]}
+        for name in ("Resting heart rate", "Heart rate variability", "Respiratory rate", "Skin temperature", "Daily steps")
+    ]
+    options = [
+        {"title": "Rest and recovery", "body": "Try a quiet wind-down routine tonight.", "metrics": []},
+        {"title": "Gentle movement", "body": "Aim for a short walk when you feel ready.", "metrics": []},
+    ]
+    kept = ai._clean_items({"items": restated + options})
+    check(
+        "options listed after restated findings still reach the phone",
+        [k["title"] for k in kept] == ["Rest and recovery", "Gentle movement"],
+        str([k["title"] for k in kept]),
+    )
 
     print("\npairing lockout")
     app.state.watch.unpair_all()
