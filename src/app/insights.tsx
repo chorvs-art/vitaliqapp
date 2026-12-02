@@ -19,12 +19,15 @@ import { Mascot } from '@/components/ui/mascot';
 import { SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
+import { askCoachAI } from '@/api/coach';
 import { answerQuestion, COACH_SUGGESTIONS } from '@/health/coach';
+import { checkText } from '@/health/interpretation/safety';
 import { activeInterpretation } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
-type Message = { id: number; from: 'me' | 'coach'; text: string };
+/** `ai`: written by Gemini from the finding summaries, and labelled as such. */
+type Message = { id: number; from: 'me' | 'coach'; text: string; ai?: boolean };
 
 
 /**
@@ -61,24 +64,35 @@ function Coach() {
       statusMessage: active.live?.error ?? null,
     });
 
-  // The answer is worked out when the question is asked; the delay only paces its display.
-  const answer = useCallback((text: string, unsupported: boolean) => {
-    const timer = setTimeout(() => {
-      setMessages((m) => [...m, { id: nextId.current++, from: 'coach', text }]);
-      setCantHelp(unsupported);
-      setThinking(false);
-    }, 700);
+  // A rule-based answer is ready at once; the short delay only paces its display.
+  const answer = useCallback((text: string, unsupported: boolean, ai: boolean) => {
+    const timer = setTimeout(
+      () => {
+        setMessages((m) => [...m, { id: nextId.current++, from: 'coach', text, ai }]);
+        setCantHelp(unsupported);
+        setThinking(false);
+      },
+      ai ? 0 : 700,
+    );
     return () => clearTimeout(timer);
   }, []);
 
-  const ask = (text: string) => {
+  const ask = async (text: string) => {
     const q = text.trim();
     if (!q || thinking) return;
     setMessages((m) => [...m, { id: nextId.current++, from: 'me', text: q }]);
     setDraft('');
     setThinking(true);
-    const reply = replyFor(q);
-    answer(reply.text, reply.category === 'unsupported');
+    const rule = replyFor(q);
+    // Only the finding summaries the person can already read leave the phone; never raw readings.
+    const findings = interpretation
+      ? interpretation.items.filter((i) => i.status !== 'withheld').map((i) => `${i.title}. ${i.summary}`)
+      : [];
+    const ai = await askCoachAI(q, findings);
+    // Gemini's text goes through the same safety rules as VitaliQ's own sentences. Anything they
+    // flag, and any failure (no account, offline, not configured), falls back to the rule-based answer.
+    if (ai.ok && checkText(ai.value.answer).length === 0) answer(ai.value.answer, false, true);
+    else answer(rule.text, rule.category === 'unsupported', false);
   };
 
   return (
@@ -180,6 +194,11 @@ function Coach() {
                     <AppText variant="body" style={{ lineHeight: 24 }}>
                       {m.text}
                     </AppText>
+                    {m.ai ? (
+                      <AppText variant="stamp" color={colors.muted} style={{ marginTop: space.sm }}>
+                        AI-generated from your findings · not medical advice
+                      </AppText>
+                    ) : null}
                   </View>
                 )}
               </Animated.View>
