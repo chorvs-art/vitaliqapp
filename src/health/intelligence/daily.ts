@@ -29,19 +29,19 @@ export const BASIS_INFO: Record<
   { metric: HealthMetricKey; label: string; unit: string; aggregation: DailyAggregation }
 > = {
   resting_bpm: { metric: 'restingHeartRate', label: 'Resting heart rate', unit: 'bpm', aggregation: 'median' },
-  hr_series: { metric: 'heartRate', label: 'Heart rate series', unit: 'bpm', aggregation: 'descriptive' },
-  rmssd_ms: { metric: 'hrvRmssd', label: 'HRV (RMSSD)', unit: 'ms', aggregation: 'median' },
+  hr_series: { metric: 'heartRate', label: 'Heart rate (all day)', unit: 'bpm', aggregation: 'descriptive' },
+  rmssd_ms: { metric: 'hrvRmssd', label: 'Heart rate variability', unit: 'ms', aggregation: 'median' },
   breaths_per_min: { metric: 'respiratoryRate', label: 'Respiratory rate', unit: 'breaths/min', aggregation: 'median' },
   skin_temp_delta_c: {
     metric: 'skinTemperature',
-    label: 'Skin temperature change from device baseline',
+    label: 'Skin temperature change',
     unit: '°C delta',
     aggregation: 'median',
   },
-  sleep_session_min: { metric: 'sleepSession', label: 'Sleep session length', unit: 'min', aggregation: 'sum-of-sessions' },
+  sleep_session_min: { metric: 'sleepSession', label: 'Sleep length', unit: 'min', aggregation: 'sum-of-sessions' },
   sleep_asleep_min: {
     metric: 'sleepSession',
-    label: 'Time asleep from sleep stages',
+    label: 'Time asleep',
     unit: 'min',
     aggregation: 'sum-of-sessions',
   },

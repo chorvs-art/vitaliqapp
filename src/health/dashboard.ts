@@ -46,16 +46,16 @@ export function metricRows(analysis: IntelligenceReport): MetricRowModel[] {
     let baselineText: string;
     switch (baseline.status) {
       case 'baseline_ready':
-        baselineText = `Personal median ${valueText(stream.basis, baseline.median as number)} from ${baseline.validDays} days`;
+        baselineText = `Your usual: ${valueText(stream.basis, baseline.median as number, true)} (from ${baseline.validDays} days)`;
         break;
       case 'unscorable_baseline':
-        baselineText = `Median ${valueText(stream.basis, baseline.median as number)}; too little variation to score deviations`;
+        baselineText = `Your usual: ${valueText(stream.basis, baseline.median as number, true)}. Too steady to spot changes`;
         break;
       case 'insufficient_data':
-        baselineText = `No personal baseline yet: ${baseline.validDays} of ${baseline.requiredDays} days needed`;
+        baselineText = `Still learning your usual: ${baseline.validDays} of ${baseline.requiredDays} days`;
         break;
       default:
-        baselineText = 'Descriptive only; no personal baseline is formed';
+        baselineText = 'Shown for information, not compared';
     }
     const source = [PROVENANCE[stream.provenance] ?? stream.provenance, stream.device?.model ?? stream.device?.manufacturer ?? null, stream.location]
       .filter(Boolean)
@@ -124,23 +124,23 @@ export function livePhaseMessage(live: LiveResult | null): { title: string; body
       };
     case 'no-data':
       return {
-        title: 'No eligible measurements',
-        body: 'Read access is granted, but no eligible measurements were found in the last 30 days. Nothing is shown in their place.',
+        title: 'No readings found',
+        body: 'Access is on, but no readings were found in the last 30 days. Nothing is shown in their place.',
       };
     case 'insufficient-history':
       return {
-        title: 'Personal baseline not established yet',
-        body: `A personal baseline needs at least ${c.minBaselineDays} days with valid observations within the ${c.baselineDays} completed days before the last ${c.evaluationDays} days. Until then no deviations are scored.`,
+        title: 'Still learning your usual range',
+        body: `Your usual range needs at least ${c.minBaselineDays} days of readings. Until then, nothing is flagged.`,
       };
     case 'error':
       return { title: 'Health data could not be read', body: `The last attempt failed${detail}. Nothing from it is shown.` };
     default:
       return {
-        title: 'Compared with your personal baseline',
+        title: 'Compared with your usual',
         body:
           live.source === 'device'
-            ? 'Values and findings below come from your VITALIQ Band, analysed on this phone.'
-            : 'Values and findings below come from your Health Connect records, analysed on this phone.',
+            ? 'What you see below comes from your VITALIQ Band and is worked out on this phone.'
+            : 'What you see below comes from your Health Connect records and is worked out on this phone.',
       };
   }
 }

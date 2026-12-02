@@ -46,26 +46,29 @@ export function dataContextFromRead(report: HealthReadReport, permissions: Permi
 }
 
 const PROVENANCE_LABEL: Record<StreamProvenance, string> = {
-  wearable: 'Wearable (the record metadata says a wearable recorded it)',
-  unknown: 'Unknown source (not confirmed to be a wearable)',
-  phone: "This phone's built-in step counter (not a wearable)",
-  manual: 'Manual entry',
-  synthetic: 'Synthetic test data',
-  aggregate: 'Health Connect daily total across apps',
+  wearable: 'A wearable recorded it',
+  unknown: 'Unknown source, not confirmed to be a wearable',
+  phone: "This phone's own step counter",
+  manual: 'Typed in by hand',
+  synthetic: 'Test data',
+  aggregate: 'Daily total from all your apps',
 };
 
-/** A value in the representation it was recorded in. */
-export function valueText(basis: MeasurementBasis, v: number): string {
+/**
+ * A value in the representation it was recorded in. `bare` drops the "from the device's usual"
+ * tail on skin temperature, for sentences that already say "your usual".
+ */
+export function valueText(basis: MeasurementBasis, v: number, bare = false): string {
   switch (basis) {
     case 'skin_temp_delta_c':
-      return `${v > 0 ? '+' : ''}${v.toFixed(2)} °C from the device baseline`;
+      return `${v > 0 ? '+' : ''}${v.toFixed(2)} °C${bare ? '' : " from the device's usual"}`;
     case 'sleep_session_min':
     case 'sleep_asleep_min':
       return `${Math.round(v)} min`;
     case 'daily_steps':
       return `${Math.round(v)} steps`;
     case 'rmssd_ms':
-      return `${fmt(v)} ms RMSSD`;
+      return `${fmt(v)} ms`;
     case 'breaths_per_min':
       return `${fmt(v)} breaths/min`;
     default:
@@ -73,11 +76,11 @@ export function valueText(basis: MeasurementBasis, v: number): string {
   }
 }
 
-function differenceText(basis: MeasurementBasis, d: number): string {
-  const sign = d > 0 ? '+' : d < 0 ? '−' : '';
+/** "8 bpm higher" or "20 ms lower": the size of a gap, in words. */
+function gapText(basis: MeasurementBasis, d: number): string {
   const a = Math.abs(d);
-  if (basis === 'skin_temp_delta_c') return `${sign}${a.toFixed(2)} °C`;
-  return `${sign}${valueText(basis, a)}`;
+  const size = basis === 'skin_temp_delta_c' ? `${a.toFixed(2)} °C` : valueText(basis, a);
+  return `${size} ${d > 0 ? 'higher' : 'lower'}`;
 }
 
 function sourceOf(s: ObservationStream): SourceContext {
@@ -94,27 +97,37 @@ function sourceOf(s: ObservationStream): SourceContext {
   };
 }
 
-const dateList = (dates: readonly string[]) => dates.join(', ');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-11-29" becomes "Nov 29". Anything that is not a date key passes through. */
+export function friendlyDate(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}` : date;
+}
+
+const dateList = (dates: readonly string[]) => dates.map(friendlyDate).join(', ');
+const dirWord = (d: Direction) => (d === 'above' ? 'higher' : 'lower');
+const joinList = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const label = (m: HealthMetricKey) => HEALTH_METRIC_INFO[m].label;
 
 export function persistenceText(p: Persistence): string {
   const n = p.evaluationDays;
   const gap = p.missingDays
-    ? ` ${p.missingDays} of the ${n} evaluated days had no observation; missing days are not treated as normal.`
+    ? ` ${p.missingDays} of the last ${n} days had no reading. Those days are left out and are not treated as normal.`
     : '';
   switch (p.classification) {
     case 'repeated':
-      return `Repeated: ${p.direction} the personal baseline on ${p.dates.length} of the last ${n} complete days (${dateList(p.dates)}).${gap}`;
+      return `Happened again: ${dirWord(p.direction as Direction)} than usual on ${p.dates.length} of the last ${n} days (${dateList(p.dates)}).${gap}`;
     case 'single_day':
-      return `Single day: ${p.direction} the personal baseline on one of the last ${n} complete days (${dateList(p.dates)}).${gap}`;
+      return `Once only: ${dirWord(p.direction as Direction)} than usual on one of the last ${n} days (${dateList(p.dates)}).${gap}`;
     case 'mixed_directions':
-      return `Mixed directions: deviations above and below the baseline on different days (${dateList(p.dates)}), so this is not treated as a repeated change.${gap}`;
+      return `Mixed: higher on some days and lower on others (${dateList(p.dates)}), so this is not counted as a repeated change.${gap}`;
     case 'no_deviation':
-      return `No deviation was detected on the ${p.observedDays} evaluated days that had observations.${gap}`;
+      return `No change from your usual on the ${p.observedDays} recent days that had a reading.${gap}`;
     case 'insufficient_observations':
-      return `Insufficient observations: only ${p.observedDays} of the last ${n} complete days had an observation, so persistence cannot be judged.${gap}`;
+      return `Too few readings: only ${p.observedDays} of the last ${n} days have one, so we cannot tell whether it repeats.${gap}`;
     default:
-      return 'Not scored: there is no usable baseline, so the recent days were not compared.';
+      return 'Not checked: your usual range is not set up yet, so recent days were not compared.';
   }
 }
 
@@ -168,14 +181,14 @@ function streamWarnings(a: StreamAnalysis, report: IntelligenceReport, ctx: Data
       w.push({
         code: 'missing_observations',
         metric,
-        message: `${missing} of the ${evaluation.length} evaluated days had no observation. Missing days are left missing and are not treated as normal.`,
+        message: `${missing} of the last ${evaluation.length} days had no reading. Those days are left out and are not treated as normal.`,
       });
     }
     if (baseline.validDays < INTELLIGENCE_CONFIG.baselineDays) {
       w.push({
         code: 'incomplete_history',
         metric,
-        message: `${baseline.validDays} of the ${INTELLIGENCE_CONFIG.baselineDays} baseline days have a valid observation (at least ${baseline.requiredDays} are needed).`,
+        message: `${baseline.validDays} of the last ${INTELLIGENCE_CONFIG.baselineDays} days have a reading. At least ${baseline.requiredDays} are needed to set your usual.`,
       });
     }
   }
@@ -218,7 +231,7 @@ function base(id: string, kind: Interpretation['kind'], a: StreamAnalysis | null
   };
 }
 
-const UNKNOWN_NOTE = ' The source is unknown and not confirmed to be a wearable, so this comparison carries extra uncertainty.';
+const UNKNOWN_NOTE = ' The source may not be a wearable, so treat this comparison with extra care.';
 
 function deviationItem(a: StreamAnalysis, devs: Deviation[], report: IntelligenceReport, ctx: DataContext): Interpretation {
   const s = a.stream;
@@ -230,27 +243,26 @@ function deviationItem(a: StreamAnalysis, devs: Deviation[], report: Intelligenc
   const byDir = (dir: Direction) => devs.filter((d) => d.direction === dir).map((d) => d.date);
   const changed = (['above', 'below'] as const)
     .filter((dir) => byDir(dir).length)
-    .map((dir) => `${s.label} was ${dir} your personal baseline on ${dateList(byDir(dir))}.`)
+    .map((dir) => `${s.label} was ${dirWord(dir)} than usual on ${dateList(byDir(dir))}.`)
     .join(' ');
+  // The score behind each flag stays in `derivedFrom`; the words say only what a person can use.
   const comparison =
     devs
       .map(
         (d) =>
-          `On ${d.date} the recorded value was ${valueText(s.basis, d.observed)}, compared with your historical median of ${valueText(s.basis, d.baselineMedian)} (${differenceText(s.basis, d.difference)}; modified Z-score ${d.modifiedZ.toFixed(2)}).`,
+          `${friendlyDate(d.date)}: ${valueText(s.basis, d.observed, true)}. Your usual is ${valueText(s.basis, d.baselineMedian, true)}, so that is ${gapText(s.basis, d.difference)}.`,
       )
-      .join(' ') +
-    (b.observedRange
-      ? ` The baseline came from ${b.validDays} days with observations between ${b.observedRange.first} and ${b.observedRange.last}.`
-      : '');
+      .join(' ') + ` Your usual comes from ${b.validDays} days of readings.`;
   const { evidence, referenceIds } = contextFor([s.basis]);
   return {
     ...base(`deviation:${s.id}`, 'deviation', a),
-    title: direction ? `${s.label}: ${direction} personal baseline` : `${s.label}: above and below personal baseline`,
-    summary: `Compared with your personal baseline, a change was observed in ${s.label} on ${dates.length} of the last ${n} complete days.`,
+    title: direction ? `${s.label}: ${dirWord(direction)} than usual` : `${s.label}: higher and lower than usual`,
+    summary: `${s.label} was different from your usual on ${dates.length} of the last ${n} days.`,
     whatChanged: changed,
     comparison,
-    whyShown: `VITALIQ identified a statistical deviation relative to your historical pattern: the modified Z-score reached ${INTELLIGENCE_CONFIG.modifiedZThreshold} or more in absolute value. This is a statistical heuristic used by this prototype, not a medical threshold.`,
-    understand: `This comparison describes a change in your recorded measurements. It does not identify the reason for that change. ${BASIS_CONTEXT[s.basis].meaning}${s.provenance === 'unknown' ? UNKNOWN_NOTE : ''}`,
+    whyShown:
+      'We flag a day when it is far from your usual range. Your usual range comes from your own recent readings. This rule is used by this app. It is not a medical limit.',
+    understand: `This shows a change in your readings. It cannot tell you why it happened. ${BASIS_CONTEXT[s.basis].meaning}${s.provenance === 'unknown' ? UNKNOWN_NOTE : ''}`,
     direction,
     persistenceText: persistenceText(a.persistence),
     dates,
@@ -267,7 +279,7 @@ function statusItem(a: StreamAnalysis, report: IntelligenceReport, ctx: DataCont
   const b = a.baseline;
   const { evidence, referenceIds } = contextFor([s.basis]);
   const shared = {
-    persistenceText: s.baselineEligible ? persistenceText(a.persistence) : null,
+    persistenceText: s.baselineEligible && a.persistence.classification !== 'not_scored' ? persistenceText(a.persistence) : null,
     scientificContext: evidence,
     limitations: [...BASIS_CONTEXT[s.basis].limitations],
     dataQuality: streamWarnings(a, report, ctx),
@@ -275,7 +287,7 @@ function statusItem(a: StreamAnalysis, report: IntelligenceReport, ctx: DataCont
     dates: report.evaluationDates.slice(),
   };
   const unknown = s.provenance === 'unknown' ? UNKNOWN_NOTE : '';
-  const window = `${b.window.start} to ${b.window.end}`;
+  const window = `${friendlyDate(b.window.start)} to ${friendlyDate(b.window.end)}`;
 
   if (b.status === 'not_baseline_eligible') {
     const recent = s.days.slice(-3);
@@ -284,11 +296,11 @@ function statusItem(a: StreamAnalysis, report: IntelligenceReport, ctx: DataCont
     return {
       ...base(`descriptive:${s.id}`, 'descriptive', a),
       ...shared,
-      title: `${s.label}: descriptive only`,
-      summary: 'This measurement is available for descriptive purposes but is not used to establish this type of personal baseline.',
+      title: `${s.label}: shown, not compared`,
+      summary: 'This reading is shown for information. It is not used to build your usual range.',
       whatChanged: recent.length
-        ? `${series} series with ${samples} samples were recorded across the ${recent.length} most recent days that had data (${dateList(recent.map((d) => d.date))}).`
-        : 'No series were recorded in the window.',
+        ? `Over the last ${recent.length} days with data: ${series} recordings and ${samples} samples (${dateList(recent.map((d) => d.date))}).`
+        : 'Nothing was recorded in this period.',
       whyShown: b.reason,
       understand: `${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
       dates: recent.map((d) => d.date),
@@ -298,38 +310,37 @@ function statusItem(a: StreamAnalysis, report: IntelligenceReport, ctx: DataCont
     return {
       ...base(`baseline:${s.id}`, 'baseline_status', a),
       ...shared,
-      title: `${s.label}: not enough history yet`,
-      summary:
-        'VITALIQ does not yet have enough eligible historical observations to establish a reliable personal comparison. No deviation score has been generated.',
-      comparison: `${b.validDays} of the ${b.requiredDays} required days have a valid observation in the baseline window (${window}).`,
-      whyShown: 'A baseline is formed only once the minimum number of days with observations exists. Nothing is estimated in the meantime.',
-      understand: `Not having enough data says nothing about whether the measurement is typical for you. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
+      title: `${s.label}: still learning your usual`,
+      summary: 'We need more days of readings before we can compare. Nothing is flagged yet.',
+      comparison: `${b.validDays} of the ${b.requiredDays} days we need so far (${window}).`,
+      whyShown: 'Your usual range is only set once there are enough days with readings. Nothing is guessed in the meantime.',
+      understand: `Not having enough days says nothing about whether this reading is typical for you. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
     };
   }
   if (b.status === 'unscorable_baseline') {
     return {
       ...base(`baseline:${s.id}`, 'baseline_status', a),
       ...shared,
-      title: `${s.label}: baseline cannot be scored`,
-      summary: 'A personal baseline is available, but the current variability estimate does not support reliable deviation scoring.',
-      comparison: `Historical median ${valueText(s.basis, b.median ?? 0)} from ${b.validDays} days (${window}); the median absolute deviation is 0.`,
-      whyShown: 'At least half of the baseline days have the same value, so a robust score would divide by zero. No deviation is reported.',
-      understand: `No deviation score does not mean no change occurred. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
+      title: `${s.label}: too steady to compare`,
+      summary: 'Your readings have been almost the same each day, so small changes cannot be told apart yet.',
+      comparison: `Your usual is ${valueText(s.basis, b.median ?? 0, true)}, from ${b.validDays} days (${window}). At least half of those days had the same value.`,
+      whyShown: 'When most days are identical there is no spread to compare against, so nothing is flagged.',
+      understand: `Nothing flagged does not mean nothing changed. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
     };
   }
   const evaluated = a.evaluation.filter((e) => e.observed !== null);
   return {
     ...base(`baseline:${s.id}`, 'baseline_status', a),
     ...shared,
-    title: `${s.label}: no deviation detected`,
-    summary: 'Compared with your personal baseline, no statistical deviation was found on the evaluated days that had observations.',
+    title: `${s.label}: no change from your usual`,
+    summary: 'No recent day was far from your usual.',
     comparison:
-      `Historical median ${valueText(s.basis, b.median ?? 0)} (median absolute deviation ${fmt(b.mad ?? 0)}) from ${b.validDays} days (${window}).` +
+      `Your usual is ${valueText(s.basis, b.median ?? 0, true)}, from ${b.validDays} days (${window}).` +
       (evaluated.length
-        ? ` Evaluated: ${evaluated.map((e) => `${e.date} ${valueText(s.basis, e.observed as number)} (modified Z-score ${(e.modifiedZ ?? 0).toFixed(2)})`).join('; ')}.`
-        : ' None of the evaluated days had an observation.'),
-    whyShown: `No evaluated day reached the deviation rule (modified Z-score of ${INTELLIGENCE_CONFIG.modifiedZThreshold} or more in absolute value).`,
-    understand: `This is not a judgement that the measurement is normal or healthy; it only means no statistical deviation from your own history was found. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
+        ? ` Recent days: ${evaluated.map((e) => `${friendlyDate(e.date)} ${valueText(s.basis, e.observed as number, true)}`).join(', ')}.`
+        : ' None of the recent days had a reading.'),
+    whyShown: 'No recent day was far enough from your usual range to be flagged.',
+    understand: `This does not mean the reading is normal or healthy. It only means no recent day stood out from your own history. ${BASIS_CONTEXT[s.basis].meaning}${unknown}`,
   };
 }
 
@@ -340,26 +351,29 @@ function coOccurrenceItem(c: CoOccurrence, report: IntelligenceReport, ctx: Data
   const warnings = analyses.flatMap((a) => streamWarnings(a, report, ctx));
   const uniqueWarnings = warnings.filter((w, i) => warnings.findIndex((x) => x.code === w.code && x.metric === w.metric) === i);
   const deviations = report.deviations.filter((d) => c.members.some((m) => m.streamId === d.streamId && m.date === d.date));
+  const labels = [...new Set(c.members.map((m) => m.label))].map((l, k) => (k === 0 ? l : l.toLowerCase()));
+  const together = `${joinList(labels)} were ${labels.length === 2 ? 'both' : 'all'} different from your usual on ${joinList(c.dates.map(friendlyDate))}.`;
   return {
     ...base(`co:${c.kind}:${c.dates.join('+')}:${c.metrics.join('+')}`, 'co_occurrence', null),
-    title: `${c.metrics.length} metrics changed on the same ${c.dates.length > 1 ? 'dates' : 'date'}`,
-    summary: c.explanation,
+    title: `${c.metrics.length} readings changed on the same ${c.dates.length > 1 ? 'days' : 'day'}`,
+    summary: together,
     metrics: c.metrics.slice(),
-    whatChanged: c.explanation,
+    whatChanged: together,
     comparison: c.members
       .map(
         (m) =>
-          `${m.date}: ${m.label} ${valueText(m.basis, m.observed)} compared with a median of ${valueText(m.basis, m.baselineMedian)} (${differenceText(m.basis, m.difference)}; modified Z-score ${m.modifiedZ.toFixed(2)}).`,
+          `${friendlyDate(m.date)}: ${m.label} ${valueText(m.basis, m.observed, true)} (your usual is ${valueText(m.basis, m.baselineMedian, true)}, so ${gapText(m.basis, m.difference)}).`,
       )
       .join(' '),
     whyShown:
-      `VITALIQ reports a co-occurrence when at least ${INTELLIGENCE_CONFIG.coOccurrenceMinMetrics} distinct metrics each deviate from their own baseline on the same date. ` +
+      `We point this out when at least ${INTELLIGENCE_CONFIG.coOccurrenceMinMetrics} different readings are each far from their own usual on the same day. ` +
       (c.kind === 'repeated'
-        ? `The same combination appeared on ${c.dates.length} of the last ${n} complete days.`
-        : 'It was seen on one evaluated day only.'),
+        ? `The same readings changed together on ${c.dates.length} of the last ${n} days.`
+        : 'It happened on one day only.'),
     understand:
-      'These measurements occurred on the same dates. Simultaneous changes do not establish that one measurement caused another, and the available data cannot establish the cause.',
-    persistenceText: c.kind === 'repeated' ? `Repeated on ${c.dates.length} of ${n} evaluated days (${dateList(c.dates)}).` : `Single day (${dateList(c.dates)}).`,
+      'These changes happened on the same days. That does not mean one caused another, and this data cannot tell the cause.',
+    persistenceText:
+      c.kind === 'repeated' ? `Happened again: on ${c.dates.length} of the last ${n} days (${dateList(c.dates)}).` : `Once only: ${dateList(c.dates)}.`,
     dates: c.dates.slice(),
     sources: analyses.map((a) => sourceOf(a.stream)),
     scientificContext: evidence,
@@ -373,15 +387,21 @@ function coOccurrenceItem(c: CoOccurrence, report: IntelligenceReport, ctx: Data
 function noFindingsItem(report: IntelligenceReport): Interpretation {
   const eligible = report.streams.filter((a) => a.stream.baselineEligible);
   const count = (st: string) => eligible.filter((a) => a.baseline.status === st).length;
+  const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    `${count('baseline_ready')} of ${some(eligible.length, 'reading was', 'readings were')} compared with your usual`,
+    count('insufficient_data') ? some(count('insufficient_data'), 'still needs more days', 'still need more days') : null,
+    count('unscorable_baseline') ? some(count('unscorable_baseline'), 'was too steady to compare', 'were too steady to compare') : null,
+  ].filter(Boolean);
   return {
     ...base('no-findings', 'no_findings', null),
-    title: 'No statistical findings',
-    summary: 'No statistical findings were generated from the available eligible observations.',
-    comparison: `${eligible.length} baseline-eligible streams: ${count('baseline_ready')} with a usable baseline, ${count('insufficient_data')} without enough history, ${count('unscorable_baseline')} with zero variability.`,
+    title: 'No changes found',
+    summary: 'No recent day stood out from your usual.',
+    comparison: `${parts.join('; ')}.`,
     understand:
-      'This does not mean that the measurements are normal or healthy. It only means that no evaluated day met the deviation rule, or that there was not enough eligible data to score.',
+      'This does not mean your readings are normal or healthy. It only means no recent day stood out, or there is not enough data yet.',
     dates: report.evaluationDates.slice(),
-    limitations: ['Synthetic and manual records, and metrics without permission, are not part of this result.'],
+    limitations: ['Test data, typed-in records and readings from apps you did not allow are not part of this result.'],
   };
 }
 
@@ -393,22 +413,22 @@ function globalWarnings(report: IntelligenceReport, ctx: DataContext): DataQuali
       w.push({
         code: 'synthetic_excluded',
         metric: e.metric,
-        message: `${label(e.metric)}: ${e.count} ${e.reason === 'synthetic' ? 'records' : 'daily totals'}${from} were excluded as synthetic test data. They are not treated as personal health observations.`,
+        message: `${label(e.metric)}: ${e.count} ${e.reason === 'synthetic' ? 'records' : 'daily totals'}${from} are test data and were left out.`,
       });
     } else if (e.reason === 'manual_entry') {
-      w.push({ code: 'manual_excluded', metric: e.metric, message: `${label(e.metric)}: ${e.count} manually entered records${from} are kept out of automatic baselines.` });
+      w.push({ code: 'manual_excluded', metric: e.metric, message: `${label(e.metric)}: ${e.count} records typed in by hand${from} are not used to set your usual.` });
     } else {
-      w.push({ code: 'records_excluded', metric: e.metric, message: `${label(e.metric)}: ${e.count} records${from} were excluded (${e.reason.replace(/_/g, ' ')}).` });
+      w.push({ code: 'records_excluded', metric: e.metric, message: `${label(e.metric)}: ${e.count} records${from} were left out (${e.reason.replace(/_/g, ' ')}).` });
     }
   }
   for (const m of HEALTH_METRICS) {
     const state = ctx.permissions?.[m];
     if (state && state !== 'granted') {
-      w.push({ code: 'permission_unavailable', metric: m, message: `${label(m)}: read permission is ${state.replace('-', ' ')}, so this metric is not interpreted.` });
+      w.push({ code: 'permission_unavailable', metric: m, message: `${label(m)}: access is ${state.replace('-', ' ')}, so this reading is not used.` });
       continue;
     }
     if (!report.streams.some((a) => a.stream.metric === m)) {
-      w.push({ code: 'no_eligible_data', metric: m, message: `${label(m)}: no eligible observations were available, so nothing is interpreted for it.` });
+      w.push({ code: 'no_eligible_data', metric: m, message: `${label(m)}: no usable readings were found, so nothing is shown for it.` });
     }
   }
   return w;

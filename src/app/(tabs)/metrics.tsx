@@ -23,7 +23,7 @@ import { metricRows, type MetricRowModel } from '@/health/dashboard';
 import { INTELLIGENCE_CONFIG } from '@/health/intelligence/config';
 import type { StreamAnalysis } from '@/health/intelligence/types';
 import { activeAnalysis, type ActiveHealth } from '@/health/pipeline';
-import { valueText } from '@/health/interpretation/interpret';
+import { friendlyDate, persistenceText, valueText } from '@/health/interpretation/interpret';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
@@ -38,7 +38,7 @@ export default function MetricsScreen() {
   return <HealthMetrics key={mode} active={active} />;
 }
 
-const EVAL_LABEL = { deviation: 'Deviation', within_baseline: 'Within baseline', missing: 'No observation', not_scored: 'Not scored' } as const;
+const EVAL_LABEL = { deviation: 'Different from usual', within_baseline: 'Close to usual', missing: 'No reading', not_scored: 'Not compared' } as const;
 
 /**
  * The grid, and the selected tile's detail below it on the same screen. Tapping a tile (or arriving
@@ -166,7 +166,7 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
         <AppText variant="metric">{row.latest ? row.latest.text : 'No value'}</AppText>
         {row.latest ? (
           <AppText variant="stamp" color={colors.muted}>
-            Most recent day with a value: {row.latest.date}
+            Most recent day with a reading: {friendlyDate(row.latest.date)}
           </AppText>
         ) : null}
       </View>
@@ -183,41 +183,40 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
           }))}
         />
       ) : null}
-      <Disclosure label="Details" accessibilityLabel={{ closed: 'Show baseline and day-by-day details', open: 'Hide details' }}>
+      <Disclosure label="Details" accessibilityLabel={{ closed: 'Show your usual and day-by-day details', open: 'Hide details' }}>
         <View style={{ gap: 4 }}>
-          <SectionLabel>Personal baseline</SectionLabel>
+          <SectionLabel>Your usual</SectionLabel>
           <AppText variant="body" style={{ lineHeight: 22 }}>
             {row.baselineText}
           </AppText>
           {a.baseline.mad !== null && a.baseline.status === 'baseline_ready' ? (
             <AppText variant="caption" color={colors.muted}>
-              Median absolute deviation {valueText(a.stream.basis, a.baseline.mad)}
+              Usual day-to-day swing: {valueText(a.stream.basis, a.baseline.mad, true)}
             </AppText>
           ) : null}
           <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-            Baseline window {a.baseline.window.start} to {a.baseline.window.end}
+            Based on {friendlyDate(a.baseline.window.start)} to {friendlyDate(a.baseline.window.end)}
             {a.baseline.reason ? `. ${a.baseline.reason}` : ''}
           </AppText>
         </View>
         {a.stream.baselineEligible ? (
           <View style={{ marginTop: space.md }}>
-            <SectionLabel>Last completed days</SectionLabel>
+            <SectionLabel>The last few days</SectionLabel>
             {a.evaluation.map((e) => (
               <View key={e.date}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md, minHeight: 44, alignItems: 'center' }}>
                   <AppText variant="caption" color={colors.muted}>
-                    {e.date}
+                    {friendlyDate(e.date)}
                   </AppText>
                   <AppText variant="captionStrong" color={e.status === 'deviation' ? colors.accentText : colors.ink} style={{ flexShrink: 1, textAlign: 'right' }}>
                     {e.observed === null ? EVAL_LABEL[e.status] : `${valueText(a.stream.basis, e.observed)} · ${EVAL_LABEL[e.status]}`}
-                    {e.modifiedZ === null ? '' : ` · modified Z ${e.modifiedZ.toFixed(2)}`}
                   </AppText>
                 </View>
                 <Divider />
               </View>
             ))}
             <AppText variant="caption" color={colors.muted} style={{ marginTop: space.md, lineHeight: 19 }}>
-              {a.persistence.explanation}
+              {persistenceText(a.persistence)}
             </AppText>
           </View>
         ) : null}

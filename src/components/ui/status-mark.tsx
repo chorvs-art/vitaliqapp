@@ -13,8 +13,8 @@ export const STATUS_WORD: Record<StatusKind, string> = {
   deviation: 'Changed',
   within_baseline: 'Usual',
   missing: 'No reading',
-  not_scored: 'Not scored',
-  descriptive: 'Descriptive',
+  not_scored: 'Not compared',
+  descriptive: 'For information',
 };
 
 /**

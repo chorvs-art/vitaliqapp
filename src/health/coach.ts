@@ -35,11 +35,11 @@ export type CoachAnswer = {
 };
 
 export const COACH_SUGGESTIONS = [
-  'What changed in my health measurements?',
-  'How does this compare with my personal baseline?',
-  'Has this pattern happened repeatedly?',
-  'What do these measurements mean?',
-  'What are the limitations of this interpretation?',
+  'What changed in my readings?',
+  'How does this compare with my usual?',
+  'Has this happened before?',
+  'What do these readings mean?',
+  'How much can I trust this?',
 ] as const;
 
 /** Ordered: the first rule that matches wins. */
@@ -61,7 +61,7 @@ const isFinding = (i: Interpretation) => i.status === 'ok' && (i.kind === 'devia
 
 function withheldNote(r: InterpretationReport): string {
   const n = r.items.filter((i) => i.status === 'withheld').length;
-  return n ? ` ${n} explanation${n === 1 ? ' was' : 's were'} withheld by the wording safety check and ${n === 1 ? 'is' : 'are'} not used here.` : '';
+  return n ? ` ${n} explanation${n === 1 ? ' was' : 's were'} held back by our wording check and ${n === 1 ? 'is' : 'are'} not used here.` : '';
 }
 
 function noReportAnswer(ctx: CoachContext, category: CoachCategory): CoachAnswer {
@@ -88,7 +88,7 @@ function fromReport(category: Exclude<CoachCategory, 'unsupported'>, r: Interpre
   const statuses = ok.filter((i) => i.kind === 'baseline_status').slice(0, MAX_ITEMS);
   const ids = (items: Interpretation[]) => items.map((i) => i.id);
   const refs = (items: Interpretation[]) => [...new Set(items.flatMap((i) => i.referenceIds))].sort() as ReferenceId[];
-  const noFindings = none ? `${none.summary} ${none.understand}` : 'No statistical findings are available.';
+  const noFindings = none ? `${none.summary} ${none.understand}` : 'There are no findings to show yet.';
 
   switch (category) {
     case 'changed': {
@@ -99,7 +99,7 @@ function fromReport(category: Exclude<CoachCategory, 'unsupported'>, r: Interpre
     }
     case 'baseline': {
       const items = findings.length ? findings : statuses;
-      if (!items.length) return { text: `${noFindings} No personal baseline comparison is available.`, referenceIds: [], basedOn: none ? [none.id] : [] };
+      if (!items.length) return { text: `${noFindings} There is nothing to compare with your usual yet.`, referenceIds: [], basedOn: none ? [none.id] : [] };
       // Findings: the comparison carries the values. Baseline states: the summary says why no
       // comparison exists, and the comparison says how much history there is.
       const text = items
@@ -111,14 +111,14 @@ function fromReport(category: Exclude<CoachCategory, 'unsupported'>, r: Interpre
       if (findings.length) {
         return { text: unique(findings.map((i) => `${i.title}: ${i.persistenceText ?? 'no persistence result'}`)).join(' '), referenceIds: [], basedOn: ids(findings) };
       }
-      const text = `No deviations were detected on the evaluated days, so there is no repeated pattern to report. ${none?.understand ?? ''}`.trim();
+      const text = `Nothing stood out on the recent days, so there is nothing that repeated. ${none?.understand ?? ''}`.trim();
       return { text, referenceIds: [], basedOn: none ? [none.id] : [] };
     }
     case 'meaning': {
       const items = findings.length ? findings : none ? [none, ...statuses] : statuses;
       const understand = unique(items.map((i) => i.understand));
       const evidence = unique(items.flatMap((i) => i.scientificContext.map((s) => `${s.text} (${s.referenceId}, ${citation(s.referenceId)})`))).slice(0, 4);
-      const text = [...understand, ...(evidence.length ? ['Published research on measuring this in general:', ...evidence] : [])].join(' ');
+      const text = [...understand, ...(evidence.length ? ['What research says about measuring this in general:', ...evidence] : [])].join(' ');
       return { text: text || noFindings, referenceIds: refs(items), basedOn: ids(items) };
     }
     case 'limitations': {
@@ -131,9 +131,9 @@ function fromReport(category: Exclude<CoachCategory, 'unsupported'>, r: Interpre
 }
 
 const SUPPORTED =
-  'I can answer from your interpretation results about: what changed, how it compares with your personal baseline, whether it happened repeatedly, what the measurements mean, and the limitations of the interpretation.';
+  'I can answer about: what changed, how it compares with your usual, whether it happened before, what your readings mean, and how much to trust this.';
 
-const SAFE_FALLBACK = 'This answer did not pass the wording safety check, so it is not shown.';
+const SAFE_FALLBACK = 'This answer did not pass our wording check, so it is not shown.';
 
 export function answerQuestion(question: string, ctx: CoachContext): CoachAnswer {
   const category = classifyQuestion(question);

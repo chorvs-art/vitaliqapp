@@ -48,7 +48,7 @@ export const HEALTH_METRIC_INFO: Record<HealthMetricKey, HealthMetricInfo> = {
     recordType: 'RestingHeartRate',
     permission: 'android.permission.health.READ_RESTING_HEART_RATE',
     unit: 'bpm',
-    why: 'Compared against your own normal to notice recovery changes.',
+    why: 'Compared with your own usual to notice changes in how well you are recovering.',
   },
   heartRate: {
     label: 'Heart rate',
@@ -58,10 +58,10 @@ export const HEALTH_METRIC_INFO: Record<HealthMetricKey, HealthMetricInfo> = {
     why: 'Shows which of your devices record heart rate at all.',
   },
   hrvRmssd: {
-    label: 'HRV (RMSSD)',
+    label: 'Heart rate variability',
     recordType: 'HeartRateVariabilityRmssd',
     permission: 'android.permission.health.READ_HEART_RATE_VARIABILITY',
-    unit: 'ms RMSSD',
+    unit: 'ms',
     why: 'One of the readings that moves with recovery and stress.',
   },
   respiratoryRate: {
@@ -75,7 +75,7 @@ export const HEALTH_METRIC_INFO: Record<HealthMetricKey, HealthMetricInfo> = {
     label: 'Skin temperature',
     recordType: 'SkinTemperature',
     permission: 'android.permission.health.READ_SKIN_TEMPERATURE',
-    unit: '°C change from device baseline',
+    unit: '°C change from usual',
     why: 'Overnight change from your usual skin temperature. Not a body temperature.',
   },
   sleepSession: {

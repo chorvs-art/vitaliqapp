@@ -215,7 +215,7 @@ export function SleepFace({ size, model, phase }: FaceProps) {
           <AppText color={colors.watchMuted} style={[t(size * 0.032, 'medium'), { textAlign: 'center' }]}>
             {minutes !== undefined && median !== undefined
               ? `${signed(minutes - median)} min against your usual ${hhmm(median)}`
-              : 'No personal sleep baseline yet'}
+              : 'Your usual sleep is not set yet'}
           </AppText>
         </View>
       )}

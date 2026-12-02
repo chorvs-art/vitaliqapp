@@ -73,20 +73,20 @@ function ReadingNotes() {
   const c = INTELLIGENCE_CONFIG;
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-      <SectionLabel>How VITALIQ reads your numbers</SectionLabel>
+      <SectionLabel>How VITALIQ reads your readings</SectionLabel>
       <View style={{ marginTop: space.md, gap: space.lg }}>
-        <Point title="Your own history, not a population range">
-          {`Each measurement is compared with a median and spread learned from the ${c.baselineDays} completed days before the last ${c.evaluationDays} days, and only once at least ${c.minBaselineDays} of them have valid observations. No population normal range is used.`}
+        <Point title="Compared with you, not with everyone">
+          {`Each reading is compared with your usual, learned from your own last ${c.baselineDays} days. This starts once at least ${c.minBaselineDays} of those days have a reading. We do not use ranges meant for everyone.`}
         </Point>
-        <Point title="One day is not a repeated change">
-          {`A day is flagged when its modified Z-score reaches ${c.modifiedZThreshold} or more. It is called repeated only when that happens in the same direction on at least ${c.persistenceMinDays} of the last ${c.evaluationDays} completed days. These are prototype statistics, not medical thresholds.`}
+        <Point title="One day is not a pattern">
+          {`A day is flagged when it is far from your usual. It counts as happening again only when it goes the same way on at least ${c.persistenceMinDays} of the last ${c.evaluationDays} days. These rules are for this prototype. They are not medical limits.`}
         </Point>
-        <Point title="Measurements differ in quality">
-          Accuracy differs between devices and between measurements, and many consumer devices have little published
-          validation. Each explanation lists the limits that apply.
+        <Point title="Readings differ in quality">
+          Accuracy differs between devices and between readings, and many consumer devices have little published
+          testing. Each explanation lists the limits that apply.
         </Point>
-        <Point title="Same dates are not a cause">
-          When several measurements change on the same dates, VITALIQ reports the timing only. It cannot establish that
+        <Point title="Same days are not a cause">
+          When several readings change on the same days, VITALIQ reports the timing only. It cannot tell that
           one change caused another.
         </Point>
       </View>

@@ -78,7 +78,7 @@ function structural(i: Interpretation): { ruleId: string; excerpt: string }[] {
   if (i.basis === 'hr_series' && /\bresting heart rate (is|was)\b/i.test(generatedTexts(i).join(' '))) {
     out.push({ ruleId: 'hr-as-resting', excerpt: i.id });
   }
-  if (i.kind === 'co_occurrence' && !/do not establish that one measurement caused another|does not show that one change caused another/.test(`${i.understand} ${i.limitations.join(' ')}`)) {
+  if (i.kind === 'co_occurrence' && !/(do not|does not) (establish|show|mean) (that )?one (measurement |change )?caused another/.test(`${i.understand} ${i.limitations.join(' ')}`)) {
     out.push({ ruleId: 'co-occurrence-missing-non-causal', excerpt: i.id });
   }
   return out;

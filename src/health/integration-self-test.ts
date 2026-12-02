@@ -239,8 +239,8 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
       const b = r.analysis?.streams[0].baseline;
       check(b?.status === 'insufficient_data' && b.median === null, 'baseline fabricated');
       const row = metricRows(r.analysis!)[0];
-      check(row.baselineText === 'No personal baseline yet: 10 of 14 days needed' && row.latest?.text === '80 bpm', `${row.baselineText} / ${row.latest?.text}`);
-      check(/at least 14 days with valid observations within the 21 completed days/.test(livePhaseMessage(r).body), 'requirements text');
+      check(row.baselineText === 'Still learning your usual: 10 of 14 days' && row.latest?.text === '80 bpm', `${row.baselineText} / ${row.latest?.text}`);
+      check(/at least 14 days of readings/.test(livePhaseMessage(r).body), 'requirements text');
       return row.baselineText;
     },
   },
@@ -360,12 +360,12 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     fn: async () => {
       const stable = await runLivePipeline(fakeDeps({ readings: live([...RHR_BASELINE, 55, 56, 54]) }).deps);
       const a = answerQuestion('What changed in my health measurements?', coachCtx('phone', stable.interpretation));
-      check(/No statistical findings were generated/.test(a.text) && /does not mean that the measurements are normal or healthy/.test(a.text), a.text);
+      check(/No recent day stood out/.test(a.text) && /does not mean your readings are normal or healthy/.test(a.text), a.text);
       const rep = answerQuestion('Has this pattern happened repeatedly?', coachCtx('phone', stable.interpretation));
-      check(/no repeated pattern to report/.test(rep.text), rep.text);
+      check(/nothing that repeated/.test(rep.text), rep.text);
       const thin = await runLivePipeline(fakeDeps({ readings: live([...Array(11).fill(null), ...RHR_BASELINE.slice(0, 10), 55, 56, 80]) }).deps);
       const b = answerQuestion('How does this compare with my personal baseline?', coachCtx('phone', thin.interpretation));
-      check(/does not yet have enough eligible historical observations/.test(b.text) && /10 of the 14 required days/.test(b.text), b.text);
+      check(/need more days of readings/.test(b.text) && /10 of the 14 days we need/.test(b.text), b.text);
       return 'no-findings and insufficient-baseline answers';
     },
   },
@@ -379,7 +379,7 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
       };
       const a = answerQuestion('What changed?', coachCtx('device', tampered));
       check(!a.text.includes('SECRET-WITHHELD-TEXT'), 'withheld text used');
-      check(/withheld by the wording safety check/.test(a.text), 'withheld not mentioned');
+      check(/held back by our wording check/.test(a.text), 'withheld not mentioned');
       check(!a.basedOn.some((id) => tampered.items.find((i) => i.id === id)?.status === 'withheld'), 'answer based on withheld item');
       return a.text.slice(0, 120);
     },

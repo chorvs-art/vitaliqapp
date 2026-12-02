@@ -253,7 +253,7 @@ const TESTS: { name: string; fn: () => string }[] = [
     name: '13. HRV stays RMSSD in milliseconds',
     fn: () => {
       const s = one(run({ readings: series('hrvRmssd', [...HRV_BASELINE, 50, 51, 49]) }), 'rmssd_ms');
-      check(s.stream.unit === 'ms' && s.stream.label === 'HRV (RMSSD)', `${s.stream.label} ${s.stream.unit}`);
+      check(s.stream.unit === 'ms' && s.stream.label === 'Heart rate variability', `${s.stream.label} ${s.stream.unit}`);
       check(s.baseline.median === 50 && s.stream.days[0].value === HRV_BASELINE[0], 'values converted');
       return 'basis rmssd_ms, unit ms, values unchanged';
     },

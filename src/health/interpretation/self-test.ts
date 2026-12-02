@@ -8,7 +8,7 @@ import { dailySteps, FIXTURE_TODAY, HRV_BASELINE, reading, RHR_BASELINE, series,
 import { addDays } from '../intelligence/stats';
 import type { IntelligenceReport } from '../intelligence/types';
 import type { SelfTestResult } from '../intelligence/self-test';
-import { interpret, type DataContext } from './interpret';
+import { friendlyDate as fd, interpret, type DataContext } from './interpret';
 import { BASIS_CONTEXT } from './metric-context';
 import { REFERENCE_IDS, REFERENCES } from './references';
 import { checkText, generatedTexts, validateInterpretation } from './safety';
@@ -59,11 +59,12 @@ const TESTS: { name: string; fn: () => string }[] = [
       const i = only(out, 'deviation', 'resting_bpm');
       const d = analysis.deviations[0];
       check(i.derivedFrom.deviations[0] === d, 'not the Task 03 deviation');
-      check(i.comparison?.includes('63 bpm') === true && i.comparison.includes('median of 55 bpm') && i.comparison.includes('+8 bpm'), `comparison: ${i.comparison}`);
-      check(i.comparison.includes(`modified Z-score ${d.modifiedZ.toFixed(2)}`), 'score not shown');
-      check(i.whatChanged === `Resting heart rate was above your personal baseline on ${EVAL[2]}.`, `whatChanged: ${i.whatChanged}`);
-      check(/does not identify the reason/.test(i.understand), 'missing reason limitation');
-      check(/not a medical threshold/.test(i.whyShown ?? ''), 'threshold presented as medical');
+      check(i.comparison?.includes('63 bpm') === true && i.comparison.includes('Your usual is 55 bpm') && i.comparison.includes('8 bpm higher'), `comparison: ${i.comparison}`);
+      check(!/Z-score/i.test(i.comparison ?? ''), 'statistics jargon in the comparison');
+      check(i.derivedFrom.deviations[0].modifiedZ === d.modifiedZ, 'score lost from derivedFrom');
+      check(i.whatChanged === `Resting heart rate was higher than usual on ${fd(EVAL[2])}.`, `whatChanged: ${i.whatChanged}`);
+      check(/cannot tell you why/.test(i.understand), 'missing reason limitation');
+      check(/not a medical limit/.test(i.whyShown ?? ''), 'threshold presented as medical');
       traceable(analysis, out);
       noViolations(out);
       return i.comparison;
@@ -74,8 +75,8 @@ const TESTS: { name: string; fn: () => string }[] = [
     fn: () => {
       const { out } = run({ readings: series('hrvRmssd', [...HRV_BASELINE, 50, 30, 51]) });
       const i = only(out, 'deviation', 'rmssd_ms');
-      check(i.direction === 'below' && /below your personal baseline/.test(i.whatChanged ?? ''), `direction ${i.direction}`);
-      check(i.comparison?.includes('−20 ms RMSSD') === true, `comparison: ${i.comparison}`);
+      check(i.direction === 'below' && /lower than usual/.test(i.whatChanged ?? ''), `direction ${i.direction}`);
+      check(i.comparison?.includes('20 ms lower') === true, `comparison: ${i.comparison}`);
       return i.whatChanged ?? '';
     },
   },
@@ -85,7 +86,7 @@ const TESTS: { name: string; fn: () => string }[] = [
       const { analysis, out } = run({ readings: series('restingHeartRate', [...RHR_BASELINE, 63, 64, 55]) });
       const i = only(out, 'deviation', 'resting_bpm');
       check(i.derivedFrom.persistence === analysis.streams[0].persistence, 'persistence not from Task 03');
-      check(i.persistenceText?.startsWith(`Repeated: above the personal baseline on 2 of the last 3 complete days (${EVAL[0]}, ${EVAL[1]})`) === true, `${i.persistenceText}`);
+      check(i.persistenceText?.startsWith(`Happened again: higher than usual on 2 of the last 3 days (${fd(EVAL[0])}, ${fd(EVAL[1])})`) === true, `${i.persistenceText}`);
       return i.persistenceText ?? '';
     },
   },
@@ -93,10 +94,10 @@ const TESTS: { name: string; fn: () => string }[] = [
     name: 'I4. Single-day and mixed-direction deviations',
     fn: () => {
       const single = only(run({ readings: RHR_ABOVE() }).out, 'deviation');
-      check(single.persistenceText?.startsWith('Single day: above the personal baseline on one of the last 3 complete days') === true, `${single.persistenceText}`);
+      check(single.persistenceText?.startsWith('Once only: higher than usual on one of the last 3 days') === true, `${single.persistenceText}`);
       const mixed = only(run({ readings: series('restingHeartRate', [...RHR_BASELINE, 63, 47, 55]) }).out, 'deviation');
-      check(mixed.direction === null && /^Mixed directions/.test(mixed.persistenceText ?? ''), `${mixed.persistenceText}`);
-      check(/above your personal baseline/.test(mixed.whatChanged ?? '') && /below your personal baseline/.test(mixed.whatChanged ?? ''), 'mixed not described');
+      check(mixed.direction === null && /^Mixed:/.test(mixed.persistenceText ?? ''), `${mixed.persistenceText}`);
+      check(/higher than usual/.test(mixed.whatChanged ?? '') && /lower than usual/.test(mixed.whatChanged ?? ''), 'mixed not described');
       return `${single.persistenceText} | ${mixed.persistenceText}`;
     },
   },
@@ -109,8 +110,8 @@ const TESTS: { name: string; fn: () => string }[] = [
       const i = only(out, 'co_occurrence');
       check(i.derivedFrom.coOccurrence === analysis.coOccurrences[0], 'not the Task 03 co-occurrence');
       check(i.metrics.join() === 'restingHeartRate,hrvRmssd' && i.dates.join() === EVAL[2], `${i.metrics} ${i.dates}`);
-      check(/Resting heart rate 63 bpm compared with a median of 55 bpm/.test(i.comparison ?? ''), `comparison ${i.comparison}`);
-      check(/HRV \(RMSSD\) 30 ms RMSSD compared with a median of 50 ms RMSSD/.test(i.comparison ?? ''), 'HRV member missing');
+      check(/Resting heart rate 63 bpm \(your usual is 55 bpm/.test(i.comparison ?? ''), `comparison ${i.comparison}`);
+      check(/Heart rate variability 30 ms \(your usual is 50 ms/.test(i.comparison ?? ''), 'HRV member missing');
       const lone = run({ readings: RHR_ABOVE() }).out;
       check(ofKind(lone, 'co_occurrence').length === 0, 'co-occurrence invented from one metric');
       traceable(analysis, out);
@@ -127,10 +128,10 @@ const TESTS: { name: string; fn: () => string }[] = [
         ],
       });
       const i = only(out, 'co_occurrence');
-      check(/do not establish that one measurement caused another/.test(i.understand), 'non-causal statement missing');
-      check(i.limitations.some((l) => /cannot establish the cause/.test(l)), 'cause limitation missing');
+      check(/does not mean one caused another/.test(i.understand), 'non-causal statement missing');
+      check(i.limitations.some((l) => /cannot tell the cause/.test(l)), 'cause limitation missing');
       check(checkText(allText(i)).length === 0, 'causal wording found');
-      check(i.persistenceText === `Repeated on 2 of 3 evaluated days (${EVAL[1]}, ${EVAL[2]}).`, `${i.persistenceText}`);
+      check(i.persistenceText === `Happened again: on 2 of the last 3 days (${fd(EVAL[1])}, ${fd(EVAL[2])}).`, `${i.persistenceText}`);
       return i.understand;
     },
   },
@@ -140,8 +141,8 @@ const TESTS: { name: string; fn: () => string }[] = [
       const values = [...Array(11).fill(null), ...RHR_BASELINE.slice(0, 10), 55, 56, 80];
       const { out } = run({ readings: series('restingHeartRate', values) });
       const i = only(out, 'baseline_status', 'resting_bpm');
-      check(/does not yet have enough eligible historical observations/.test(i.summary) && /No deviation score has been generated/.test(i.summary), i.summary);
-      check(i.comparison === `10 of the 14 required days have a valid observation in the baseline window (${FIRST_DAY} to ${addDays(FIXTURE_TODAY, -4)}).`, `${i.comparison}`);
+      check(/need more days of readings/.test(i.summary) && /Nothing is flagged yet/.test(i.summary), i.summary);
+      check(i.comparison === `10 of the 14 days we need so far (${fd(FIRST_DAY)} to ${fd(addDays(FIXTURE_TODAY, -4))}).`, `${i.comparison}`);
       check(!/\bnormal\b|\bhealthy\b/.test(i.summary), 'insufficient data described as normal');
       check(ofKind(out, 'deviation').length === 0, 'deviation without baseline');
       return i.comparison ?? '';
@@ -152,8 +153,8 @@ const TESTS: { name: string; fn: () => string }[] = [
     fn: () => {
       const { out } = run({ readings: series('restingHeartRate', [...Array(21).fill(60), 70, 75, 80]) });
       const i = only(out, 'baseline_status', 'resting_bpm');
-      check(/variability estimate does not support reliable deviation scoring/.test(i.summary), i.summary);
-      check(/median absolute deviation is 0/.test(i.comparison ?? ''), `${i.comparison}`);
+      check(/almost the same each day/.test(i.summary), i.summary);
+      check(/At least half of those days had the same value/.test(i.comparison ?? ''), `${i.comparison}`);
       return i.summary;
     },
   },
@@ -163,8 +164,8 @@ const TESTS: { name: string; fn: () => string }[] = [
       const readings = Array.from({ length: 24 }, (_, k) => reading('heartRate', addDays(FIRST_DAY, k), null, { detail: { samples: 100, lastSampleBpm: 150 } }));
       const { out } = run({ readings });
       const i = only(out, 'descriptive', 'hr_series');
-      check(/available for descriptive purposes but is not used to establish/.test(i.summary), i.summary);
-      check(i.whatChanged === `3 series with 300 samples were recorded across the 3 most recent days that had data (${EVAL.join(', ')}).`, `${i.whatChanged}`);
+      check(/not used to build your usual range/.test(i.summary), i.summary);
+      check(i.whatChanged === `Over the last 3 days with data: 3 recordings and 300 samples (${EVAL.map(fd).join(', ')}).`, `${i.whatChanged}`);
       check(!out.items.some((x) => x.basis === 'resting_bpm'), 'resting heart rate interpretation from series');
       check(!/\bresting heart rate (is|was)\b/i.test(allText(i)), 'series described as resting heart rate');
       return i.whatChanged ?? '';
@@ -175,8 +176,8 @@ const TESTS: { name: string; fn: () => string }[] = [
     fn: () => {
       const i = only(run({ readings: series('hrvRmssd', [...HRV_BASELINE, 50, 30, 51]) }).out, 'deviation');
       const t = allText(i);
-      check(/RMSSD/.test(i.title) && /ms RMSSD/.test(i.comparison ?? ''), 'RMSSD not named');
-      check(/It is not SDNN/.test(t) && !/\bSDNN (is|was|of)\b/.test(t), 'SDNN confusion');
+      check(/Heart rate variability/.test(i.title) && /ms/.test(i.comparison ?? ''), 'HRV not named in plain words');
+      check(/RMSSD/.test(i.understand) && /not the same as other HRV types/.test(t) && !/\bSDNN (is|was|of)\b/.test(t), 'RMSSD type not explained');
       check(i.referenceIds.includes('R02') && !/stress|recovery|readiness/.test(i.summary), 'HRV over-interpreted');
       return i.title;
     },
@@ -187,7 +188,7 @@ const TESTS: { name: string; fn: () => string }[] = [
       const vals = [0.1, 0.2, 0.15, 0.05, 0.1, 0.12, 0.18, 0.1, 0.08, 0.14, 0.1, 0.16, 0.06, 0.1, 0.12, 0.09, 0.11, 0.13, 0.1, 0.07, 0.1, 0.1, 0.12, 0.9];
       const { out } = run({ readings: series('skinTemperature', vals, { detail: { representation: 'delta', baselineCelsius: 33, location: 'Wrist' } }) });
       const i = only(out, 'deviation', 'skin_temp_delta_c');
-      check(/\+0\.90 °C from the device baseline/.test(i.comparison ?? ''), `${i.comparison}`);
+      check(/\+0\.90 °C/.test(i.comparison ?? '') && /0\.80 °C higher/.test(i.comparison ?? ''), `${i.comparison}`);
       check(/not body temperature/.test(i.understand) && i.sources[0].location === 'Wrist', 'relative wording or location missing');
       const t = allText(i);
       check(!/body temperature (is|was|of)/i.test(t) && !/\bfever\b|\binfection\b/i.test(t), 'absolute or clinical temperature wording');
@@ -209,7 +210,7 @@ const TESTS: { name: string; fn: () => string }[] = [
       const asleep = out.items.filter((i) => i.basis === 'sleep_asleep_min');
       check(session.length === 1 && asleep.length === 1, `session ${session.length} asleep ${asleep.length}`);
       check(asleep[0].kind === 'deviation' && session[0].kind === 'baseline_status', `${asleep[0].kind} ${session[0].kind}`);
-      check(/Time asleep from sleep stages was below/.test(asleep[0].whatChanged ?? ''), `${asleep[0].whatChanged}`);
+      check(/Time asleep was lower than usual/.test(asleep[0].whatChanged ?? ''), `${asleep[0].whatChanged}`);
       check(/never as zero time asleep/.test(asleep[0].limitations.join(' ')) && asleep[0].referenceIds.includes('R03'), 'sleep limitations missing');
       check(!/\b(insomnia|apnea|apnoea|disorder)\b/i.test(allText(asleep[0]).replace(/cannot be used to diagnose or treat sleep disorders/g, '')), 'sleep diagnosis');
       return `${session[0].title} | ${asleep[0].title}`;
@@ -220,9 +221,9 @@ const TESTS: { name: string; fn: () => string }[] = [
     fn: () => {
       const { out } = run({ readings: series('restingHeartRate', [...RHR_BASELINE, 55, 56, 63], { provenance: 'unknown', device: null }) });
       const i = only(out, 'deviation');
-      check(i.sources[0].provenanceLabel === 'Unknown source (not confirmed to be a wearable)', i.sources[0].provenanceLabel);
+      check(i.sources[0].provenanceLabel === 'Unknown source, not confirmed to be a wearable', i.sources[0].provenanceLabel);
       check(i.dataQuality.some((w) => w.code === 'unknown_provenance') && i.dataQuality.some((w) => w.code === 'unknown_device'), 'warnings missing');
-      check(/not confirmed to be a wearable/.test(i.understand), 'uncertainty not stated');
+      check(/may not be a wearable/.test(i.understand), 'uncertainty not stated');
       check(validateInterpretation(i).length === 0, 'unknown wording failed validation');
       return i.sources[0].provenanceLabel;
     },
@@ -247,9 +248,9 @@ const TESTS: { name: string; fn: () => string }[] = [
       const gappy = RHR_BASELINE.map((v, k) => (k % 4 === 1 ? null : v));
       const { out } = run({ readings: series('restingHeartRate', [...gappy, 66, null, null]) });
       const i = only(out, 'deviation');
-      check(i.dataQuality.some((w) => w.code === 'missing_observations' && w.message.startsWith('2 of the 3 evaluated days')), 'missing not disclosed');
-      check(i.dataQuality.some((w) => w.code === 'incomplete_history' && w.message.startsWith('16 of the 21')), 'incomplete history not disclosed');
-      check(/^Insufficient observations: only 1 of the last 3/.test(i.persistenceText ?? '') && /not treated as normal/.test(i.persistenceText ?? ''), `${i.persistenceText}`);
+      check(i.dataQuality.some((w) => w.code === 'missing_observations' && w.message.startsWith('2 of the last 3 days had no reading')), 'missing not disclosed');
+      check(i.dataQuality.some((w) => w.code === 'incomplete_history' && w.message.startsWith('16 of the last 21')), 'incomplete history not disclosed');
+      check(/^Too few readings: only 1 of the last 3/.test(i.persistenceText ?? '') && /not treated as normal/.test(i.persistenceText ?? ''), `${i.persistenceText}`);
       return i.persistenceText ?? '';
     },
   },
@@ -275,10 +276,10 @@ const TESTS: { name: string; fn: () => string }[] = [
     fn: () => {
       const { out } = run({ readings: series('restingHeartRate', [...RHR_BASELINE, 55, 56, 54]) });
       const none = only(out, 'no_findings');
-      check(none.summary === 'No statistical findings were generated from the available eligible observations.', none.summary);
-      check(/does not mean that the measurements are normal or healthy/.test(none.understand), 'normality claimed');
+      check(none.summary === 'No recent day stood out from your usual.', none.summary);
+      check(/does not mean your readings are normal or healthy/.test(none.understand), 'normality claimed');
       const status = only(out, 'baseline_status');
-      check(/not a judgement that the measurement is normal or healthy/.test(status.understand), 'status claims normality');
+      check(/does not mean the reading is normal or healthy/.test(status.understand), 'status claims normality');
       const empty = run({}).out;
       check(empty.items.length === 1 && empty.items[0].kind === 'no_findings', 'empty input not handled');
       noViolations(out);
@@ -344,6 +345,33 @@ const TESTS: { name: string; fn: () => string }[] = [
       const tampered: Interpretation = { ...i, summary: 'You have a condition.' };
       check(validateInterpretation(tampered).some((v) => v.ruleId === 'second-person-condition'), 'tampered text passed');
       return 'validator flags the tampered interpretation; interpret() withholds any flagged item';
+    },
+  },
+  {
+    name: 'I21. Finding text is in plain language, with no statistics terms',
+    fn: () => {
+      // Words a person without a statistics background would stop on. The numbers behind a flag
+      // stay in `derivedFrom`; the text a person reads must not need them explained.
+      const JARGON = /z-?score|median|\bMAD\b|absolute deviation|co-?occurrence|baseline|deviation|persistence|\bstreams?\b|observations?\b|eligible|heuristic|provenance|polysomnograph|sympathovagal|\bmetrics?\b/i;
+      const scenarios = [
+        [...series('restingHeartRate', [...RHR_BASELINE, 55, 55, 63]), ...series('hrvRmssd', [...HRV_BASELINE, 50, 30, 31])],
+        series('restingHeartRate', [...RHR_BASELINE, 55, 56, 54]),
+        series('restingHeartRate', [...Array(11).fill(null), ...RHR_BASELINE.slice(0, 10), 55, 56, 80]),
+        series('restingHeartRate', [...Array(21).fill(60), 70, 75, 80]),
+        series('hrvRmssd', [...HRV_BASELINE, 50, 30, 51]),
+      ];
+      let checked = 0;
+      for (const readings of scenarios) {
+        for (const item of run({ readings }).out.items) {
+          for (const text of generatedTexts(item)) {
+            checked += 1;
+            const hit = text.match(JARGON);
+            check(!hit, `"${hit?.[0]}" in: ${text.slice(0, 120)}`);
+          }
+        }
+      }
+      check(checked > 40, `only ${checked} strings checked`);
+      return `${checked} strings checked for statistics terms`;
     },
   },
 ];
