@@ -36,7 +36,7 @@ export function useReadingSync(): void {
   const { userId } = useAuth();
   const inFlight = useRef(false);
   const lastRead = useRef<string | null>(null);
-  const live = active.mode === 'live' ? active.live : null;
+  const live = active.live;
   const completedAt = live?.phase === 'ready' ? live.completedAt : null;
 
   useEffect(() => {

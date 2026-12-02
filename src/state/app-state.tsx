@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { readJson, STORE_KEYS, writeJson } from '@/lib/local-store';
 import { supabase } from '@/lib/supabase';
-import { scenarioById, type Scenario, type ScenarioId } from '@/data/sample';
 import { useAuth } from '@/state/auth';
 
 type Prefs = {
@@ -12,7 +11,7 @@ type Prefs = {
   familyMonitoring: boolean;
 };
 
-/** What is written to the keystore. `scenarioId` is demo state and is not kept. */
+/** What is written to the keystore. */
 type Persisted = Prefs & { onboarded: boolean };
 
 const DEFAULTS: Persisted = {
@@ -33,10 +32,6 @@ type AppState = Prefs & {
   loading: boolean;
   finishOnboarding: () => void;
   replayOnboarding: () => void;
-  /** Which set of readings today shows. Switched from the demo sheet. */
-  scenarioId: ScenarioId;
-  scenario: Scenario;
-  setScenario: (id: ScenarioId) => void;
 };
 
 const Ctx = createContext<AppState | null>(null);
@@ -63,7 +58,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const { status, userId } = useAuth();
   const [state, setState] = useState<Persisted>(DEFAULTS);
   const [loading, setLoading] = useState(true);
-  const [scenarioId, setScenarioId] = useState<ScenarioId>('normal');
   // Guards the first remote pull so a later re-render cannot re-apply it over
   // a change the student just made.
   const pulled = useRef(false);
@@ -151,11 +145,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       set: (key, v) => apply((prev) => ({ ...prev, [key]: v })),
       finishOnboarding: () => apply((prev) => ({ ...prev, onboarded: true })),
       replayOnboarding: () => apply((prev) => ({ ...prev, onboarded: false })),
-      scenarioId,
-      scenario: scenarioById(scenarioId),
-      setScenario: setScenarioId,
     }),
-    [state, loading, apply, scenarioId],
+    [state, loading, apply],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

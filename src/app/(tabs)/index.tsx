@@ -3,21 +3,18 @@ import { Bell, ChevronRight, MessageCircle, Users } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 
-import { DemoSheet } from '@/components/demo-sheet';
+import { SourceSheet } from '@/components/source-sheet';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
-import { mascotPose, orbitFromAnalysis, sampleStatus, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
-import { PatternCard } from '@/components/pattern-card';
+import { mascotPose, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
 import { SafetyNote } from '@/components/safety-note';
 import { StatusOrbit } from '@/components/status-orbit';
 import { AppText } from '@/components/ui/app-text';
-import { Avatar } from '@/components/ui/avatar';
 import { IconBadge, METRIC_VISUAL } from '@/components/ui/icon-badge';
 import { Mascot, type MascotPose } from '@/components/ui/mascot';
 import { PressScale, Reveal } from '@/components/ui/motion';
 import { Card, Divider, Screen, ScreenHeader, SectionTitle } from '@/components/ui/screen';
 import { STATUS_WORD, StatusPill } from '@/components/ui/status-mark';
 import { fonts, HAIRLINE, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
-import { ALERTS, FAMILY, READINESS, WEEK_LABELS, metricsFor, type MetricKey, type Scenario } from '@/data/sample';
 import { metricRows } from '@/health/dashboard';
 import type { HealthMetricKey } from '@/health/health-data.types';
 import { activeAnalysis, activeInterpretation, type ActiveHealth } from '@/health/pipeline';
@@ -29,9 +26,9 @@ import { listShares } from '@/sync/sharing';
 
 /** Health: the landing tab. The mascot and status orbit, a three-value summary, then findings. */
 export default function HealthScreen() {
-  const { onboarded, loading, scenario } = useAppState();
+  const { onboarded, loading } = useAppState();
   const { mode, active } = useHealthData();
-  const [demo, setDemo] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
 
   // Preferences are read from the keystore on launch, and `onboarded` is false
   // until that read lands. Redirecting during it would send a returning student
@@ -42,33 +39,21 @@ export default function HealthScreen() {
   // First run opens the welcome flow instead of a screen full of numbers with no context.
   if (!onboarded) return <Redirect href="/welcome" />;
 
-  const sample = mode === 'sample-preview';
-
   return (
     <View style={{ flex: 1 }}>
       <Screen
-        header={<ScreenHeader title="Health" action={<AlertsButton sample={sample} />} />}
+        header={<ScreenHeader title="Health" action={<AlertsButton active={active} />} />}
         // Room under the last block so the floating button never covers the safety note.
         contentContainerStyle={{ paddingBottom: FAB_H + space.lg * 2 + space.xl }}>
-        <SourceBanner
-          mode={mode}
-          note={
-            sample
-              ? `Showing the "${scenario.label}" sample. These readings are made up for showing the design.`
-              : mode === 'engine-demo'
-                ? 'Synthetic fixtures run through the real analysis. Fixture date: historical demonstration date, not today.'
-                : null
-          }
-          onChange={() => setDemo(true)}
-        />
-        {sample ? <SampleOverview scenario={scenario} /> : <LiveOverview active={active} />}
+        <SourceBanner mode={mode} onChange={() => setSourceOpen(true)} />
+        <LiveOverview active={active} />
         <Reveal index={5}>
-          <FamilyRow sample={sample} />
+          <FamilyRow />
         </Reveal>
         <SafetyNote />
       </Screen>
       <AskButton />
-      <DemoSheet visible={demo} onClose={() => setDemo(false)} />
+      <SourceSheet visible={sourceOpen} onClose={() => setSourceOpen(false)} />
     </View>
   );
 }
@@ -109,11 +94,11 @@ function AskButton() {
 }
 
 /**
- * Live and engine-demo: real Task 03 / Task 04 results only. No readiness score (the engine does
- * not compute one), no week bars, no sample interpretations.
+ * The overview, from the Task 03 / Task 04 results of whichever source is selected. There is
+ * no readiness score here because the engine does not compute one, and inventing a single
+ * number out of readings it will not combine would be the one dishonest thing on the screen.
  */
 function LiveOverview({ active }: { active: ActiveHealth }) {
-  const colors = useColors();
   const analysis = activeAnalysis(active);
   const interpretation = activeInterpretation(active);
   const headline = interpretation
@@ -122,23 +107,12 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
   const picks = analysis ? summaryPicks(metricRows(analysis)) : [];
   return (
     <>
-      {active.mode === 'engine-demo' && active.demo ? (
-        <AppText variant="stamp" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.sm }}>
-          Historical demonstration fixture date: {active.demo.fixtureDate}. Evaluated days:{' '}
-          {active.demo.analysis.evaluationDates.join(', ')}.
-        </AppText>
-      ) : null}
       <Reveal index={0}>
-        <Hero
-          items={analysis ? orbitFromAnalysis(analysis) : []}
-          pose={mascotPose(active.mode === 'live' ? (active.live?.phase ?? 'loading') : null)}
-        />
+        <Hero items={analysis ? orbitFromAnalysis(analysis) : []} pose={mascotPose(active.live?.phase ?? 'loading')} />
       </Reveal>
-      {active.mode === 'live' ? (
-        <Reveal index={1}>
-          <LiveStatusCard live={active.live} compactWhenReady />
-        </Reveal>
-      ) : null}
+      <Reveal index={1}>
+        <LiveStatusCard live={active.live} compactWhenReady />
+      </Reveal>
       {picks.length ? (
         <Reveal index={2}>
           <SummaryStrip
@@ -158,32 +132,6 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
           <Findings>{headline.length ? <InterpretationList items={headline} limit={3} compact /> : null}</Findings>
         </Reveal>
       ) : null}
-    </>
-  );
-}
-
-/** Sample preview: the same layout, fed by the labelled sample scenario. */
-function SampleOverview({ scenario }: { scenario: Scenario }) {
-  const rows = metricsFor(scenario);
-  const orbit: OrbitItem[] = rows.map((m) => ({ key: m.key, metric: m.key, label: m.label, status: sampleStatus(scenario, m.key) }));
-  const strip = (['sleep', 'rhr', 'steps'] as const)
-    .map((k) => rows.find((m) => m.key === k))
-    .filter((m) => m !== undefined)
-    .map((m) => ({ key: m.key, metric: m.key, name: m.label, value: m.value, stamp: READINESS.date, link: m.key }));
-  return (
-    <>
-      <Reveal index={0}>
-        <Hero items={orbit} pose="neutral" />
-      </Reveal>
-      <Reveal index={2}>
-        <SummaryStrip items={strip} footer={<SampleReadiness scenario={scenario} />} />
-      </Reveal>
-      <Reveal index={3}>
-        <Findings>
-          <PatternCard pattern={scenario.pattern} />
-          <SampleInsight />
-        </Findings>
-      </Reveal>
     </>
   );
 }
@@ -220,7 +168,7 @@ function Hero({ items, pose }: { items: readonly OrbitItem[]; pose: MascotPose }
   );
 }
 
-type StripItem = { key: string; metric: HealthMetricKey | MetricKey; name: string; value: string; stamp: string; link: string };
+type StripItem = { key: string; metric: HealthMetricKey; name: string; value: string; stamp: string; link: string };
 
 /**
  * Three readings side by side: badge, short name, value, date. Each opens that metric on the
@@ -287,71 +235,11 @@ function Findings({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sample preview only: the scenario's readiness score and its week, as one compact row. */
-function SampleReadiness({ scenario }: { scenario: Scenario }) {
+/** The badge counts findings the analysis actually produced, so it can only be real. */
+function AlertsButton({ active }: { active: ActiveHealth }) {
   const colors = useColors();
-  const week = scenario.week;
-  const max = Math.max(...week);
-  const min = 40; // bars start at 40 so a 10-point swing is visible; the number beside them is the truth
-  return (
-    <View
-      accessible
-      accessibilityLabel={`Sample readiness ${scenario.readiness.score} out of 100. This week: ${week.join(', ')}.`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.sm, paddingTop: space.md }}>
-      <View style={{ gap: 2 }}>
-        <AppText variant="captionStrong" color={colors.muted}>
-          Readiness
-        </AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
-          <AppText variant="value" color={colors.score}>
-            {scenario.readiness.score}
-          </AppText>
-          <AppText variant="unit" color={colors.muted}>
-            /100
-          </AppText>
-        </View>
-      </View>
-      <View style={{ flex: 1, flexDirection: 'row', gap: 6 }}>
-        {week.map((v, i) => (
-          <View key={i} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-            <View style={{ height: 32, justifyContent: 'flex-end', alignSelf: 'stretch' }}>
-              <View
-                style={{
-                  height: 10 + ((v - min) / (max - min)) * 22,
-                  borderRadius: radius.bar + 1,
-                  backgroundColor: i === week.length - 1 ? colors.accent : colors.bar,
-                }}
-              />
-            </View>
-            <AppText variant="stamp" color={colors.muted}>
-              {WEEK_LABELS[i]}
-            </AppText>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** Sample preview only: the design's example insight. */
-function SampleInsight() {
-  const colors = useColors();
-  return (
-    <Card style={{ marginHorizontal: PAGE_X, marginTop: space.md, padding: space.xl, gap: space.sm }}>
-      <AppText variant="label" caps color={colors.accentText} style={{ fontFamily: fonts.semibold }}>
-        Insight · Sleep
-      </AppText>
-      <AppText variant="heading" style={{ fontFamily: fonts.medium }}>
-        Nights after 1am had 31% less deep sleep this fortnight. Timing, not a cause.
-      </AppText>
-    </Card>
-  );
-}
-
-function AlertsButton({ sample }: { sample: boolean }) {
-  const colors = useColors();
-  // Alerts are still sample content, so their unread badge only shows in sample preview.
-  const unread = sample ? ALERTS.filter((a) => a.unread).length : 0;
+  const analysis = activeAnalysis(active);
+  const unread = analysis ? analysis.coOccurrences.length + analysis.deviations.length : 0;
   return (
     <Pressable
       role="link"
@@ -386,18 +274,12 @@ function AlertsButton({ sample }: { sample: boolean }) {
 }
 
 /**
- * Family Circle entry on Health. Sample preview shows the labelled sample circle. Every other mode
- * shows only what the account server confirms: live shares in either direction, never invented
- * people, and never "monitoring is on" from a local switch alone.
+ * Family Circle entry on Health. Shows only what the account server confirms: shares in either
+ * direction, never invented people, and never "monitoring is on" from a local switch alone.
  */
-function FamilyRow({ sample }: { sample: boolean }) {
+function FamilyRow() {
   const { colors, scheme } = useTheme();
-  const { familyMonitoring } = useAppState();
-  const summary = useFamilySummary(!sample);
-
-  const subtitle = sample
-    ? `Sample circle, not real people · Monitoring is ${familyMonitoring ? 'On' : 'Off'}`
-    : summary;
+  const subtitle = useFamilySummary(true);
 
   return (
     <Pressable
@@ -418,32 +300,17 @@ function FamilyRow({ sample }: { sample: boolean }) {
         borderColor: scheme === 'light' ? colors.hairline : 'transparent',
         opacity: pressed ? 0.7 : 1,
       })}>
-      {sample ? (
-        <View style={{ flexDirection: 'row', paddingLeft: 2 }}>
-          {FAMILY.map((m, i) => (
-            <Avatar
-              key={m.initials}
-              initials={m.initials}
-              size={36}
-              background={[colors.lilac, colors.indigoSoft, colors.indigo][i % 3]}
-              color={i === 0 ? colors.buttonOnIndigoText : colors.onIndigo}
-              style={{ marginLeft: i === 0 ? 0 : -10, borderWidth: 2, borderColor: colors.card }}
-            />
-          ))}
-        </View>
-      ) : (
-        <View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: colors.chipFill,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Users size={20} color={colors.muted} strokeWidth={1.9} />
-        </View>
-      )}
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          backgroundColor: colors.chipFill,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Users size={20} color={colors.muted} strokeWidth={1.9} />
+      </View>
       <View style={{ flex: 1 }}>
         <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
           Family Circle

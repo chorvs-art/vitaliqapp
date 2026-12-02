@@ -8,7 +8,6 @@ import type { BaselineStatus, DateKey, IntelligenceReport, MeasurementBasis } fr
 import { valueText } from './interpretation/interpret';
 import type { HealthMetricKey } from './health-data.types';
 import type { ExperienceMode, LiveResult } from './pipeline';
-import { ENGINE_DEMO_LABEL, SAMPLE_PREVIEW_LABEL } from './pipeline';
 
 export type MetricRowModel = {
   streamId: string;
@@ -76,10 +75,9 @@ export function metricRows(analysis: IntelligenceReport): MetricRowModel[] {
   });
 }
 
+/** Where the readings on screen came from. Stated plainly, because the two sources differ. */
 export function experienceLabel(mode: ExperienceMode): string {
-  if (mode === 'engine-demo') return ENGINE_DEMO_LABEL;
-  if (mode === 'sample-preview') return SAMPLE_PREVIEW_LABEL;
-  return 'LIVE · HEALTH CONNECT ON THIS PHONE';
+  return mode === 'device' ? 'VITALIQ Band' : 'Health Connect on this phone';
 }
 
 /** Honest status text for each live phase. */
@@ -89,6 +87,28 @@ export function livePhaseMessage(live: LiveResult | null): { title: string; body
     return { title: 'Reading Health Connect…', body: 'Checking availability and read access on this phone.' };
   }
   const detail = live.error ? ` (${live.error})` : '';
+  if (live.source === 'device') {
+    switch (live.phase) {
+      case 'not-paired':
+        return { title: 'No watch paired', body: 'Pair your VITALIQ Band to start collecting readings from your wrist.' };
+      case 'out-of-range':
+        return {
+          title: 'Watch out of range',
+          body: 'The watch did not answer. Readings below are the last ones it sent; nothing has been filled in since.',
+        };
+      case 'not-worn':
+        return {
+          title: 'Watch is off your wrist',
+          body: 'Nothing is being measured while the watch is not worn. No readings are shown in their place.',
+        };
+      case 'no-data':
+        return { title: 'No measurements yet', body: 'The watch is paired but has not sent any eligible measurements.' };
+      case 'error':
+        return { title: 'Readings could not be collected', body: `The last attempt failed${detail}. Nothing from it is shown.` };
+      default:
+        break;
+    }
+  }
   switch (live.phase) {
     case 'unsupported':
       return { title: 'Connected data not available here', body: 'Connected health data is only available on Android, through Health Connect.' };
@@ -115,12 +135,37 @@ export function livePhaseMessage(live: LiveResult | null): { title: string; body
     case 'error':
       return { title: 'Health data could not be read', body: `The last attempt failed${detail}. Nothing from it is shown.` };
     default:
-      return { title: 'Compared with your personal baseline', body: 'Values and findings below come from your Health Connect records, analysed on this phone.' };
+      return {
+        title: 'Compared with your personal baseline',
+        body:
+          live.source === 'device'
+            ? 'Values and findings below come from your VITALIQ Band, analysed on this phone.'
+            : 'Values and findings below come from your Health Connect records, analysed on this phone.',
+      };
   }
 }
 
-/** One-line Health Connect status for list rows. States only what the live check found. */
+/** One-line source status for list rows. States only what the last check found. */
 export function liveStatusShort(live: LiveResult | null): string {
+  if (live?.source === 'device') {
+    switch (live.phase) {
+      case 'idle':
+      case 'loading':
+        return 'Watch: checking';
+      case 'not-paired':
+        return 'Watch: not paired';
+      case 'out-of-range':
+        return 'Watch: out of range';
+      case 'not-worn':
+        return 'Watch: not on your wrist';
+      case 'error':
+        return 'Watch: could not be read';
+      default: {
+        const n = live.permissions ? Object.values(live.permissions.states).filter((s) => s === 'granted').length : 0;
+        return `Watch: sending ${n} of 7 record types`;
+      }
+    }
+  }
   switch (live?.phase) {
     case undefined:
     case 'idle':

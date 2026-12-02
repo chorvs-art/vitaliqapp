@@ -8,7 +8,9 @@ import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, space } from '@/constants/theme';
 import { SourceBanner } from '@/components/health-ui';
-import { ALERT_KIND_LABEL, ALERT_PREFS, ALERTS, type AlertItem } from '@/data/sample';
+import { ALERT_KIND_LABEL, ALERT_PREFS, type AlertItem } from '@/data/sample';
+import { alertsFrom, dataNotesFrom } from '@/health/alerts';
+import { activeAnalysis, activeInterpretation } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
@@ -19,55 +21,51 @@ import { useColors } from '@/state/theme';
  */
 export default function AlertsScreen() {
   const colors = useColors();
-  // The alert list is sample content. It is only shown, labelled, in sample preview.
-  const { mode } = useHealthData();
-  const sample = mode === 'sample-preview';
+  const { mode, active } = useHealthData();
   const [read, setRead] = useState<Set<string>>(new Set());
   const [prefs, setPrefs] = useState<Record<string, boolean>>(
     Object.fromEntries(ALERT_PREFS.map((p) => [p.kind, true])),
   );
 
-  const unread = sample ? ALERTS.filter((a) => a.unread && !read.has(a.id)).length : 0;
+  // Every notification here is one of this person's own findings, in the interpretation's
+  // own words. With no findings the list is empty, and the screen says so.
+  const interpretation = activeInterpretation(active);
+  const findings = alertsFrom(interpretation, activeAnalysis(active));
+  const notes = dataNotesFrom(interpretation);
+  const unread = findings.filter((a) => a.unread && !read.has(a.id)).length;
 
   return (
     <Screen
       header={
         <SubScreenHeader
           title="Notifications"
-          subtitle={
-            !sample ? 'What VitaliQ has sent to your account.' : unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'
-          }
+          subtitle={unread > 0 ? `${unread} you have not opened yet.` : 'You are up to date.'}
           fallback="/"
         />
       }>
-      <SourceBanner
-        mode={mode}
-        note={
-          sample
-            ? 'These notifications are made up for showing the design.'
-            : 'Notifications and findings here come from your account. Health readings are not uploaded from this build, so the server usually has nothing to analyse yet.'
-        }
-      />
-      {sample ? (
+      <SourceBanner mode={mode} />
+      {findings.length || notes.length ? (
         <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xxl }}>
-          {ALERTS.map((a, i) => (
-          <View key={a.id}>
-            {i > 0 && <Divider />}
-            <AlertRow
-              alert={a}
-              unread={a.unread && !read.has(a.id)}
-              onPress={() => setRead((s) => new Set(s).add(a.id))}
-            />
-          </View>
-        ))}
+          {[...findings, ...notes].map((a, i) => (
+            <View key={a.id}>
+              {i > 0 && <Divider />}
+              <AlertRow
+                alert={a}
+                unread={a.unread && !read.has(a.id)}
+                onPress={() => setRead((s) => new Set(s).add(a.id))}
+              />
+            </View>
+          ))}
           <Divider />
         </View>
       ) : (
-        <>
-          <AccountNotifications />
-          <AccountFindings />
-        </>
+        <AppText variant="caption" color={colors.muted} style={{ marginHorizontal: PAGE_X, marginTop: space.xxl, lineHeight: 19 }}>
+          Nothing to tell you. Your readings are inside your own range, and VitaliQ does not send a
+          notification to say so more than once.
+        </AppText>
       )}
+      <AccountNotifications />
+      <AccountFindings />
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
         <SectionLabel>What VitaliQ may send</SectionLabel>

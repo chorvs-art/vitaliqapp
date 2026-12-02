@@ -1,7 +1,7 @@
 /**
- * Deterministic Coach answers built only from an InterpretationReport (Task 04). No LLM, no
- * sample replies, no new findings: every sentence is copied from interpretation fields, or is a
- * fixed statement about what the report does not contain.
+ * Deterministic Coach answers built only from an InterpretationReport (Task 04). No LLM and no
+ * new findings: every sentence is copied from interpretation fields, or is a fixed statement
+ * about what the report does not contain.
  *
  * Five categories, chosen by keyword rules:
  *   changed      → whatChanged
@@ -10,7 +10,7 @@
  *   meaning      → understand + scientificContext
  *   limitations  → limitations + dataQuality + generalNotes
  */
-import type { LivePhase } from './pipeline';
+import type { ExperienceMode, LivePhase } from './pipeline';
 import { citation, type ReferenceId } from './interpretation/references';
 import { checkText } from './interpretation/safety';
 import type { Interpretation, InterpretationReport } from './interpretation/types';
@@ -18,7 +18,7 @@ import type { Interpretation, InterpretationReport } from './interpretation/type
 export type CoachCategory = 'changed' | 'baseline' | 'repeated' | 'meaning' | 'limitations' | 'unsupported';
 
 export type CoachContext = {
-  mode: 'live' | 'engine-demo';
+  mode: ExperienceMode;
   /** Live phase, when there is no report to answer from. */
   phase: LivePhase | null;
   interpretation: InterpretationReport | null;
@@ -55,7 +55,6 @@ export function classifyQuestion(q: string): CoachCategory {
   return RULES.find((r) => r.pattern.test(q))?.category ?? 'unsupported';
 }
 
-const DEMO_PREFIX = 'Demonstration data (synthetic fixtures, not your health data). ';
 const MAX_ITEMS = 3;
 
 const isFinding = (i: Interpretation) => i.status === 'ok' && (i.kind === 'deviation' || i.kind === 'co_occurrence');
@@ -142,7 +141,7 @@ export function answerQuestion(question: string, ctx: CoachContext): CoachAnswer
   if (!ctx.interpretation) return noReportAnswer(ctx, category);
 
   const a = fromReport(category, ctx.interpretation);
-  const text = `${ctx.mode === 'engine-demo' ? DEMO_PREFIX : ''}${a.text}${withheldNote(ctx.interpretation)}`;
+  const text = `${a.text}${withheldNote(ctx.interpretation)}`;
   // The source fields were already checked by Task 04; check the assembled answer again anyway.
   if (checkText(text).length) return { category, text: SAFE_FALLBACK, referenceIds: [], basedOn: a.basedOn };
   return { category, text, referenceIds: a.referenceIds, basedOn: a.basedOn };

@@ -1,22 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { ChevronUp } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Pressable, View, type ScrollViewInstance } from 'react-native';
-import Animated, {
-  Easing,
-  ReduceMotion,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AccountHistory } from '@/components/account-results';
 import { LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { MetricTile, TileGrid } from '@/components/metric-tile';
 import { latestZ, streamStatus } from '@/components/overview-model';
-import { ReliabilityNote, SafetyNote } from '@/components/safety-note';
+import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
 import { BaselineGauge } from '@/components/ui/baseline-gauge';
 import { DayStrip, shortDay } from '@/components/ui/day-strip';
@@ -26,8 +18,7 @@ import { Reveal } from '@/components/ui/motion';
 import { Card, Divider, Screen, ScreenHeader, SectionLabel } from '@/components/ui/screen';
 import { Sparkline } from '@/components/ui/sparkline';
 import { STATUS_WORD } from '@/components/ui/status-mark';
-import { fonts, PAGE_X, PAGE_X_GRID, radius, space, TOUCH } from '@/constants/theme';
-import { METRIC_DETAIL, METRIC_ORDER, type MetricDetail, type MetricKey, type Range } from '@/data/sample';
+import { PAGE_X, PAGE_X_GRID, space, TOUCH } from '@/constants/theme';
 import { metricRows, type MetricRowModel } from '@/health/dashboard';
 import { INTELLIGENCE_CONFIG } from '@/health/intelligence/config';
 import type { StreamAnalysis } from '@/health/intelligence/types';
@@ -36,19 +27,15 @@ import { valueText } from '@/health/interpretation/interpret';
 import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
-const RANGES: Range[] = ['7D', '30D', '90D'];
-const CHART_H = 220;
-const GUTTER = 56;
 /** The engine's own outlier threshold, drawn as the "usual" band on every live gauge. */
 const Z_BAND = INTELLIGENCE_CONFIG.modifiedZThreshold;
 /** Gauge ends: a little past the threshold, so the band and anything beyond it are both visible. */
 const Z_RANGE = [-(Z_BAND + 1.5), Z_BAND + 1.5] as const;
 
-/** Live and engine-demo show the real Task 03 streams; only sample preview shows the sample design. */
+/** The Task 03 streams of whichever source is selected, keyed so a source change remounts. */
 export default function MetricsScreen() {
   const { mode, active } = useHealthData();
-  if (mode !== 'sample-preview') return <HealthMetrics key={mode} active={active} />;
-  return <SampleMetrics />;
+  return <HealthMetrics key={mode} active={active} />;
 }
 
 const EVAL_LABEL = { deviation: 'Deviation', within_baseline: 'Within baseline', missing: 'No observation', not_scored: 'Not scored' } as const;
@@ -108,7 +95,7 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
   return (
     <Screen scrollRef={scroll} header={<ScreenHeader title="Metrics" />}>
       <SourceBanner mode={active.mode} />
-      {active.mode === 'live' && (!analysis || active.live?.phase !== 'ready') ? <LiveStatusCard live={active.live} /> : null}
+      {!analysis || active.live?.phase !== 'ready' ? <LiveStatusCard live={active.live} /> : null}
       {rows.length ? (
         <Reveal index={0} style={{ marginTop: space.xl }}>
           <TileGrid label="Measurements">
@@ -144,7 +131,7 @@ function HealthMetrics({ active }: { active: ActiveHealth }) {
           </Reveal>
         </View>
       ) : null}
-      {active.mode === 'live' ? (
+      {active.mode === 'phone' ? (
         <Reveal index={2}>
           <AccountHistory />
         </Reveal>
@@ -243,7 +230,7 @@ function StreamDetail({ a, row, onBack }: { a: StreamAnalysis; row: MetricRowMod
 }
 
 /** Badge, title and the way back up to the grid. */
-function DetailHeader({ metric, title, onBack }: { metric: MetricRowModel['metric'] | MetricKey; title: string; onBack: () => void }) {
+function DetailHeader({ metric, title, onBack }: { metric: MetricRowModel['metric']; title: string; onBack: () => void }) {
   const colors = useColors();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -270,343 +257,6 @@ function DetailHeader({ metric, title, onBack }: { metric: MetricRowModel['metri
         </AppText>
         <ChevronUp size={16} color={colors.link} />
       </Pressable>
-    </View>
-  );
-}
-
-function SampleMetrics() {
-  const colors = useColors();
-  const { mode } = useHealthData();
-  const params = useLocalSearchParams<{ metric?: string }>();
-  const fromLink = (p?: string): MetricKey | null => (p && p in METRIC_DETAIL ? (p as MetricKey) : null);
-  const { scroll, picked, select, onDetailLayout, toGrid } = useGridSelection(fromLink(params.metric) ?? undefined);
-  const metric: MetricKey = fromLink(picked ?? undefined) ?? 'sleep';
-  const [range, setRange] = useState<Range>('7D');
-
-  const detail = METRIC_DETAIL[metric];
-  const series = detail.series[range];
-  const stats = useMemo(() => {
-    const sum = series.reduce((a, b) => a + b, 0);
-    return {
-      average: detail.format(sum / series.length),
-      low: detail.format(Math.min(...series)),
-      high: detail.format(Math.max(...series)),
-    };
-  }, [series, detail]);
-
-  return (
-    <Screen scrollRef={scroll} header={<ScreenHeader title="Metrics" />}>
-      <SourceBanner mode={mode} />
-      <Reveal index={0} style={{ marginTop: space.xl }}>
-        <TileGrid label="Metrics">
-          {METRIC_ORDER.map((key) => (
-            <SampleTile key={key} detail={METRIC_DETAIL[key]} selected={key === metric} onPress={() => select(key)} />
-          ))}
-        </TileGrid>
-      </Reveal>
-
-      <View key={metric} onLayout={onDetailLayout}>
-        <Reveal index={1}>
-          <Card style={{ marginHorizontal: PAGE_X_GRID, marginTop: space.xl, padding: space.xl, gap: space.lg }}>
-            <DetailHeader metric={metric} title={detail.label} onBack={toGrid} />
-            <View style={{ gap: 4 }}>
-              <AppText variant="caption" color={colors.muted}>
-                {detail.caption}
-              </AppText>
-              <AppText variant="hero" accessibilityRole="header">
-                {detail.hero}
-              </AppText>
-              <AppText variant="caption" color={colors.muted}>
-                Your normal is {detail.format(detail.baseline.value)}, learned from {detail.baseline.learnedFrom}.
-              </AppText>
-            </View>
-            <RangeSwitch value={range} onChange={setRange} />
-            <BarChart key={`${metric}-${range}`} detail={detail} series={series} range={range} average={stats.average} />
-            <StatStrip stats={stats} />
-            <ReliabilityNote reliability={detail.reliability} source={detail.source} />
-            <Disclosure label="What moves it" accessibilityLabel={{ closed: 'Show what moves it', open: 'Hide what moves it' }}>
-              {detail.factors.map((f) => (
-                <View key={f.label}>
-                  <View
-                    style={{
-                      minHeight: 52,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: space.md,
-                    }}>
-                    <AppText variant="body" color={colors.ink} style={{ flex: 1 }}>
-                      {f.label}
-                    </AppText>
-                    <AppText variant="captionStrong" color={f.tone === 'bad' ? colors.accentText : colors.good}>
-                      {f.effect}
-                    </AppText>
-                  </View>
-                  <Divider />
-                </View>
-              ))}
-            </Disclosure>
-          </Card>
-        </Reveal>
-      </View>
-
-      <SafetyNote />
-    </Screen>
-  );
-}
-
-/**
- * One sample metric as a tile. The status is the chart's own test (latest reading inside or
- * outside the band), and the gauge draws that same band.
- */
-function SampleTile({ detail, selected, onPress }: { detail: MetricDetail; selected: boolean; onPress: () => void }) {
-  const colors = useColors();
-  const series = detail.series['7D'];
-  const latest = series[series.length - 1];
-  const { low, high, value } = detail.baseline;
-  const inBand = latest >= low && latest <= high;
-  const pad = Math.max(high - low, Math.abs(value) * 0.05, 0.1) * 0.75;
-  return (
-    <MetricTile
-      metric={detail.key}
-      name={detail.label}
-      value={detail.format(latest)}
-      status={inBand ? 'within_baseline' : 'deviation'}
-      visual={
-        <BaselineGauge
-          value={latest}
-          range={[Math.min(low, latest) - pad, Math.max(high, latest) + pad]}
-          band={[low, high]}
-          center={value}
-          color={metricHue(colors, detail.key)}
-          startLabel="Below"
-          endLabel="Above"
-        />
-      }
-      selected={selected}
-      onPress={onPress}
-      accessibilityLabel={`${detail.label}: ${detail.format(latest)}, ${inBand ? 'inside' : 'outside'} your normal range of ${detail.format(low)} to ${detail.format(high)}. Sample data.`}
-    />
-  );
-}
-
-/** 7D / 30D / 90D control with a sliding thumb. */
-function RangeSwitch({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
-  const colors = useColors();
-  const [width, setWidth] = useState(0);
-  const x = useSharedValue(0);
-  const seg = width / RANGES.length;
-
-  useEffect(() => {
-    x.value = withTiming(RANGES.indexOf(value) * seg, {
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-      reduceMotion: ReduceMotion.System,
-    });
-  }, [value, seg, x]);
-
-  const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }],
-  }));
-
-  return (
-    <View
-      role="radiogroup"
-      aria-label="Range"
-      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - 8)}
-      style={{
-        height: 44,
-        borderRadius: radius.pill,
-        backgroundColor: colors.track,
-        padding: 4,
-        flexDirection: 'row',
-      }}>
-      {width > 0 && (
-        <Animated.View
-          style={[
-            {
-              position: 'absolute',
-              top: 4,
-              left: 4,
-              width: seg,
-              height: 36,
-              borderRadius: radius.pill,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.outline,
-            },
-            thumb,
-          ]}
-        />
-      )}
-      {RANGES.map((r) => (
-        <Pressable
-          key={r}
-          role="radio"
-          aria-checked={r === value}
-          aria-label={r === '7D' ? '7 days' : r === '30D' ? '30 days' : '90 days'}
-          onPress={() => onChange(r)}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText variant="captionStrong" color={r === value ? colors.ink : colors.muted}>
-            {r}
-          </AppText>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-function Bar({ target, index, isLast, color }: { target: number; index: number; isLast: boolean; color: string }) {
-  const colors = useColors();
-  const h = useSharedValue(0);
-  useEffect(() => {
-    h.value = withDelay(
-      Math.min(index * 18, 260),
-      withTiming(target, {
-        duration: 420,
-        easing: Easing.out(Easing.cubic),
-        reduceMotion: ReduceMotion.System,
-      }),
-    );
-  }, [target, index, h]);
-  const style = useAnimatedStyle(() => ({ height: h.value }));
-  return (
-    <Animated.View
-      style={[
-        {
-          flex: 1,
-          borderTopLeftRadius: radius.bar,
-          borderTopRightRadius: radius.bar,
-          backgroundColor: isLast ? color : colors.bar,
-        },
-        style,
-      ]}
-    />
-  );
-}
-
-function BarChart({
-  detail,
-  series,
-  range,
-  average,
-}: {
-  detail: MetricDetail;
-  series: readonly number[];
-  range: Range;
-  average: string;
-}) {
-  const colors = useColors();
-  const { low, high } = detail.baseline;
-  const max = Math.max(...series, high);
-  const top = detail.floor + (max - detail.floor) * 1.12;
-  const scale = (v: number) => ((v - detail.floor) / (top - detail.floor)) * (CHART_H - 8);
-  const unit = range === '90D' ? 'weeks' : 'days';
-  const latest = series[series.length - 1];
-  const inBand = latest >= low && latest <= high;
-
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${detail.label} over ${series.length} ${unit}. Latest ${detail.format(latest)}, ${inBand ? 'inside' : 'outside'} your normal range of ${detail.format(low)} to ${detail.format(high)}. Average ${average}.`}
-      style={{ height: CHART_H, flexDirection: 'row' }}>
-      <View
-        style={{
-          width: GUTTER,
-          justifyContent: 'space-between',
-          paddingBottom: 0,
-        }}>
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
-          {detail.format(max)}
-        </AppText>
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
-          {detail.floor === 0 ? '0' : detail.format(detail.floor)}
-        </AppText>
-      </View>
-
-      <View style={{ flex: 1 }}>
-        {/* The band this person's readings normally sit in. Everything is judged against it. */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: scale(low),
-            height: Math.max(2, scale(high) - scale(low)),
-            backgroundColor: colors.band,
-            borderTopWidth: 1,
-            borderBottomWidth: 1,
-            borderColor: colors.bandLine,
-          }}
-        />
-
-        <View
-          style={{
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            gap: series.length > 20 ? 2 : series.length > 8 ? 5 : 8,
-          }}>
-          {series.map((v, i) => (
-            <Bar key={i} target={scale(v)} index={i} isLast={i === series.length - 1} color={metricHue(colors, detail.key)} />
-          ))}
-        </View>
-
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            right: 0,
-            bottom: scale(high) + 3,
-            paddingHorizontal: 6,
-            paddingVertical: 1,
-            backgroundColor: colors.card,
-            borderRadius: 2,
-          }}>
-          <AppText
-            variant="caption"
-            color={colors.ink}
-            style={{ fontSize: 12, fontFamily: fonts.medium, lineHeight: 16 }}>
-            Your normal
-          </AppText>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** Average, low and high as three small stat tiles. */
-function StatStrip({ stats }: { stats: { average: string; low: string; high: string } }) {
-  const items = [
-    { label: 'Average', value: stats.average },
-    { label: 'Low', value: stats.low },
-    { label: 'High', value: stats.high },
-  ];
-  return (
-    <View style={{ flexDirection: 'row', gap: space.sm }}>
-      {items.map((s) => (
-        <Stat key={s.label} label={s.label}>
-          {s.value}
-        </Stat>
-      ))}
-    </View>
-  );
-}
-
-function Stat({ label, children }: { label: string; children: ReactNode }) {
-  const colors = useColors();
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label} ${children}`}
-      style={{ flex: 1, padding: space.md, borderRadius: radius.card, backgroundColor: colors.chipFill, gap: 2 }}>
-      <AppText variant="label" caps color={colors.muted}>
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
-        {children}
-      </AppText>
     </View>
   );
 }

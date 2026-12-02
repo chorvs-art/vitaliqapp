@@ -24,7 +24,6 @@ import { AppText } from '@/components/ui/app-text';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
-import { ALERTS, SOURCES } from '@/data/sample';
 import { exportAccountData } from '@/export/account-export';
 import { exportHealthData } from '@/export/csv';
 import { liveStatusShort } from '@/health/dashboard';
@@ -48,7 +47,6 @@ export default function SettingsScreen() {
   const app = useAppState();
   const health = useHealthData();
   const auth = useAuth();
-  const sample = health.mode === 'sample-preview';
   const [units, setUnits] = useState<'metric' | 'imperial'>('metric');
   const [exporting, setExporting] = useState(false);
   const [exportingAccount, setExportingAccount] = useState(false);
@@ -68,6 +66,7 @@ export default function SettingsScreen() {
 
   const analysis = activeAnalysis(health.active);
   const interpretation = activeInterpretation(health.active);
+  const findings = analysis ? analysis.coOccurrences.length + analysis.deviations.length : 0;
 
   /**
    * Exports whatever the engine has computed right now. It deliberately does
@@ -213,19 +212,13 @@ export default function SettingsScreen() {
           <Row
             icon={Watch}
             title="Data sources"
-            detail={
-              sample
-                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected (sample)`
-                : health.active.mode === 'live'
-                  ? liveStatusShort(health.active.live)
-                  : 'Live data not active'
-            }
+            detail={liveStatusShort(health.active.live)}
             onPress={() => router.navigate('/connect')}
           />
           <Row
             icon={Bell}
             title="Notifications"
-            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread (sample)` : 'None from your data yet'}
+            detail={findings ? `${findings} from your readings` : 'None from your readings yet'}
             onPress={() => router.navigate('/alerts')}
           />
           <Row

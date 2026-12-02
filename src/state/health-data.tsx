@@ -14,16 +14,15 @@ import {
   invalidateLive,
   loadingLive,
   permissionsChanged,
-  runEngineDemo,
   runLivePipeline,
   type ActiveHealth,
-  type EngineDemoResult,
   type ExperienceMode,
   type HealthConnectDeps,
   type LiveResult,
 } from '@/health/pipeline';
 import { notifyNow, registerPushToken, summariseForNotification } from '@/notify/notify';
 import { useAuth } from '@/state/auth';
+import { useWatchLink } from '@/state/watch-link';
 
 const DEPS: HealthConnectDeps = { getHealthConnectStatus, getPermissionReport, readHealthData };
 
@@ -32,10 +31,12 @@ const STALE_AFTER_MS = 30 * 60 * 1000;
 
 type HealthData = {
   mode: ExperienceMode;
-  /** The result for the chosen mode only. Never a result from another mode. */
+  /** The result for the chosen source only. Never a result from the other one. */
   active: ActiveHealth;
-  /** True while a live read is running. */
+  /** True while a read of the chosen source is running. */
   busy: boolean;
+  /** True when a paired watch is available to switch to. */
+  deviceAvailable: boolean;
   refresh: () => void;
   /** Opens the Health Connect permission screen. Only call from a button press. */
   requestAccess: () => void;
@@ -45,41 +46,30 @@ type HealthData = {
 const Ctx = createContext<HealthData | null>(null);
 
 /**
- * The mode the app opens in. Live unless a build sets EXPO_PUBLIC_VITALIQ_START_MODE.
+ * Shared health results for Health, Metrics, Insights and Evidence.
  *
- * It exists for presenting the app on a device with no wearable data of its own, such as an
- * emulator, where live mode correctly but unhelpfully reports "no data" on every screen. A
- * presenter would otherwise have to re-pick the mode after every reload, because the choice is
- * held in memory only.
+ * Two sources: the paired watch and this phone's Health Connect records. The watch is
+ * preferred whenever one is paired, because a wearable measures overnight heart rate, HRV,
+ * respiratory rate and skin temperature that a phone in a pocket cannot. Unpairing it hands
+ * the app back to Health Connect without anything else changing.
  *
- * It changes only which mode is selected first. Every mode still carries its own banner, the
- * person can still switch, and no demonstration result is ever mixed with a live one. An unset
- * or unrecognised value means live, so a shipped build that never sets it is unaffected.
- */
-const START_MODES: readonly ExperienceMode[] = ['live', 'engine-demo', 'sample-preview'];
-
-function startMode(): ExperienceMode {
-  const raw = process.env.EXPO_PUBLIC_VITALIQ_START_MODE?.trim();
-  return START_MODES.find((m) => m === raw) ?? 'live';
-}
-
-/**
- * Shared health results for Today, Metrics, Insights and Evidence. Live mode is the default.
- * Everything stays in memory; nothing is persisted. Live and engine-demo results are held in
- * separate slots and only the slot for the chosen mode is exposed.
+ * Everything stays in memory; readings are never written to the device (src/lib/local-store).
+ * Each source's result lives in its own slot and only the chosen slot is exposed.
  */
 export function HealthDataProvider({ children }: { children: ReactNode }) {
   // Used only to register this device's push token, which is not health data. The id is not a
   // dependency of runLive, so a sign-in or session restore does not trigger a read or an upload.
   const { userId } = useAuth();
-  const [mode, setModeState] = useState<ExperienceMode>(startMode);
-  // Starts as loading: the first live check begins as soon as the provider mounts.
+  const watch = useWatchLink();
+
+  const [mode, setModeState] = useState<ExperienceMode>(watch.available ? 'device' : 'phone');
+  /** Set once the person picks a source by hand, so pairing a watch later cannot override them. */
+  const chosenByHand = useRef(false);
+  // Starts as loading: the first Health Connect check begins as soon as the provider mounts.
   const [live, setLive] = useState<LiveResult | null>(() => loadingLive(null));
-  const [demo, setDemo] = useState<EngineDemoResult | null>(null);
   const [busy, setBusy] = useState(true);
   const modeRef = useRef<ExperienceMode>(mode);
   const liveRef = useRef<LiveResult | null>(null);
-  // Mirrors `live` for callbacks; written whenever `live` is set through applyLive.
   // Each live read gets a number; only the newest one may write its result.
   const generation = useRef(0);
   const inFlight = useRef(false);
@@ -102,9 +92,9 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
    * with no account. No preference and no plan is consulted - a health-change
    * alert is never switched off or paywalled (NFR-29).
    */
-  const announce = useCallback((result: LiveResult) => {
-    if (!result.analysis) return;
-    const summary = summariseForNotification(result.analysis, result.interpretation);
+  const announce = useCallback((analysed: LiveResult | null) => {
+    if (!analysed?.analysis) return;
+    const summary = summariseForNotification(analysed.analysis, analysed.interpretation);
     if (!summary) {
       notified.current = null;
       return;
@@ -112,8 +102,9 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
     // Identity of the finding set, not of the read: re-reading the same days
     // must stay quiet.
     const signature = [
-      result.analysis.deviations.map((d) => `${d.metric}@${d.date}`).sort().join(','),
-      result.analysis.coOccurrences.map((c) => `${c.metrics.sort().join('+')}@${c.dates.sort().join('/')}`).sort().join(','),
+      analysed.source,
+      analysed.analysis.deviations.map((d) => `${d.metric}@${d.date}`).sort().join(','),
+      analysed.analysis.coOccurrences.map((c) => `${c.metrics.sort().join('+')}@${c.dates.sort().join('/')}`).sort().join(','),
     ].join('|');
 
     if (signature === notified.current) return;
@@ -124,9 +115,8 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
     void notifyNow(summary.title, summary.body);
   }, []);
 
-  // Health-data sync is disabled (src/sync/health-sync-policy.ts). A completed live result is
-  // used on this phone only: no read, session change or foreground return uploads it. The old
-  // direct Supabase uploader (src/sync/push.ts) is deprecated and has no caller.
+  // Health-data sync is disabled (src/sync/health-sync-policy.ts). A completed result is used
+  // on this phone only: no read, session change or foreground return uploads it.
 
   const runLive = useCallback(
     (opts: { permissions?: PermissionReport; force?: boolean } = {}) => {
@@ -136,10 +126,10 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
       setBusy(true);
       applyLive(opts.permissions ? invalidateLive(liveRef.current, opts.permissions) : loadingLive(liveRef.current));
       runLivePipeline(DEPS, { permissions: opts.permissions })
-        .then((result) => {
+        .then((r) => {
           if (gen !== generation.current) return;
-          applyLive(result);
-          announce(result);
+          applyLive(r);
+          if (modeRef.current === 'phone') announce(r);
         })
         .finally(() => {
           if (gen === generation.current) {
@@ -156,12 +146,11 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const gen = ++generation.current;
     inFlight.current = true;
-    // State is only set once the pipeline settles, never synchronously in the effect.
     runLivePipeline(DEPS)
-      .then((result) => {
+      .then((r) => {
         if (gen !== generation.current) return;
-        applyLive(result);
-        announce(result);
+        applyLive(r);
+        if (modeRef.current === 'phone') announce(r);
       })
       .finally(() => {
         if (gen === generation.current) {
@@ -171,10 +160,30 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
       });
   }, [applyLive, announce]);
 
-  // Back in the foreground: re-check permissions. A change clears old data before re-reading.
+  // A watch paired after launch becomes the source, unless the person already chose one.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || modeRef.current !== 'live' || inFlight.current || requesting.current) return;
+    if (watch.paired && !chosenByHand.current && modeRef.current !== 'device') {
+      modeRef.current = 'device';
+      setModeState('device');
+    }
+    // Unpairing hands the app back to Health Connect rather than leaving an empty screen.
+    if (!watch.paired && modeRef.current === 'device') {
+      modeRef.current = 'phone';
+      setModeState('phone');
+      chosenByHand.current = false;
+    }
+  }, [watch.paired]);
+
+  // Findings from the watch are announced the same way findings from the phone are.
+  useEffect(() => {
+    if (modeRef.current === 'device') announce(watch.live);
+  }, [watch.live, announce]);
+
+  // Back in the foreground: re-check Health Connect permissions. A change clears old data
+  // before re-reading. Skipped while the watch is the source, which has its own loop.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' || modeRef.current !== 'phone' || inFlight.current || requesting.current) return;
       const prev = liveRef.current;
       if (prev?.phase === 'unsupported') return;
       if (!prev || prev.phase === 'unavailable') {
@@ -182,9 +191,9 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
         return;
       }
       getPermissionReport()
-        .then((next) => {
-          if (modeRef.current !== 'live' || inFlight.current || requesting.current) return;
-          if (permissionsChanged(prev.permissions, next)) runLive({ permissions: next, force: true });
+        .then((report) => {
+          if (modeRef.current !== 'phone' || inFlight.current || requesting.current) return;
+          if (permissionsChanged(prev.permissions, report)) runLive({ permissions: report, force: true });
           // Same permissions: re-read only when the last read is old, to avoid repeated heavy reads.
           else if (Date.now() - Date.parse(prev.completedAt) > STALE_AFTER_MS) runLive();
         })
@@ -200,18 +209,18 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   const refresh = useCallback(() => {
-    if (modeRef.current === 'live') runLive();
-    else if (modeRef.current === 'engine-demo') setDemo(runEngineDemo());
-  }, [runLive]);
+    if (modeRef.current === 'device') watch.refresh();
+    else runLive();
+  }, [runLive, watch]);
 
   const requestAccess = useCallback(() => {
-    if (modeRef.current !== 'live' || inFlight.current || requesting.current) return;
+    if (modeRef.current !== 'phone' || inFlight.current || requesting.current) return;
     requesting.current = true;
     setBusy(true);
     requestHealthPermissions()
-      .then((next) => {
+      .then((report) => {
         requesting.current = false;
-        runLive({ permissions: next, force: true });
+        runLive({ permissions: report, force: true });
       })
       .catch((e: unknown) => {
         requesting.current = false;
@@ -222,24 +231,26 @@ export function HealthDataProvider({ children }: { children: ReactNode }) {
 
   const setMode = useCallback(
     (next: ExperienceMode) => {
+      chosenByHand.current = true;
       modeRef.current = next;
       setModeState(next);
-      if (next === 'live') {
-        // The demo result is dropped and live data is read afresh.
-        setDemo(null);
-        runLive({ force: true });
-      } else if (next === 'engine-demo') {
-        setDemo(runEngineDemo());
-      } else {
-        setDemo(null);
-      }
+      if (next === 'phone') runLive({ force: true });
+      else watch.refresh();
     },
-    [runLive],
+    [runLive, watch],
   );
 
   const value = useMemo<HealthData>(
-    () => ({ mode, active: activeHealth(mode, live, demo), busy, refresh, requestAccess, setMode }),
-    [mode, live, demo, busy, refresh, requestAccess, setMode],
+    () => ({
+      mode,
+      active: activeHealth(mode, watch.live, live),
+      busy: mode === 'device' ? watch.busy : busy,
+      deviceAvailable: watch.available,
+      refresh,
+      requestAccess,
+      setMode,
+    }),
+    [mode, live, busy, watch.live, watch.busy, watch.available, refresh, requestAccess, setMode],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

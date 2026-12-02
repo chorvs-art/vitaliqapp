@@ -1,18 +1,25 @@
 /**
- * The one integration path from Health Connect to the screens:
+ * The one integration path from a reading source to the screens:
  *
- *   Health Connect read (Task 02) → analyzeReadReport (Task 03) → interpret (Task 04)
+ *   source read → analyzeReadReport (Task 03) → interpret (Task 04)
  *
- * Two execution paths, kept separate on purpose:
+ * Two sources, kept in separate slots on purpose:
  *
- * - runLivePipeline: reads the person's own Health Connect records. The Health Connect calls are
- *   injected, so this module never imports the native library and can be tested in Node.
- * - runEngineDemo: runs the Task 03 synthetic fixtures through analyzeHealth → interpret. It never
- *   calls readHealthData, and its result is always labelled engine-demo.
+ * - `device`: the paired VITALIQ Band, collected over the link (src/watch). The watch's
+ *   readings are assembled into the same HealthReadReport a Health Connect read produces and
+ *   run through the same two engines. They get no separate formatting and no separate
+ *   thresholds.
+ * - `phone`: the person's own Health Connect records. The Health Connect calls are injected,
+ *   so this module never imports the native library and can be tested in Node.
  *
  * Nothing here recalculates statistics or interpretations: the IntelligenceReport and
  * InterpretationReport objects are kept as produced, with their derivedFrom links intact.
  * Permission requests are not made here; they belong to an explicit user action.
+ *
+ * A result from one source is never shown while the other is selected. That rule used to
+ * protect demonstration data from being mistaken for real readings; it now protects the two
+ * real sources from each other, which matters more: a watch on someone's wrist and the step
+ * counter in their pocket disagree, and silently blending them would make both wrong.
  */
 import type { HealthConnectStatus } from './health-connect.types';
 import { errorMessage } from './health-connect.types';
@@ -24,8 +31,8 @@ import type { IntelligenceReport } from './intelligence/types';
 import { dataContextFromRead, interpret } from './interpretation/interpret';
 import type { InterpretationReport } from './interpretation/types';
 
-/** The experience the person chose. This is not Health Connect availability. */
-export type ExperienceMode = 'live' | 'engine-demo' | 'sample-preview';
+/** Which source the screens are showing. Both are real; neither is a demonstration. */
+export type ExperienceMode = 'device' | 'phone';
 
 export type LivePhase =
   | 'idle'
@@ -33,21 +40,26 @@ export type LivePhase =
   | 'unsupported'
   | 'unavailable'
   | 'permission-required'
+  | 'not-paired'
+  | 'out-of-range'
+  | 'not-worn'
   | 'no-data'
   | 'insufficient-history'
   | 'ready'
   | 'error';
 
-/** The Health Connect functions the live pipeline needs. Injected so tests can use fakes. */
+/** The Health Connect functions the phone pipeline needs. Injected so tests can use fakes. */
 export type HealthConnectDeps = {
   getHealthConnectStatus: () => Promise<HealthConnectStatus>;
   getPermissionReport: () => Promise<PermissionReport>;
   readHealthData: (states: Record<HealthMetricKey, PermissionState>) => Promise<HealthReadReport>;
 };
 
+/** What a completed read of either source produced. */
 export type LiveResult = {
-  source: 'live';
+  source: ExperienceMode;
   phase: LivePhase;
+  /** Health Connect availability. Always null for the device source, which does not use it. */
   status: HealthConnectStatus | null;
   permissions: PermissionReport | null;
   read: HealthReadReport | null;
@@ -57,24 +69,16 @@ export type LiveResult = {
   completedAt: string;
 };
 
-export type EngineDemoResult = {
-  source: 'engine-demo';
-  /** Fixed historical date of the synthetic fixtures, not today's date. */
-  fixtureDate: string;
-  label: string;
-  analysis: IntelligenceReport;
-  interpretation: InterpretationReport;
-};
-
-export const ENGINE_DEMO_LABEL = 'DEMONSTRATION DATA — SYNTHETIC FIXTURES';
-export const SAMPLE_PREVIEW_LABEL = 'SAMPLE DESIGN PREVIEW — NOT CONNECTED HEALTH DATA';
-
 const grantedMetrics = (p: PermissionReport | null): HealthMetricKey[] =>
   p ? HEALTH_METRICS.filter((m) => p.states[m] === 'granted') : [];
 
-function liveResult(phase: LivePhase, parts: Partial<Omit<LiveResult, 'source' | 'phase' | 'completedAt'>> = {}): LiveResult {
+export function result(
+  source: ExperienceMode,
+  phase: LivePhase,
+  parts: Partial<Omit<LiveResult, 'source' | 'phase' | 'completedAt'>> = {},
+): LiveResult {
   return {
-    source: 'live',
+    source,
     phase,
     status: parts.status ?? null,
     permissions: parts.permissions ?? null,
@@ -85,6 +89,8 @@ function liveResult(phase: LivePhase, parts: Partial<Omit<LiveResult, 'source' |
     completedAt: new Date().toISOString(),
   };
 }
+
+const liveResult = (phase: LivePhase, parts: Parameters<typeof result>[2] = {}) => result('phone', phase, parts);
 
 /**
  * Phase of a completed analysis. No eligible stream with an observation is "no-data"; eligible
@@ -98,8 +104,21 @@ export function phaseOf(analysis: IntelligenceReport): LivePhase {
 }
 
 /**
- * Live orchestration. Never requests permissions. With no permission granted it stops at
- * "permission-required" instead of producing an empty health report.
+ * Analyse a read report from either source. The only function that produces findings.
+ *
+ * `readAt` decides which local day counts as today, and it comes from the read itself rather
+ * than from the moment of rendering: a report collected at 23:58 must not change meaning when
+ * the screen redraws at 00:01.
+ */
+export function analyseRead(source: ExperienceMode, read: HealthReadReport, permissions: PermissionReport | null): LiveResult {
+  const analysis = analyzeReadReport(read, new Date(read.readAt));
+  const interpretation = interpret(analysis, dataContextFromRead(read, permissions));
+  return result(source, phaseOf(analysis), { permissions, read, analysis, interpretation });
+}
+
+/**
+ * Health Connect orchestration. Never requests permissions. With no permission granted it
+ * stops at "permission-required" instead of producing an empty health report.
  */
 export async function runLivePipeline(deps: HealthConnectDeps, opts: { permissions?: PermissionReport } = {}): Promise<LiveResult> {
   let status: HealthConnectStatus;
@@ -129,21 +148,21 @@ export async function runLivePipeline(deps: HealthConnectDeps, opts: { permissio
   } catch (e) {
     return liveResult('error', { status, permissions, error: errorMessage(e) });
   }
-  // "Today" for the analysis is the local date of the read itself, not of a later render.
-  const analysis = analyzeReadReport(read, new Date(read.readAt));
-  const interpretation = interpret(analysis, dataContextFromRead(read, permissions));
-  return liveResult(phaseOf(analysis), { status, permissions, read, analysis, interpretation });
+  return { ...analyseRead('phone', read, permissions), status };
 }
 
 /**
- * Inputs for the engine demonstration, assembled only from the exported Task 03 fixture builders
- * and baselines, with the same evaluation values the Task 03 self-tests use:
+ * Deterministic fixtures through the real engines, for the developer self-tests only.
+ *
+ * It is NOT a mode the person can select and no screen imports it: there is no code path from
+ * a rendered component to this function. It exists so the self-tests can exercise Task 03 and
+ * Task 04 on inputs with known answers, built only from the exported fixture builders:
  * - resting heart rate up and HRV down on the last two fixture days (self-test 9),
  * - daily step totals with a missing day and a low last day (self-test 16),
  * - heart-rate series that stay descriptive only (self-test 12).
  */
-function engineDemoInput() {
-  return {
+export function runFixtureAnalysis(): { fixtureDate: string; analysis: IntelligenceReport; interpretation: InterpretationReport } {
+  const analysis = analyzeHealth({
     readings: [
       ...series('restingHeartRate', [...RHR_BASELINE, 55, 63, 64]),
       ...series('hrvRmssd', [...HRV_BASELINE, 50, 30, 31]),
@@ -153,44 +172,26 @@ function engineDemoInput() {
     ],
     dailySteps: dailySteps([...Array(21).fill(8000).map((v: number, i: number) => v + (i % 5) * 300), 8000, null, 2000]),
     today: FIXTURE_TODAY,
-  };
+  });
+  return { fixtureDate: FIXTURE_TODAY, analysis, interpretation: interpret(analysis) };
 }
 
-/** Synthetic fixtures through the real engines. Never touches Health Connect. */
-export function runEngineDemo(): EngineDemoResult {
-  const analysis = analyzeHealth(engineDemoInput());
-  return {
-    source: 'engine-demo',
-    fixtureDate: FIXTURE_TODAY,
-    label: ENGINE_DEMO_LABEL,
-    analysis,
-    interpretation: interpret(analysis),
-  };
+/** What the screens should show for the chosen source. A result from the other is never returned. */
+export type ActiveHealth = { mode: ExperienceMode; live: LiveResult | null };
+
+export function activeHealth(mode: ExperienceMode, device: LiveResult | null, phone: LiveResult | null): ActiveHealth {
+  const chosen = mode === 'device' ? device : phone;
+  // Belt and braces: a result carries the source that produced it, and a slot holding the
+  // wrong one is treated as empty rather than rendered under the other source's name.
+  return { mode, live: chosen && chosen.source === mode ? chosen : null };
 }
 
-/** What the screens should show for the chosen mode. A result from another mode is never returned. */
-export type ActiveHealth =
-  | { mode: 'live'; live: LiveResult | null }
-  | { mode: 'engine-demo'; demo: EngineDemoResult | null }
-  | { mode: 'sample-preview' };
-
-export function activeHealth(mode: ExperienceMode, live: LiveResult | null, demo: EngineDemoResult | null): ActiveHealth {
-  if (mode === 'live') return { mode, live: live && live.source === 'live' ? live : null };
-  if (mode === 'engine-demo') return { mode, demo: demo && demo.source === 'engine-demo' ? demo : null };
-  return { mode };
-}
-
-/** The interpretation report for the active mode, or null. Sample preview never has one. */
 export function activeInterpretation(a: ActiveHealth): InterpretationReport | null {
-  if (a.mode === 'live') return a.live?.interpretation ?? null;
-  if (a.mode === 'engine-demo') return a.demo?.interpretation ?? null;
-  return null;
+  return a.live?.interpretation ?? null;
 }
 
 export function activeAnalysis(a: ActiveHealth): IntelligenceReport | null {
-  if (a.mode === 'live') return a.live?.analysis ?? null;
-  if (a.mode === 'engine-demo') return a.demo?.analysis ?? null;
-  return null;
+  return a.live?.analysis ?? null;
 }
 
 /** True when the set of granted metrics differs between two permission checks. */
@@ -211,4 +212,8 @@ export function invalidateLive(prev: LiveResult | null, next: PermissionReport):
 
 export function loadingLive(prev: LiveResult | null): LiveResult {
   return liveResult('loading', { status: prev?.status ?? null, permissions: prev?.permissions ?? null });
+}
+
+export function loadingDevice(prev: LiveResult | null): LiveResult {
+  return result('device', 'loading', { permissions: prev?.permissions ?? null });
 }

@@ -4,7 +4,6 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { AccountSharing } from '@/components/account-sharing';
-import { SourceBanner } from '@/components/health-ui';
 import { InviteSheet } from '@/components/invite-sheet';
 import { ProfileHeader } from '@/components/profile-header';
 import { YouSwitch } from '@/components/you-switch';
@@ -59,8 +58,6 @@ export default function FamilyScreen() {
         </>
       }>
       <AccountSharing refreshKey={inviteCount} />
-      {/* The circle below is the design preview; the section above is the real account data. */}
-      <SourceBanner mode="sample-preview" note="The circle below is made up for showing the design. Real sharing is listed above." />
       <Card
         style={{
           marginHorizontal: PAGE_X,

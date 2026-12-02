@@ -22,38 +22,38 @@ import { useColors, useTheme } from '@/state/theme';
 
 /**
  * Shared pieces for screens that show health results. Everything here renders fields of the
- * real Task 03 / Task 04 reports, never sample data.
+ * Task 03 / Task 04 reports produced from the chosen source.
  */
 
 /**
- * Which data the screen is showing: a compact pill with the mode label, and the note under it.
- * Always visible, so no mode can be mistaken for another. The label and note are never shortened
- * or folded away; only their styling is quiet. The pill and note are one accessible element, and
- * the Change button stays a separate one so it remains reachable.
+ * Which source the readings on this screen came from, as one quiet line.
+ *
+ * It is not a warning and is not styled as one: both sources are real, and the person
+ * switching between them needs to know which they are looking at for the same reason a
+ * camera shows which lens is active. The line and the Change button are separate accessible
+ * elements, so the button stays reachable.
  */
 export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; note?: string | null; onChange?: () => void }) {
   const { colors, scheme } = useTheme();
-  const demo = mode !== 'live';
-  const tint = demo ? colors.accentText : colors.good;
   return (
-    <View style={{ marginHorizontal: PAGE_X, marginTop: space.lg, flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
-      <View accessible accessibilityLabel={`${experienceLabel(mode)}${note ? `. ${note}` : ''}`} style={{ flex: 1, gap: space.xs }}>
+    <View style={{ marginHorizontal: PAGE_X, marginTop: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <View accessible accessibilityLabel={`Source: ${experienceLabel(mode)}${note ? `. ${note}` : ''}`} style={{ flex: 1, gap: space.xs }}>
         <View
           style={{
             alignSelf: 'flex-start',
             flexDirection: 'row',
             alignItems: 'center',
             gap: space.sm,
-            minHeight: 32,
+            minHeight: 28,
             paddingHorizontal: space.md,
-            paddingVertical: 6,
+            paddingVertical: 4,
             borderRadius: radius.pill,
             borderWidth: HAIRLINE,
-            borderColor: demo ? colors.accent : scheme === 'light' ? colors.hairline : 'transparent',
-            backgroundColor: demo ? colors.accentSoft : colors.card,
+            borderColor: scheme === 'light' ? colors.hairline : 'transparent',
+            backgroundColor: colors.card,
           }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tint }} />
-          <AppText variant="label" caps color={tint} style={{ fontFamily: fonts.semibold, flexShrink: 1 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.good }} />
+          <AppText variant="caption" color={colors.muted} style={{ fontFamily: fonts.medium, flexShrink: 1 }}>
             {experienceLabel(mode)}
           </AppText>
         </View>
@@ -66,15 +66,13 @@ export function SourceBanner({ mode, note, onChange }: { mode: ExperienceMode; n
       {onChange ? (
         <Pressable
           role="button"
-          aria-label="Change data source"
+          aria-label="Change reading source"
           onPress={onChange}
           hitSlop={6}
           style={({ pressed }) => ({
             minHeight: 32,
             paddingHorizontal: space.md,
             borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: colors.link,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.6 : 1,

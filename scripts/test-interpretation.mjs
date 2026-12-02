@@ -6,12 +6,18 @@
 // those are erased, so no native code is loaded.
 import { registerHooks } from 'node:module';
 
+// "@/x" is the tsconfig path alias for "src/x". Metro and tsc both resolve it; Node does not,
+// so it is rewritten to a file URL here before the ".ts" retry below.
+const SRC = new URL('../src/', import.meta.url);
+const alias = (specifier) => (specifier.startsWith('@/') ? new URL(specifier.slice(2), SRC).href : specifier);
+
 registerHooks({
   resolve(specifier, context, next) {
+    const resolved = alias(specifier);
     try {
-      return next(specifier, context);
+      return next(resolved, context);
     } catch (error) {
-      if (specifier.startsWith('.')) return next(`${specifier}.ts`, context);
+      if (resolved.startsWith('.') || resolved !== specifier) return next(`${resolved}.ts`, context);
       throw error;
     }
   },

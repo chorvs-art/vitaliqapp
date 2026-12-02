@@ -22,6 +22,7 @@ import { AuthProvider } from '@/state/auth';
 import { HealthDataProvider } from '@/state/health-data';
 import { ReadingSync } from '@/sync/use-reading-sync';
 import { ThemeProvider, useTheme } from '@/state/theme';
+import { WatchLinkProvider } from '@/state/watch-link';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -50,11 +51,15 @@ export default function RootLayout() {
             account, so app state needs to know whether there is a session. */}
         <AuthProvider>
           <AppStateProvider>
-            <HealthDataProvider>
+            {/* The watch link sits outside HealthDataProvider: the paired device is one of
+                the two reading sources, so it has to exist before the source is chosen. */}
+            <WatchLinkProvider>
+              <HealthDataProvider>
               {/* Inert while HEALTH_SYNC_ENABLED is false. */}
               <ReadingSync />
               <Shell ready={ready} />
-            </HealthDataProvider>
+              </HealthDataProvider>
+            </WatchLinkProvider>
           </AppStateProvider>
         </AuthProvider>
       </ThemeProvider>

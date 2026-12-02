@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
-import { SourceBanner } from '@/components/health-ui';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { IconBadge } from '@/components/ui/icon-badge';
@@ -47,13 +46,6 @@ export default function LogScreen() {
 
   return (
     <Screen header={<ScreenHeader title="Log" />}>
-      {/* The log is not built yet: these entries are written by hand in sample.ts and are the
-          same for everyone. Labelled on every render, not only in sample preview, because no
-          mode of this screen shows a real day. */}
-      <SourceBanner
-        mode="sample-preview"
-        note="The entries and totals below are written for the design. VitaliQ does not record a log from your readings yet."
-      />
       <Reveal index={0}>
         <Card style={{ marginHorizontal: PAGE_X, marginTop: space.xl, flexDirection: 'row', padding: space.sm, gap: 0 }}>
           {LOG_SUMMARY.map((s) => {

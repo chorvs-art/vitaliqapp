@@ -1,5 +1,5 @@
 import { ArrowUp } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,17 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
-import { Card, Divider, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
+import { SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
-import {
-  ASK_FALLBACK,
-  ASK_REPLIES,
-  ASK_SUGGESTIONS,
-  INSIGHTS,
-  METRIC_DETAIL,
-  type Insight,
-} from '@/data/sample';
 import { answerQuestion, COACH_SUGGESTIONS } from '@/health/coach';
 import { activeInterpretation } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
@@ -33,7 +25,6 @@ import { useColors } from '@/state/theme';
 
 type Message = { id: number; from: 'me' | 'coach'; text: string };
 
-const SEED_QUESTION = 'How is exam week affecting me?';
 
 /**
  * All findings plus the Ask VitaliQ coach. A pushed screen opened from Health, not a tab.
@@ -52,24 +43,20 @@ function Coach() {
   const scroll = useRef<ScrollViewInstance>(null);
   const nextId = useRef(2);
   const { mode, active } = useHealthData();
-  // Sample preview keeps the original lookup replies. Live and engine-demo answer only from the
-  // Task 04 interpretation report, through answerQuestion, and never fall back to sample replies.
-  const sample = mode === 'sample-preview';
+  // Every answer is worked out from the Task 04 interpretation report, on this phone. There is
+  // no lookup table behind it, so a question the report cannot answer is told so plainly.
   const interpretation = activeInterpretation(active);
   const [draft, setDraft] = useState('');
-  // In sample preview it starts true: the seeded question below is being answered.
-  const [thinking, setThinking] = useState(sample);
-  const [messages, setMessages] = useState<Message[]>(sample ? [{ id: 1, from: 'me', text: SEED_QUESTION }] : []);
+  const [thinking, setThinking] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
 
-  const replyFor = (question: string): string => {
-    if (sample) return ASK_REPLIES[question] ?? ASK_FALLBACK;
-    return answerQuestion(question, {
-      mode: active.mode === 'engine-demo' ? 'engine-demo' : 'live',
-      phase: active.mode === 'live' ? (active.live?.phase ?? 'loading') : null,
+  const replyFor = (question: string): string =>
+    answerQuestion(question, {
+      mode: active.mode,
+      phase: active.live?.phase ?? 'loading',
       interpretation,
-      statusMessage: active.mode === 'live' ? (active.live?.error ?? null) : null,
+      statusMessage: active.live?.error ?? null,
     }).text;
-  };
 
   // The answer is worked out when the question is asked; the delay only paces its display.
   const answer = useCallback((text: string) => {
@@ -79,12 +66,6 @@ function Coach() {
     }, 700);
     return () => clearTimeout(timer);
   }, []);
-
-  // The sample mockup opens with a question already asked. Answer it so the thread is not left hanging.
-  useEffect(() => {
-    if (!sample) return;
-    return answer(ASK_REPLIES[SEED_QUESTION] ?? ASK_FALLBACK);
-  }, [answer, sample]);
 
   const ask = (text: string) => {
     const q = text.trim();
@@ -107,27 +88,12 @@ function Coach() {
         contentContainerStyle={{ paddingBottom: space.lg }}>
         <SubScreenHeader
           title="Insights"
-          subtitle={sample ? 'Patterns from your last 30 days.' : 'Explanations of your analysed results. Deterministic, on this phone.'}
+          subtitle="Explanations of your analysed results, worked out on this phone."
         />
         <SourceBanner mode={mode} />
 
-        {sample ? (
-          <View
-            style={{
-              paddingHorizontal: PAGE_X,
-              marginTop: space.xxl,
-              gap: space.lg,
-            }}>
-            {INSIGHTS.map((i) => (
-              <InsightCard key={i.id} insight={i} />
-            ))}
-          </View>
-        ) : (
-          <>
-            {active.mode === 'live' && !interpretation ? <LiveStatusCard live={active.live} /> : null}
-            {interpretation ? <InterpretationList items={interpretation.items} /> : null}
-          </>
-        )}
+        {!interpretation ? <LiveStatusCard live={active.live} /> : null}
+        {interpretation ? <InterpretationList items={interpretation.items} /> : null}
 
         <View
           style={{
@@ -137,7 +103,7 @@ function Coach() {
           }}>
           <SectionLabel>Ask VitaliQ</SectionLabel>
           <View style={{ alignItems: 'flex-start', marginTop: space.xs }}>
-            {(sample ? ASK_SUGGESTIONS : COACH_SUGGESTIONS).map((q) => (
+            {COACH_SUGGESTIONS.map((q) => (
               <Pressable
                 key={q}
                 role="button"
@@ -202,7 +168,7 @@ function Coach() {
             ))}
             {thinking && (
               <AppText variant="caption" color={colors.muted} accessibilityLiveRegion="polite">
-                {sample ? 'VitaliQ is reading your last 30 days' : 'Checking your interpretation results'}
+                Checking your interpretation results
               </AppText>
             )}
           </View>
@@ -234,7 +200,7 @@ function Coach() {
             value={draft}
             onChangeText={setDraft}
             onSubmitEditing={() => ask(draft)}
-            placeholder={sample ? 'Ask about sleep, stress, training' : 'Ask what changed, your baseline or the limits'}
+            placeholder="Ask what changed, your baseline or the limits"
             placeholderTextColor={colors.muted}
             returnKeyType="send"
             aria-label="Ask VitaliQ"
@@ -266,50 +232,5 @@ function Coach() {
         </View>
       </View>
     </KeyboardAvoidingView>
-  );
-}
-
-function InsightCard({ insight }: { insight: Insight }) {
-  const colors = useColors();
-  return (
-    <Card
-      accessible
-      accessibilityLabel={`${insight.category}. ${insight.confidence}. ${insight.title}. ${insight.body}${insight.tryThis ? ` Try: ${insight.tryThis}` : ''}`}
-      style={{ padding: space.xl, gap: space.md }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-        <AppText variant="label" caps color={colors.accentText}>
-          {insight.category}
-        </AppText>
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
-          {insight.confidence}
-        </AppText>
-      </View>
-      <AppText variant="heading">{insight.title}</AppText>
-      <AppText variant="body" color={colors.muted} style={{ lineHeight: 24 }}>
-        {insight.body}
-      </AppText>
-      <AppText variant="caption" color={colors.muted} style={{ fontSize: 12, lineHeight: 18 }}>
-        Read from your {insight.basedOn.map((k) => METRIC_DETAIL[k].label.toLowerCase()).join(', ')}
-        {insight.evidence ? ` · ${insight.evidence}` : ''}
-      </AppText>
-      {insight.tryThis ? (
-        <>
-          <View style={{ marginTop: space.sm }}>
-            <Divider />
-          </View>
-          <AppText variant="label" caps color={colors.muted} style={{ marginTop: space.sm }}>
-            Try
-          </AppText>
-          <AppText variant="body" style={{ lineHeight: 24 }}>
-            {insight.tryThis}
-          </AppText>
-        </>
-      ) : null}
-    </Card>
   );
 }

@@ -8,17 +8,17 @@ import { AppText } from '@/components/ui/app-text';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { PressScale, Reveal } from '@/components/ui/motion';
 import { Card, Divider, Screen, SectionTitle } from '@/components/ui/screen';
-import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, space, TOUCH } from '@/constants/theme';
-import { ALERTS, SOURCES, WATCH } from '@/data/sample';
 import { liveStatusShort } from '@/health/dashboard';
+import { activeAnalysis } from '@/health/pipeline';
 import { useHealthData } from '@/state/health-data';
-import { useAppState } from '@/state/app-state';
 import { useColors } from '@/state/theme';
+import { useWatchLink } from '@/state/watch-link';
 
 export default function YouScreen() {
-  const { mode, active } = useHealthData();
-  const sample = mode === 'sample-preview';
+  const { active } = useHealthData();
+  const analysis = activeAnalysis(active);
+  const findings = analysis ? analysis.coOccurrences.length + analysis.deviations.length : 0;
 
   return (
     <Screen
@@ -29,7 +29,7 @@ export default function YouScreen() {
         </>
       }>
       <Reveal index={0}>
-        <WatchCard sample={sample} />
+        <WatchCard />
       </Reveal>
 
       <Reveal index={1} style={{ marginTop: space.xxl }}>
@@ -40,19 +40,13 @@ export default function YouScreen() {
           <LinkRow
             Icon={Database}
             title="Your data sources"
-            detail={
-              sample
-                ? `${SOURCES.filter((s) => s.state === 'connected').length} connected`
-                : active.mode === 'live'
-                  ? liveStatusShort(active.live)
-                  : 'Live data not active'
-            }
+            detail={liveStatusShort(active.live)}
             to="/connect"
           />
           <LinkRow
             Icon={Bell}
             title="Notifications"
-            detail={sample ? `${ALERTS.filter((a) => a.unread).length} unread` : 'None from your data yet'}
+            detail={findings ? `${findings} from your readings` : 'None from your readings yet'}
             to="/alerts"
           />
           <LinkRow Icon={BookOpen} title="What this is based on" detail="Research and limits" to="/evidence" last />
@@ -60,7 +54,7 @@ export default function YouScreen() {
       </Reveal>
 
       <Reveal index={2}>
-        <FamilyCard sample={sample} />
+        <FamilyCard />
       </Reveal>
     </Screen>
   );
@@ -100,14 +94,32 @@ function LinkRow({ Icon, title, detail, to, last }: { Icon: LucideIcon; title: s
   );
 }
 
-function WatchCard({ sample }: { sample: boolean }) {
+/**
+ * The paired device. Every word of the status comes from what the watch last reported, so the
+ * row says "out of range" when it is, rather than quietly showing the last good state.
+ */
+function WatchCard() {
   const colors = useColors();
-  // The watch is not connected in this build, so no sync or battery claim is made outside sample preview.
-  const status = sample ? WATCH.status : 'Watch face preview · not connected';
+  const watch = useWatchLink();
+
+  if (!watch.available) return null;
+
+  const device = watch.device;
+  const name = device?.name ?? watch.found?.name ?? 'VITALIQ Band';
+  const status = !watch.paired
+    ? watch.found
+      ? `${watch.found.model} found nearby · tap to pair`
+      : 'No watch paired'
+    : watch.live?.phase === 'out-of-range'
+      ? 'Out of range'
+      : device
+        ? `${device.worn ? 'On your wrist' : 'Not being worn'} · ${device.battery}% battery`
+        : 'Connecting…';
+
   return (
     <PressScale
       role="link"
-      aria-label={`${WATCH.name}. ${status}. Preview watch faces`}
+      aria-label={`${name}. ${status}. Open the watch`}
       onPress={() => router.navigate('/watch')}
       style={{ marginHorizontal: PAGE_X, marginTop: space.xxl }}>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg }}>
@@ -115,10 +127,9 @@ function WatchCard({ sample }: { sample: boolean }) {
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
             <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
-              {WATCH.name}
+              {name}
             </AppText>
-            {/* No watch is connected outside sample preview, so it cannot be "on wrist". */}
-            {sample ? <OnWrist /> : null}
+            {watch.paired && device?.worn && watch.live?.phase !== 'out-of-range' ? <OnWrist /> : null}
           </View>
           <AppText variant="stamp" color={colors.muted}>
             {status}
@@ -143,12 +154,11 @@ function OnWrist() {
 }
 
 /**
- * The switch is a local preference with no server effect, so it only appears in sample preview.
- * Elsewhere the card links to the Family screen, which shows the account's real sharing.
+ * Links to the Family screen, which shows the account's real sharing. There is no switch here:
+ * a local toggle that the server never sees would say monitoring is on when nothing is shared.
  */
-function FamilyCard({ sample }: { sample: boolean }) {
+function FamilyCard() {
   const colors = useColors();
-  const { familyMonitoring, set } = useAppState();
   return (
     <Card
       style={{
@@ -182,11 +192,7 @@ function FamilyCard({ sample }: { sample: boolean }) {
           </AppText>
         </View>
       </Pressable>
-      {sample ? (
-        <Toggle label="Family Health Monitoring" value={familyMonitoring} onValueChange={(v) => set('familyMonitoring', v)} />
-      ) : (
-        <ChevronRight size={18} color={colors.muted} />
-      )}
+      <ChevronRight size={18} color={colors.muted} />
     </Card>
   );
 }

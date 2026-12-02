@@ -27,15 +27,16 @@ import {
   activeAnalysis,
   activeHealth,
   activeInterpretation,
-  ENGINE_DEMO_LABEL,
+  analyseRead,
   invalidateLive,
   permissionsChanged,
-  runEngineDemo,
+  runFixtureAnalysis,
   runLivePipeline,
-  SAMPLE_PREVIEW_LABEL,
   type HealthConnectDeps,
   type LiveResult,
 } from './pipeline';
+import type { WatchStatus, WatchSync } from '../watch/link-protocol';
+import { permissionsFromWatch, readReportFromWatch } from '../watch/to-read-report';
 
 class AssertionError extends Error {}
 function check(cond: boolean, message: string): asserts cond {
@@ -118,13 +119,52 @@ function coachCtx(mode: CoachContext['mode'], interpretation: InterpretationRepo
   return { mode, phase, interpretation, statusMessage: null };
 }
 
+const WATCH_ORIGIN = 'com.vitaliq.band';
+
+const WATCH_STATUS: WatchStatus = {
+  name: 'VITALIQ Band',
+  model: 'VQ-B2',
+  manufacturer: 'VITALIQ',
+  firmware: '2.4.1',
+  battery: 78,
+  charging: false,
+  worn: true,
+  revision: 7,
+  changedAt: READ_AT,
+  syncing: false,
+  pairedPhones: [],
+};
+
+/** A collection from the watch carrying the same findings the Health Connect fixtures carry. */
+function watchSync(readings?: NormalizedReading[]): WatchSync {
+  const body = readings ?? [
+    ...series('restingHeartRate', [...RHR_BASELINE, 55, 63, 64], { origin: WATCH_ORIGIN }),
+    ...series('hrvRmssd', [...HRV_BASELINE, 50, 30, 31], { origin: WATCH_ORIGIN }),
+  ];
+  return { revision: 7, changed: true, device: WATCH_STATUS, readings: body, dailySteps: [], zoneOffsetSeconds: 8 * 3600 };
+}
+
+/** The watch collection, assembled and analysed exactly as the app does it. */
+function deviceResult(sync: WatchSync = watchSync()): LiveResult {
+  const read = readReportFromWatch(sync, READ_AT);
+  return analyseRead('device', read, permissionsFromWatch(sync.readings, READ_AT));
+}
+
+/** The watch's interpretation report. Throws rather than returning null: a run that cannot
+ *  analyse the watch fixtures is a broken test, not a passing one. */
+function deviceReport(): InterpretationReport {
+  const r = deviceResult().interpretation;
+  check(r !== null, 'the watch fixtures produced no interpretation');
+  return r;
+}
+
 const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
   {
     name: 'P1. Live orchestration reaches Task 03 and Task 04 with read-time date',
     fn: async () => {
       const { deps, calls } = fakeDeps({ readings: LIVE_FINDINGS() });
       const r = await runLivePipeline(deps);
-      check(r.source === 'live' && r.phase === 'ready', `${r.source} ${r.phase}`);
+      check(r.source === 'phone' && r.phase === 'ready', `${r.source} ${r.phase}`);
       check(calls.status === 1 && calls.permissions === 1 && calls.read === 1, JSON.stringify(calls));
       check(r.analysis?.today === '2026-06-30', `today ${r.analysis?.today}`);
       check(!!r.interpretation && r.interpretation.items.some((i) => i.kind === 'co_occurrence'), 'no co-occurrence');
@@ -205,10 +245,10 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     },
   },
   {
-    name: 'P8. Engine demo runs fixtures through Task 03 and Task 04',
+    name: 'P8. Fixture inputs run through Task 03 and Task 04 with known answers',
     fn: () => {
-      const d = runEngineDemo();
-      check(d.source === 'engine-demo' && d.label === ENGINE_DEMO_LABEL && d.fixtureDate === '2026-06-30', `${d.source} ${d.fixtureDate}`);
+      const d = runFixtureAnalysis();
+      check(d.fixtureDate === '2026-06-30', d.fixtureDate);
       check(d.analysis.deviations.length > 0 && d.interpretation.items.some((i) => i.kind === 'co_occurrence' && i.derivedFrom.coOccurrence?.kind === 'repeated'), 'no repeated co-occurrence');
       check(d.interpretation.safety.violations.length === 0, 'safety violations');
       check(d.analysis.streams.some((a) => a.stream.basis === 'hr_series' && !a.stream.baselineEligible), 'descriptive HR missing');
@@ -216,29 +256,31 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     },
   },
   {
-    name: 'S9. Engine-demo results are explicitly labelled',
+    name: 'S9. Watch readings run through the same two engines and carry their source',
     fn: () => {
-      const d = runEngineDemo();
-      const a = activeHealth('engine-demo', null, d);
-      check(a.mode === 'engine-demo' && a.demo?.source === 'engine-demo', 'not labelled');
-      check(experienceLabel('engine-demo') === 'DEMONSTRATION DATA — SYNTHETIC FIXTURES', experienceLabel('engine-demo'));
-      check(experienceLabel('sample-preview') === 'SAMPLE DESIGN PREVIEW — NOT CONNECTED HEALTH DATA', 'sample label');
-      const ans = answerQuestion(COACH_SUGGESTIONS[0], coachCtx('engine-demo', d.interpretation));
-      check(ans.text.startsWith('Demonstration data (synthetic fixtures'), 'coach answer not labelled');
-      return ENGINE_DEMO_LABEL;
+      const d = deviceResult();
+      check(d.source === 'device' && d.phase === 'ready', `${d.source} ${d.phase}`);
+      // The findings must be ones the engine derived, not anything the watch asserted.
+      check(!!d.analysis?.deviations.length, 'no deviations from watch readings');
+      check(d.interpretation?.items.some((i) => i.kind === 'co_occurrence') === true, 'no co-occurrence');
+      check(d.interpretation!.safety.violations.length === 0, 'safety violations');
+      check(experienceLabel('device') === 'VITALIQ Band', experienceLabel('device'));
+      check(experienceLabel('phone') === 'Health Connect on this phone', experienceLabel('phone'));
+      return `${d.analysis!.deviations.length} deviations from the watch`;
     },
   },
   {
-    name: 'S10. Live execution never consumes demonstration fixtures',
+    name: 'S10. Collecting from the watch never touches Health Connect',
     fn: async () => {
       const { deps, calls } = fakeDeps({ readings: LIVE_FINDINGS() });
-      runEngineDemo();
-      check(calls.status + calls.permissions + calls.read === 0, 'engine demo touched Health Connect');
-      check(runEngineDemo.length === 0, 'engine demo accepts Health Connect inputs');
+      const d = deviceResult();
+      check(calls.status + calls.permissions + calls.read === 0, 'the device path touched Health Connect');
+      check(allOrigins(d).every((o) => o === WATCH_ORIGIN), `watch origins ${allOrigins(d)}`);
       const r = await runLivePipeline(deps);
       const origins = allOrigins(r);
       check(origins.length > 0 && origins.every((o) => o === LIVE_ORIGIN) && !origins.includes(FIXTURE_ORIGIN), `origins ${origins}`);
-      return `live origins: ${[...new Set(origins)].join(', ')}`;
+      check(!origins.includes(WATCH_ORIGIN), 'watch readings reached the phone source');
+      return `phone origins: ${[...new Set(origins)].join(', ')}`;
     },
   },
   {
@@ -255,30 +297,30 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     },
   },
   {
-    name: 'S12. Switching from engine-demo to live cannot show the demo report',
+    name: 'S12. Switching source cannot show the other sources report',
     fn: async () => {
-      const d = runEngineDemo();
-      check(activeInterpretation(activeHealth('live', null, d)) === null, 'demo shown in live with no live result');
-      const { deps } = fakeDeps({ permissions: perms([]) });
+      const d = deviceResult();
+      const { deps } = fakeDeps({ readings: LIVE_FINDINGS() });
       const l = await runLivePipeline(deps);
-      const a = activeHealth('live', l, d);
-      check(activeInterpretation(a) === null && activeAnalysis(a) === null, 'demo report leaked into live');
-      const { deps: deps2 } = fakeDeps({ readings: LIVE_FINDINGS() });
-      const l2 = await runLivePipeline(deps2);
-      check(activeInterpretation(activeHealth('live', l2, d)) === l2.interpretation, 'wrong report in live');
-      check(activeInterpretation(activeHealth('engine-demo', l2, d)) === d.interpretation, 'wrong report in demo');
-      return 'each mode exposes only its own report';
+      check(activeInterpretation(activeHealth('device', d, l)) === d.interpretation, 'wrong report for the watch');
+      check(activeInterpretation(activeHealth('phone', d, l)) === l.interpretation, 'wrong report for the phone');
+      // An empty slot stays empty rather than borrowing the other source's result.
+      check(activeInterpretation(activeHealth('device', null, l)) === null, 'phone report shown as the watch');
+      check(activeAnalysis(activeHealth('phone', d, null)) === null, 'watch report shown as the phone');
+      return 'each source exposes only its own report';
     },
   },
   {
-    name: 'S13. Sample preview never exposes a live or demo report',
+    name: 'S13. A result tagged with the wrong source is never rendered',
     fn: async () => {
       const { deps } = fakeDeps({ readings: LIVE_FINDINGS() });
       const l = await runLivePipeline(deps);
-      const a = activeHealth('sample-preview', l, runEngineDemo());
-      check(a.mode === 'sample-preview' && activeInterpretation(a) === null && activeAnalysis(a) === null, 'report in sample preview');
-      check(!('live' in a) && !('demo' in a), 'result attached to sample preview');
-      return 'sample-preview has no report';
+      // The tag on the result decides, not the slot it was put in.
+      const a = activeHealth('device', l, null);
+      check(a.live === null && activeInterpretation(a) === null, 'a phone result was shown as the watch');
+      const b = activeHealth('phone', null, deviceResult());
+      check(b.live === null && activeAnalysis(b) === null, 'a watch result was shown as the phone');
+      return 'mis-tagged results are dropped';
     },
   },
   {
@@ -291,19 +333,19 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
       check(!permissionsChanged(prev.permissions, ALL), 'false change');
       const cleared = invalidateLive(prev, revoked);
       check(cleared.phase === 'loading' && cleared.read === null && cleared.analysis === null && cleared.interpretation === null, 'stale data kept');
-      check(activeInterpretation(activeHealth('live', cleared, null)) === null, 'stale interpretation visible');
+      check(activeInterpretation(activeHealth('phone', null, cleared)) === null, 'stale interpretation visible');
       return 'cleared to loading with no data';
     },
   },
   {
     name: 'C15. Coach answers all five categories from interpretation fields',
     fn: () => {
-      const r = runEngineDemo().interpretation;
+      const r = deviceReport();
       const cats = COACH_SUGGESTIONS.map(classifyQuestion);
       check(cats.join() === 'changed,baseline,repeated,meaning,limitations', `categories ${cats}`);
       const co = r.items.find((i) => i.kind === 'co_occurrence' && i.status === 'ok');
       check(!!co, 'no co-occurrence item');
-      const ans = COACH_SUGGESTIONS.map((q) => answerQuestion(q, coachCtx('engine-demo', r)));
+      const ans = COACH_SUGGESTIONS.map((q) => answerQuestion(q, coachCtx('device', r)));
       check(ans[0].text.includes(co.whatChanged ?? '#'), 'changed not from whatChanged');
       check(ans[1].text.includes(co.comparison ?? '#'), 'baseline not from comparison');
       check(ans[2].text.includes(co.persistenceText ?? '#'), 'repeated not from persistenceText');
@@ -317,12 +359,12 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     name: 'C16. Coach with no findings and with insufficient history',
     fn: async () => {
       const stable = await runLivePipeline(fakeDeps({ readings: live([...RHR_BASELINE, 55, 56, 54]) }).deps);
-      const a = answerQuestion('What changed in my health measurements?', coachCtx('live', stable.interpretation));
+      const a = answerQuestion('What changed in my health measurements?', coachCtx('phone', stable.interpretation));
       check(/No statistical findings were generated/.test(a.text) && /does not mean that the measurements are normal or healthy/.test(a.text), a.text);
-      const rep = answerQuestion('Has this pattern happened repeatedly?', coachCtx('live', stable.interpretation));
+      const rep = answerQuestion('Has this pattern happened repeatedly?', coachCtx('phone', stable.interpretation));
       check(/no repeated pattern to report/.test(rep.text), rep.text);
       const thin = await runLivePipeline(fakeDeps({ readings: live([...Array(11).fill(null), ...RHR_BASELINE.slice(0, 10), 55, 56, 80]) }).deps);
-      const b = answerQuestion('How does this compare with my personal baseline?', coachCtx('live', thin.interpretation));
+      const b = answerQuestion('How does this compare with my personal baseline?', coachCtx('phone', thin.interpretation));
       check(/does not yet have enough eligible historical observations/.test(b.text) && /10 of the 14 required days/.test(b.text), b.text);
       return 'no-findings and insufficient-baseline answers';
     },
@@ -330,12 +372,12 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
   {
     name: 'C17. Coach respects withheld interpretations',
     fn: () => {
-      const r = runEngineDemo().interpretation;
+      const r = deviceReport();
       const tampered: InterpretationReport = {
         ...r,
         items: r.items.map((i) => (i.kind === 'co_occurrence' ? { ...i, status: 'withheld', whatChanged: 'SECRET-WITHHELD-TEXT' } : i)),
       };
-      const a = answerQuestion('What changed?', coachCtx('engine-demo', tampered));
+      const a = answerQuestion('What changed?', coachCtx('device', tampered));
       check(!a.text.includes('SECRET-WITHHELD-TEXT'), 'withheld text used');
       check(/withheld by the wording safety check/.test(a.text), 'withheld not mentioned');
       check(!a.basedOn.some((id) => tampered.items.find((i) => i.id === id)?.status === 'withheld'), 'answer based on withheld item');
@@ -343,17 +385,17 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     },
   },
   {
-    name: 'C18. No ASK_REPLIES fallback in live or engine-demo modes',
+    name: 'C18. The Coach never falls back to a canned reply, in either source',
     fn: async () => {
       const samples = [...Object.values(ASK_REPLIES), ASK_FALLBACK];
-      const demo = runEngineDemo().interpretation;
+      const demo = deviceReport();
       const noAccess = await runLivePipeline(fakeDeps({ permissions: perms([]) }).deps);
       const questions = [...Object.keys(ASK_REPLIES), ...COACH_SUGGESTIONS, 'hello'];
       const contexts: CoachContext[] = [
-        coachCtx('engine-demo', demo),
-        coachCtx('live', null, noAccess.phase),
-        coachCtx('live', null, 'error'),
-        coachCtx('live', null, 'loading'),
+        coachCtx('device', demo),
+        coachCtx('phone', null, noAccess.phase),
+        coachCtx('phone', null, 'error'),
+        coachCtx('phone', null, 'loading'),
       ];
       for (const ctx of contexts) {
         for (const q of questions) {
@@ -370,7 +412,7 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
     name: 'C19. Coach output contains no unsupported conclusions',
     fn: async () => {
       const reports = [
-        runEngineDemo().interpretation,
+        deviceReport(),
         (await runLivePipeline(fakeDeps({ readings: LIVE_FINDINGS() }).deps)).interpretation,
         (await runLivePipeline(fakeDeps({ readings: live([...RHR_BASELINE, 55, 56, 54]) }).deps)).interpretation,
         (await runLivePipeline(fakeDeps({ readings: series('restingHeartRate', [...RHR_BASELINE, 55, 56, 63], { origin: LIVE_ORIGIN, provenance: 'unknown' }) }).deps)).interpretation,
@@ -378,7 +420,7 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
       let n = 0;
       for (const r of reports) {
         for (const q of [...COACH_SUGGESTIONS, 'why?', 'is it accurate?']) {
-          const t = answerQuestion(q, coachCtx('live', r)).text;
+          const t = answerQuestion(q, coachCtx('phone', r)).text;
           check(checkText(t).length === 0, `unsafe: ${JSON.stringify(checkText(t)[0])}`);
           check(!/This answer did not pass/.test(t), 'answer withheld unexpectedly');
           n++;
@@ -408,7 +450,7 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
   {
     name: 'E22. Interpretation-to-evidence navigation keeps the references',
     fn: () => {
-      const items = runEngineDemo().interpretation.items.filter((i) => i.referenceIds.length);
+      const items = runFixtureAnalysis().interpretation.items.filter((i) => i.referenceIds.length);
       check(items.length > 0, 'no referenced items');
       for (const i of items) {
         const href = evidenceHref(i.referenceIds);
@@ -449,7 +491,10 @@ const TESTS: { name: string; fn: () => Promise<string> | string }[] = [
         check(checkText(`${m.title}. ${m.body}`).length === 0, `${r.phase}: unsafe status text`);
         check(!/\b(healthy|all (readings|measurements) (are )?(normal|fine))\b/i.test(m.body), `${r.phase}: normality claim`);
       }
-      check(SAMPLE_PREVIEW_LABEL.includes('NOT CONNECTED'), 'sample label');
+      // Neither source label may imply a verdict about the person's health.
+      for (const mode of ['device', 'phone'] as const) {
+        check(checkText(experienceLabel(mode)).length === 0, `${mode}: unsafe source label`);
+      }
       return results.map((r) => r.phase).join(', ');
     },
   },
