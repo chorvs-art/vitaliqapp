@@ -3,7 +3,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
-import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
+import { Disclosure } from '@/components/ui/disclosure';
+import { Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
 import { SAFETY } from '@/data/sample';
 import { referencesFor, resolveReferenceIds } from '@/health/evidence';
@@ -26,7 +27,7 @@ export default function EvidenceScreen() {
       header={
         <SubScreenHeader
           title="What this is based on"
-          subtitle="VitaliQ reads your own history first. Where it leans on published research, here it is."
+          subtitle="The published research behind your findings."
           fallback="/insights"
         />
       }>
@@ -43,7 +44,7 @@ export default function EvidenceScreen() {
           The boundary
         </AppText>
         <AppText variant="body" color={colors.ink} style={{ lineHeight: 24 }}>
-          {SAFETY.long}
+          {SAFETY.short}
         </AppText>
         <AppText variant="bodyStrong" color={colors.accentText} style={{ lineHeight: 22 }}>
           {SAFETY.urgent}
@@ -51,12 +52,11 @@ export default function EvidenceScreen() {
       </View>
 
       <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-        <SectionLabel>{requested.length ? 'Research behind this explanation' : 'Curated research library'}</SectionLabel>
+        <SectionLabel>{requested.length ? 'Research behind this finding' : 'Research library'}</SectionLabel>
         <AppText variant="caption" color={colors.muted} style={{ marginTop: space.sm, lineHeight: 19 }}>
-          Published research about how these measurements behave in general. It does not explain why one
-          person&apos;s readings changed, and it is separate from VITALIQ&apos;s own statistical rules.
+          How these measurements behave in general. Not why yours changed.
         </AppText>
-        <View style={{ marginTop: space.lg, gap: space.xl }}>
+        <View style={{ marginTop: space.lg, gap: space.md }}>
           {curated.map((r) => (
             <CuratedReferenceCard key={r.id} reference={r} />
           ))}
@@ -73,22 +73,16 @@ function ReadingNotes() {
   const c = INTELLIGENCE_CONFIG;
   return (
     <View style={{ paddingHorizontal: PAGE_X, marginTop: space.section }}>
-      <SectionLabel>How VITALIQ reads your readings</SectionLabel>
+      <SectionLabel>How VitaliQ reads your readings</SectionLabel>
       <View style={{ marginTop: space.md, gap: space.lg }}>
-        <Point title="Compared with you, not with everyone">
-          {`Each reading is compared with your usual, learned from your own last ${c.baselineDays} days. This starts once at least ${c.minBaselineDays} of those days have a reading. We do not use ranges meant for everyone.`}
+        <Point title="Compared with you">
+          {`Your usual comes from your last ${c.baselineDays} days, once ${c.minBaselineDays} have readings.`}
         </Point>
         <Point title="One day is not a pattern">
-          {`A day is flagged when it is far from your usual. It counts as happening again only when it goes the same way on at least ${c.persistenceMinDays} of the last ${c.evaluationDays} days. These rules are for this prototype. They are not medical limits.`}
+          {`It counts as repeating on ${c.persistenceMinDays} of the last ${c.evaluationDays} days. Not a medical limit.`}
         </Point>
-        <Point title="Readings differ in quality">
-          Accuracy differs between devices and between readings, and many consumer devices have little published
-          testing. Each explanation lists the limits that apply.
-        </Point>
-        <Point title="Same days are not a cause">
-          When several readings change on the same days, VITALIQ reports the timing only. It cannot tell that
-          one change caused another.
-        </Point>
+        <Point title="Devices differ">Accuracy varies by device. Each finding lists its limits.</Point>
+        <Point title="Same days, not a cause">Changes on the same days are timing only.</Point>
       </View>
     </View>
   );
@@ -98,34 +92,38 @@ function CuratedReferenceCard({ reference: r }: { reference: EvidenceReference }
   const colors = useColors();
   const open = () => WebBrowser.openBrowserAsync(r.url).catch(() => {});
   return (
-    <View style={{ borderRadius: radius.tile, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card, padding: space.xl, gap: space.sm }}>
+    <View style={{ borderRadius: radius.tile, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.card, padding: space.lg, gap: space.xs }}>
       <AppText variant="label" caps color={colors.muted}>
         {r.id} · {citation(r.id)}
       </AppText>
-      <AppText variant="heading" style={{ lineHeight: 24 }}>
+      <AppText variant="bodyStrong" style={{ lineHeight: 22 }}>
         {r.title}
       </AppText>
       <AppText variant="caption" color={colors.muted}>
         {r.publisher}
       </AppText>
-      <View style={{ marginVertical: space.sm }}>
-        <Divider />
-      </View>
-      <AppText variant="body" color={colors.ink} style={{ lineHeight: 23 }}>
-        {r.summary}
-      </AppText>
-      <AppText variant="captionStrong" style={{ marginTop: space.xs }}>
-        Supports
-      </AppText>
-      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-        {r.supports.join(' ')}
-      </AppText>
-      <AppText variant="captionStrong" style={{ marginTop: space.xs }}>
-        Does not establish
-      </AppText>
-      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
-        {r.doesNotEstablish.join(' ')}
-      </AppText>
+      <Disclosure label="Details" accessibilityLabel={{ closed: 'Show details', open: 'Hide details' }}>
+        <AppText variant="caption" style={{ lineHeight: 19, marginTop: space.xs }}>
+          {r.summary}
+        </AppText>
+        <AppText variant="captionStrong" style={{ marginTop: space.sm }}>
+          Supports
+        </AppText>
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+          {r.supports.join(' ')}
+        </AppText>
+        <AppText variant="captionStrong" style={{ marginTop: space.sm }}>
+          Does not show
+        </AppText>
+        <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+          {r.doesNotEstablish.join(' ')}
+        </AppText>
+        {r.doi ? (
+          <AppText variant="caption" color={colors.muted} style={{ fontSize: 12, marginTop: space.sm }}>
+            doi {r.doi}
+          </AppText>
+        ) : null}
+      </Disclosure>
       <Pressable
         role="link"
         aria-label={`Open ${citation(r.id)}`}
@@ -135,11 +133,6 @@ function CuratedReferenceCard({ reference: r }: { reference: EvidenceReference }
           Read the source
         </AppText>
       </Pressable>
-      {r.doi ? (
-        <AppText variant="caption" color={colors.muted} style={{ fontSize: 12 }}>
-          doi {r.doi}
-        </AppText>
-      ) : null}
     </View>
   );
 }
@@ -151,7 +144,7 @@ function Point({ title, children }: { title: string; children: string }) {
       <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
         {title}
       </AppText>
-      <AppText variant="body" color={colors.muted} style={{ lineHeight: 22 }}>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
         {children}
       </AppText>
     </View>

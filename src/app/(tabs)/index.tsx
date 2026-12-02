@@ -7,7 +7,7 @@ import { useAiEnabled, useAiSections } from '@/ai/use-ai';
 import { AiSuggestions } from '@/components/ai-section';
 import { SourceSheet } from '@/components/source-sheet';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
-import { mascotAction, mascotPose, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
+import { heroMascot, orbitFromAnalysis, statusCounts, summaryPicks, type OrbitItem } from '@/components/overview-model';
 import { SafetyNote } from '@/components/safety-note';
 import { StatusOrbit } from '@/components/status-orbit';
 import { AppText } from '@/components/ui/app-text';
@@ -22,8 +22,6 @@ import type { HealthMetricKey } from '@/health/health-data.types';
 import { activeAnalysis, activeInterpretation, type ActiveHealth } from '@/health/pipeline';
 import { useAppState } from '@/state/app-state';
 import { useAuth } from '@/state/auth';
-import { faceMascot } from '@/watch/face-mascot';
-import { faceModel } from '@/watch/face-model';
 import { useHealthData } from '@/state/health-data';
 import { useProfile } from '@/state/profile';
 import { useColors, useTheme } from '@/state/theme';
@@ -144,20 +142,6 @@ function LiveOverview({ active }: { active: ActiveHealth }) {
       ) : null}
     </>
   );
-}
-
-/**
- * The hero's character. With the band as the source it is the band's own Today-face mascot
- * (faceMascot), so Health and the watch show the same pose, nod and settle at the same moments.
- * Health Connect has no watch face to match, so it keeps following the data state only.
- */
-function heroMascot(active: ActiveHealth): { pose: MascotPose; action: MascotAction | null; replayKey?: string } {
-  const phase = active.live?.phase ?? 'loading';
-  if (active.mode === 'device') {
-    const m = faceMascot('today', faceModel(active.live), phase);
-    return { pose: m.pose, action: m.action, replayKey: m.key };
-  }
-  return { pose: mascotPose(phase), action: mascotAction(phase) };
 }
 
 /** The mascot inside the status orbit, and the counts that summarise it. */

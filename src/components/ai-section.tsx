@@ -1,9 +1,11 @@
-import { ActivityIndicator, View } from 'react-native';
+import { Sparkles } from 'lucide-react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 
 import type { AiSections } from '@/ai/use-ai';
 import { AppText } from '@/components/ui/app-text';
-import { Divider, SectionLabel, SectionTitle } from '@/components/ui/screen';
-import { PAGE_X, space } from '@/constants/theme';
+import { IconBadge, METRIC_VISUAL } from '@/components/ui/icon-badge';
+import { SectionLabel, SectionTitle } from '@/components/ui/screen';
+import { PAGE_X, radius, space } from '@/constants/theme';
 import { useColors } from '@/state/theme';
 
 /**
@@ -45,8 +47,9 @@ export function AiSummary({ sections }: { sections: AiSections }) {
 }
 
 /**
- * Home: up to three short options, above the findings. Shows nothing while loading or when
- * the model has nothing usable, so the screen never holds a gap or an error for an extra.
+ * Home and Insights: up to three short options, as a row of swipeable cards rather than a
+ * checklist. Each card wears the icon of the first measurement it relates to, or a sparkle.
+ * Shows nothing while loading or when the model has nothing usable.
  */
 export function AiSuggestions({ sections }: { sections: AiSections }) {
   const colors = useColors();
@@ -54,23 +57,34 @@ export function AiSuggestions({ sections }: { sections: AiSections }) {
   return (
     <View style={{ marginTop: space.xxl }}>
       <SectionTitle title="Options to try" />
-      <View style={{ paddingHorizontal: PAGE_X, marginTop: space.xs }}>
-        {sections.suggestions.map((item, k) => (
-          <View key={`${item.title}-${k}`}>
-            {k > 0 ? <Divider /> : null}
-            <View style={{ paddingVertical: space.md, gap: 2 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: PAGE_X, gap: space.md, paddingTop: space.xs }}>
+        {sections.suggestions.map((item, k) => {
+          const metric = item.metrics.find((m): m is keyof typeof METRIC_VISUAL => m in METRIC_VISUAL);
+          return (
+            <View
+              key={`${item.title}-${k}`}
+              accessible
+              accessibilityLabel={`${item.title}. ${item.body}`}
+              style={{ width: 220, padding: space.lg, gap: space.sm, borderRadius: radius.tile, backgroundColor: colors.accentSoft }}>
+              {metric ? (
+                <IconBadge metric={metric} size={36} />
+              ) : (
+                <IconBadge Icon={Sparkles} color={colors.accent} size={36} />
+              )}
               <AppText variant="bodyStrong">{item.title}</AppText>
               <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
                 {item.body}
               </AppText>
             </View>
-          </View>
-        ))}
-        <Divider />
-        <AppText variant="stamp" color={colors.muted} style={{ marginTop: space.sm }}>
-          Written by Gemini from demo data. Not medical advice.
-        </AppText>
-      </View>
+          );
+        })}
+      </ScrollView>
+      <AppText variant="stamp" color={colors.muted} style={{ marginTop: space.sm, paddingHorizontal: PAGE_X }}>
+        Written by Gemini from demo data. Not medical advice.
+      </AppText>
     </View>
   );
 }

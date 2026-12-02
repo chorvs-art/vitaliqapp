@@ -20,7 +20,6 @@ import { useHealthData } from '@/state/health-data';
 import { useColors } from '@/state/theme';
 
 const BADGE = 32;
-const TIME_W = 48;
 
 /** What the Log shows: one day's timeline, or the average over a span of days. */
 type View_ =
@@ -198,7 +197,7 @@ function Empty({ text }: { text: string }) {
   );
 }
 
-/** One reading on the day's rail: time, the metric badge on the rail, then title, value and status. */
+/** One reading on the day's rail: the metric badge on the rail, then title, value and status. */
 function Row({ entry, last }: { entry: LogEntry; last: boolean }) {
   const colors = useColors();
   const statusWord = entry.status ? STATUS_WORD[entry.status] : null;
@@ -209,10 +208,6 @@ function Row({ entry, last }: { entry: LogEntry; last: boolean }) {
       accessible
       accessibilityLabel={[entry.time, entry.title, entry.detail, entry.change ?? statusWord].filter(Boolean).join('. ')}
       style={{ flexDirection: 'row', gap: space.md, minHeight: 76 }}>
-      <AppText variant="stamp" color={colors.muted} style={{ width: TIME_W, paddingTop: 8 }}>
-        {entry.time}
-      </AppText>
-
       <View style={{ width: BADGE, alignItems: 'center' }}>
         {!last ? <View style={{ position: 'absolute', top: BADGE, bottom: 0, width: 1, backgroundColor: colors.hairline }} /> : null}
         <IconBadge metric={entry.metric} size={BADGE} />

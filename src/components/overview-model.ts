@@ -9,7 +9,9 @@ import type { MetricKey, Scenario } from '@/data/sample';
 import type { MetricRowModel } from '@/health/dashboard';
 import type { HealthMetricKey } from '@/health/health-data.types';
 import type { IntelligenceReport, StreamAnalysis } from '@/health/intelligence/types';
-import type { LivePhase } from '@/health/pipeline';
+import type { ActiveHealth, LivePhase } from '@/health/pipeline';
+import { faceMascot } from '@/watch/face-mascot';
+import { faceModel } from '@/watch/face-model';
 import type { SelfTestResult } from '@/health/intelligence/self-test';
 
 export type OrbitItem = {
@@ -105,6 +107,20 @@ export function mascotPose(phase: LivePhase | null): MascotPose {
 /** The one-shot action that goes with a phase: errors Slump. Everything else has none. */
 export function mascotAction(phase: LivePhase | null): MascotAction | null {
   return phase === 'error' || phase === 'unavailable' || phase === 'unsupported' ? 'slump' : null;
+}
+
+/**
+ * The mascot for the active source. With the band as the source it is the band's own Today-face
+ * mascot (faceMascot), so Health, Insights and the watch show the same pose. Health Connect has
+ * no watch face to match, so it keeps following the data state only.
+ */
+export function heroMascot(active: ActiveHealth): { pose: MascotPose; action: MascotAction | null; replayKey?: string } {
+  const phase = active.live?.phase ?? 'loading';
+  if (active.mode === 'device') {
+    const m = faceMascot('today', faceModel(active.live), phase);
+    return { pose: m.pose, action: m.action, replayKey: m.key };
+  }
+  return { pose: mascotPose(phase), action: mascotAction(phase) };
 }
 
 export function runOverviewSelfTests(): SelfTestResult[] {
