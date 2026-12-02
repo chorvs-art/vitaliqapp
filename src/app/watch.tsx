@@ -12,8 +12,10 @@ import {
   SleepFace,
   TodayFace,
 } from '@/components/watch-faces';
+import { mascotAction, mascotPose } from '@/components/overview-model';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { Mascot } from '@/components/ui/mascot';
 import { Card } from '@/components/ui/screen';
 import { fonts, HAIRLINE, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
 import { useColors, useTheme } from '@/state/theme';
@@ -76,6 +78,15 @@ export default function WatchScreen() {
           </AppText>
           <DeviceLine />
         </View>
+        {watch.paired ? (
+          <Mascot
+            size={40}
+            pose={mascotPose(watch.live?.phase ?? 'loading')}
+            action={mascotAction(watch.live?.phase ?? 'loading')}
+            replayKey={watch.live?.phase}
+            breathe={false}
+          />
+        ) : null}
       </View>
 
       {watch.paired ? (
@@ -202,11 +213,12 @@ function PairPanel() {
   }
 
   return (
-    <Card style={{ margin: PAGE_X, padding: space.xl, gap: space.md }}>
-      <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold }}>
+    <Card style={{ margin: PAGE_X, padding: space.xl, gap: space.md, alignItems: 'center' }}>
+      <Mascot size={88} pose="patient" breathe={false} />
+      <AppText variant="bodyStrong" style={{ fontFamily: fonts.semibold, alignSelf: 'stretch' }}>
         Pair your band
       </AppText>
-      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19 }}>
+      <AppText variant="caption" color={colors.muted} style={{ lineHeight: 19, alignSelf: 'stretch' }}>
         Open the band and enter the six-digit code on its screen. Once paired, it sends its readings to this
         phone, where they are analysed. Nothing is uploaded.
       </AppText>
@@ -221,6 +233,7 @@ function PairPanel() {
         aria-label="Pairing code from the band"
         maxLength={6}
         style={{
+          alignSelf: 'stretch',
           marginTop: space.sm,
           minHeight: TOUCH,
           paddingHorizontal: space.md,
@@ -237,7 +250,7 @@ function PairPanel() {
       />
 
       {error ? (
-        <AppText variant="caption" color={colors.warn} accessibilityRole="alert" style={{ lineHeight: 19 }}>
+        <AppText variant="caption" color={colors.warn} accessibilityRole="alert" style={{ lineHeight: 19, alignSelf: 'stretch' }}>
           {error}
         </AppText>
       ) : null}
@@ -246,9 +259,10 @@ function PairPanel() {
         label={watch.busy ? 'Pairing…' : 'Pair'}
         onPress={() => void submit()}
         disabled={code.length !== 6 || watch.busy}
+        style={{ alignSelf: 'stretch' }}
       />
 
-      <AppText variant="stamp" color={colors.muted} style={{ lineHeight: 18 }}>
+      <AppText variant="stamp" color={colors.muted} style={{ lineHeight: 18, alignSelf: 'stretch' }}>
         {watch.found ? `${watch.found.name} found nearby.` : 'No band has answered yet. Check it is switched on.'}
       </AppText>
     </Card>
