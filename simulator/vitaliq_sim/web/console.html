@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation rig - VITALIQ</title>
+<link rel="stylesheet" href="/rig.css">
+<style>
+  /* Layout only. Every colour, font and dimension token is in rig.css. */
+  body {
+    min-block-size: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-5);
+    padding: var(--gap-3) var(--gap-5);
+    border-block-end: var(--hair) solid var(--edge);
+    background: var(--panel);
+  }
+
+  header h1 {
+    font-size: var(--size-head);
+    margin-inline-end: auto;
+  }
+
+  .stat {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-2);
+  }
+
+  .stat b {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  /* The desk: three columns of deliberately different weight and content.
+     Scenario transport on the left, the seven channels in the middle, the
+     device and its traffic on the right. */
+  main {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr) 21rem;
+    gap: var(--gap-4);
+    padding: var(--gap-4) var(--gap-5) var(--gap-6);
+    align-items: start;
+  }
+
+  @media (width < 1100px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* --- scenario transport --- */
+
+  .takes {
+    display: flex;
+    flex-direction: column;
+    padding: var(--gap-2);
+    gap: var(--gap-1);
+  }
+
+  .take {
+    display: block;
+    inline-size: 100%;
+    min-height: 44px;
+    padding: var(--gap-2) var(--gap-3);
+    border: var(--hair) solid transparent;
+    border-radius: var(--r-control);
+    background: none;
+    text-align: start;
+    transition: background 160ms ease-out;
+  }
+
+  .take:hover { background: var(--panel-raised); }
+
+  .take[aria-pressed="true"] {
+    background: var(--panel-raised);
+    border-color: var(--signal);
+  }
+
+  .take[aria-pressed="true"] .take-name { color: var(--signal); }
+
+  .take-name { font-weight: 600; }
+
+  .take-touches {
+    display: block;
+    color: var(--text-faint);
+    font-size: var(--size-fine);
+  }
+
+  .expect {
+    padding: var(--gap-3) var(--gap-4);
+    border-block-start: var(--hair) solid var(--edge);
+    color: var(--text-dim);
+    font-size: var(--size-label);
+    line-height: 1.6;
+  }
+
+  .push-row {
+    display: grid;
+    gap: var(--gap-2);
+    padding: var(--gap-3) var(--gap-4) var(--gap-4);
+  }
+
+  /* --- channel strips --- */
+
+  .channels {
+    display: grid;
+    gap: var(--hair);
+    background: var(--edge);
+    border-radius: var(--r-panel);
+    overflow: hidden;
+    border: var(--hair) solid var(--edge);
+  }
+
+  .channel {
+    display: grid;
+    grid-template-columns: 11rem minmax(8rem, 1fr) 9rem;
+    align-items: center;
+    gap: var(--gap-4);
+    padding: var(--gap-3) var(--gap-4);
+    background: var(--panel);
+  }
+
+  @media (width < 720px) {
+    .channel { grid-template-columns: minmax(0, 1fr); gap: var(--gap-2); }
+  }
+
+  .channel-name { font-weight: 600; }
+
+  .channel-value {
+    display: flex;
+    align-items: baseline;
+    gap: var(--gap-2);
+  }
+
+  .channel-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: end;
+  }
+
+  @media (width < 720px) {
+    .channel-meta { text-align: start; }
+  }
+
+  .eval {
+    display: inline-flex;
+    gap: var(--gap-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eval span {
+    padding: 0 var(--gap-1);
+    border-radius: 3px;
+    background: var(--panel-raised);
+    color: var(--text-dim);
+    font-size: var(--size-fine);
+  }
+
+  .eval span[data-flagged="true"] {
+    background: var(--signal-quiet);
+    color: var(--signal);
+  }
+
+  /* --- device rack --- */
+
+  .rack {
+    display: grid;
+    gap: var(--gap-4);
+    padding: var(--gap-4);
+  }
+
+  .rack-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-3);
+  }
+
+  .phones {
+    display: grid;
+    gap: var(--gap-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .phone {
+    padding: var(--gap-2) var(--gap-3);
+    border: var(--hair) solid var(--edge);
+    border-radius: var(--r-control);
+    background: var(--panel-raised);
+  }
+
+  /* --- link log --- */
+
+  .log {
+    margin: 0;
+    padding: var(--gap-2);
+    max-block-size: 24rem;
+    overflow-y: auto;
+    list-style: none;
+    /* The log is the tallest thing on the page and scrolls off-screen; let the
+       browser skip rendering the part nobody can see. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 24rem;
+  }
+
+  .log li {
+    display: grid;
+    grid-template-columns: 4.5rem 4.5rem minmax(0, 1fr);
+    gap: var(--gap-2);
+    padding: var(--gap-1) var(--gap-2);
+    font-size: var(--size-fine);
+    color: var(--text-dim);
+  }
+
+  .log time { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+  .log .src { font-weight: 600; }
+  .log li[data-source="console"] .src { color: var(--signal); }
+  .log li[data-source="watch"] .src { color: var(--settled); }
+  .log li[data-source="phone"] .src { color: var(--held); }
+
+  .empty {
+    padding: var(--gap-4);
+    color: var(--text-faint);
+    font-size: var(--size-label);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Simulation rig</h1>
+
+  <div class="stat">
+    <span class="label">Pairing code</span>
+    <b class="readout" style="font-size: var(--size-head)" id="code">------</b>
+  </div>
+
+  <div class="stat">
+    <span class="lamp" id="link-lamp" data-on="false" aria-hidden="true"></span>
+    <span class="label" id="link-state">No phone paired</span>
+  </div>
+
+  <div class="stat">
+    <span class="label">Reach this rig at</span>
+    <b id="addresses" class="fine">checking</b>
+  </div>
+
+  <a class="btn" href="/watch" target="_blank" rel="noopener">Open watch screen</a>
+</header>
+
+<main>
+
+  <!-- Left: which take is playing. -->
+  <section class="panel" aria-labelledby="takes-head">
+    <div class="panel-head">
+      <h2 id="takes-head">Take</h2>
+      <span class="panel-note">6 defined</span>
+    </div>
+    <div class="takes" id="takes" role="group" aria-labelledby="takes-head"></div>
+    <p class="expect" id="expect"></p>
+    <div class="push-row">
+      <button class="btn btn-signal" id="push">Push to watch</button>
+      <button class="btn" id="release">Release held values</button>
+    </div>
+  </section>
+
+  <!-- Middle: the seven channels, each with its own baseline. -->
+  <section aria-labelledby="channels-head">
+    <div class="panel" style="margin-block-end: var(--gap-4)">
+      <div class="panel-head">
+        <h2 id="channels-head">Channels</h2>
+        <span class="panel-note">value today against this person's own 21-day median</span>
+      </div>
+      <div class="channels" id="channels"></div>
+    </div>
+  </section>
+
+  <!-- Right: the device, then everything that crossed the link. -->
+  <section aria-labelledby="rack-head">
+    <div class="panel" style="margin-block-end: var(--gap-4)">
+      <div class="panel-head">
+        <h2 id="rack-head">Watch</h2>
+        <span class="panel-note" id="firmware"></span>
+      </div>
+      <div class="rack">
+        <div class="rack-row">
+          <span class="label">On the wrist</span>
+          <button class="btn" id="worn" aria-pressed="true">Worn</button>
+        </div>
+        <div class="rack-row">
+          <span class="label">On the charger</span>
+          <button class="btn" id="charging" aria-pressed="false">No</button>
+        </div>
+        <div>
+          <label class="label" for="battery">Battery <b id="battery-value">--</b>%</label>
+          <input type="range" id="battery" min="0" max="100" step="1" value="78">
+        </div>
+        <div class="rack-row">
+          <span class="label">Holds revision</span>
+          <b class="readout" style="font-size: var(--size-head)" id="revision">--</b>
+        </div>
+        <ul class="phones" id="phones"></ul>
+        <button class="btn" id="unpair">Issue new pairing code</button>
+        <button class="btn" id="reset">Reset rig to the ordinary week</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Link traffic</h2>
+        <span class="panel-note">newest first</span>
+      </div>
+      <ul class="log" id="log"></ul>
+    </div>
+  </section>
+
+</main>
+
+<script type="module">
+/* The rig panel. Plain DOM on purpose: it has to start instantly from a cold
+   laptop with no build step and no network. Every value that comes from the
+   server is written with textContent, never innerHTML. */
+
+const POLL_MS = 1000;
+
+const el = {
+  code: document.getElementById('code'),
+  linkLamp: document.getElementById('link-lamp'),
+  linkState: document.getElementById('link-state'),
+  addresses: document.getElementById('addresses'),
+  takes: document.getElementById('takes'),
+  expect: document.getElementById('expect'),
+  push: document.getElementById('push'),
+  release: document.getElementById('release'),
+  unpair: document.getElementById('unpair'),
+  reset: document.getElementById('reset'),
+  channels: document.getElementById('channels'),
+  firmware: document.getElementById('firmware'),
+  worn: document.getElementById('worn'),
+  charging: document.getElementById('charging'),
+  battery: document.getElementById('battery'),
+  batteryValue: document.getElementById('battery-value'),
+  revision: document.getElementById('revision'),
+  phones: document.getElementById('phones'),
+  log: document.getElementById('log'),
+};
+
+/** Metric names as the operator says them out loud, not as the API spells them. */
+const NAMES = {
+  restingHeartRate: 'Resting heart rate',
+  hrvRmssd: 'HRV',
+  respiratoryRate: 'Respiratory rate',
+  skinTemperature: 'Skin temperature',
+  sleepSession: 'Sleep',
+  steps: 'Steps',
+};
+
+/** Shorter units for the panel; the long form is in the API payload. */
+const UNITS = {
+  restingHeartRate: 'bpm',
+  hrvRmssd: 'ms',
+  respiratoryRate: 'br/min',
+  skinTemperature: 'degC from normal',
+  sleepSession: 'min',
+  steps: 'steps',
+};
+
+let scenarios = [];
+/** Sliders the operator is dragging right now, which a poll must not overwrite. */
+const dragging = new Set();
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined
+    ? {}
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+  return res.json();
+}
+
+/* ---------------------------------------------------------------- scenarios */
+
+function drawTakes(activeId) {
+  el.takes.replaceChildren(...scenarios.map((s) => {
+    const button = document.createElement('button');
+    button.className = 'take';
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(s.id === activeId));
+    button.dataset.id = s.id;
+
+    const name = document.createElement('span');
+    name.className = 'take-name';
+    name.textContent = s.label;
+
+    const touches = document.createElement('span');
+    touches.className = 'take-touches';
+    touches.textContent = s.touches.length
+      ? `moves ${s.touches.map((m) => NAMES[m] ?? m).join(', ').toLowerCase()}`
+      : 'nothing moves';
+
+    button.append(name, touches);
+    button.addEventListener('click', () => api('/console/v1/scenario', { id: s.id }).then(render));
+    return button;
+  }));
+
+  const active = scenarios.find((s) => s.id === activeId);
+  el.expect.textContent = active ? `The app should report: ${active.expect}` : '';
+}
+
+/* ----------------------------------------------------------------- channels */
+
+function channelRow(channel) {
+  const row = document.createElement('div');
+  row.className = 'channel';
+  row.dataset.metric = channel.metric;
+
+  // Name and its baseline.
+  const left = document.createElement('div');
+  const name = document.createElement('div');
+  name.className = 'channel-name';
+  name.textContent = NAMES[channel.metric] ?? channel.metric;
+  const median = document.createElement('div');
+  median.className = 'fine';
+  median.textContent = `median ${format(channel, channel.median)}`;
+  left.append(name, median);
+
+  // The live value and the slider that sets it.
+  const middle = document.createElement('div');
+  const value = document.createElement('div');
+  value.className = 'channel-value';
+  const readout = document.createElement('span');
+  readout.className = 'readout';
+  readout.textContent = format(channel, channel.value);
+  const unit = document.createElement('span');
+  unit.className = 'unit';
+  unit.textContent = UNITS[channel.metric] ?? channel.unit;
+  value.append(readout, unit);
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = String(channel.min);
+  slider.max = String(channel.max);
+  slider.step = String(channel.precision === 0 ? 1 : 10 ** -channel.precision);
+  slider.value = String(channel.value);
+  slider.dataset.held = String(channel.held);
+  slider.setAttribute('aria-label', `${NAMES[channel.metric] ?? channel.metric}, ${UNITS[channel.metric]}`);
+  syncSlider(slider);
+
+  slider.addEventListener('pointerdown', () => dragging.add(channel.metric));
+  slider.addEventListener('input', () => {
+    dragging.add(channel.metric);
+    syncSlider(slider);
+    readout.textContent = format(channel, Number(slider.value));
+    queueMetric(channel.metric, Number(slider.value));
+  });
+  // Releasing the control is what hands the value back to the next poll.
+  for (const event of ['pointerup', 'pointercancel', 'blur', 'change']) {
+    slider.addEventListener(event, () => dragging.delete(channel.metric));
+  }
+
+  middle.append(value, slider);
+
+  // State, evaluation window, and the way to release a held value.
+  const right = document.createElement('div');
+  right.className = 'channel-meta';
+
+  const state = document.createElement('span');
+  if (channel.held) {
+    state.className = 'label state-held';
+    state.textContent = 'held by hand';
+  } else if (channel.flagged) {
+    state.className = 'label state-moved';
+    state.textContent = 'outside range';
+  } else {
+    state.className = 'label state-settled';
+    state.textContent = 'inside range';
+  }
+
+  const evaluation = document.createElement('span');
+  evaluation.className = 'eval';
+  evaluation.setAttribute('aria-label', `Last three completed days: ${channel.evaluation.join(', ')}`);
+  for (const day of channel.evaluation) {
+    const cell = document.createElement('span');
+    cell.textContent = format(channel, day);
+    cell.dataset.flagged = String(
+      channel.flagDelta !== null && Math.abs(day - channel.median) >= channel.flagDelta,
+    );
+    evaluation.append(cell);
+  }
+
+  const threshold = document.createElement('span');
+  threshold.className = 'fine';
+  threshold.textContent = channel.flagDelta === null
+    ? 'no spread to score'
+    : `flags past +/-${format(channel, channel.flagDelta)}`;
+
+  right.append(state, evaluation, threshold);
+
+  if (channel.held) {
+    const release = document.createElement('button');
+    release.className = 'btn';
+    release.type = 'button';
+    release.style.minHeight = '28px';
+    release.style.padding = '0 var(--gap-2)';
+    release.style.fontSize = 'var(--size-fine)';
+    release.textContent = 'Release';
+    release.addEventListener('click', () => {
+      dragging.delete(channel.metric);
+      api('/console/v1/metric', { metric: channel.metric, value: null }).then(render);
+    });
+    right.append(release);
+  }
+
+  row.append(left, middle, right);
+  return row;
+}
+
+function format(channel, value) {
+  if (value === null || value === undefined) return '--';
+  if (channel.metric === 'steps') return Math.round(value).toLocaleString('en-US');
+  return channel.precision === 0 ? String(Math.round(value)) : value.toFixed(channel.precision);
+}
+
+/** WebKit has no ::-moz-range-progress, so the fill is a gradient driven by this value. */
+function syncSlider(slider) {
+  slider.style.setProperty('--control-value', slider.value);
+  slider.style.setProperty('--attr-min', slider.min || '0');
+  slider.style.setProperty('--attr-max', slider.max || '100');
+}
+
+/** Coalesce slider movement: one request per metric per frame budget, not per pixel. */
+const pending = new Map();
+let flushing = null;
+
+function queueMetric(metric, value) {
+  pending.set(metric, value);
+  if (flushing) return;
+  flushing = setTimeout(async () => {
+    flushing = null;
+    const batch = [...pending.entries()];
+    pending.clear();
+    for (const [key, v] of batch) {
+      try {
+        await api('/console/v1/metric', { metric: key, value: v });
+      } catch { /* the next poll re-reads the truth */ }
+    }
+  }, 120);
+}
+
+/* ------------------------------------------------------------------- render */
+
+function render(state) {
+  el.code.textContent = state.pairingCode;
+  const status = state.status;
+
+  el.firmware.textContent = `${status.model} - firmware ${status.firmware}`;
+  el.revision.textContent = String(status.revision);
+  el.worn.setAttribute('aria-pressed', String(status.worn));
+  el.worn.textContent = status.worn ? 'Worn' : 'Off the wrist';
+  el.charging.setAttribute('aria-pressed', String(status.charging));
+  el.charging.textContent = status.charging ? 'Charging' : 'No';
+  el.batteryValue.textContent = String(status.battery);
+  if (document.activeElement !== el.battery) {
+    el.battery.value = String(status.battery);
+  }
+  syncSlider(el.battery);
+
+  const phones = status.pairedPhones;
+  el.linkLamp.dataset.on = String(phones.length > 0);
+  el.linkState.textContent = phones.length === 0
+    ? 'No phone paired'
+    : status.syncing
+      ? `${phones.length} paired - new readings not collected yet`
+      : `${phones.length} paired - up to date`;
+
+  el.phones.replaceChildren(...phones.map((phone) => {
+    const item = document.createElement('li');
+    item.className = 'phone';
+    const label = document.createElement('div');
+    label.textContent = phone.label;
+    const detail = document.createElement('div');
+    detail.className = 'fine';
+    detail.textContent = `holds revision ${phone.holdsRevision} - ${phone.polls} reads`
+      + (phone.lastPollAt ? ` - last ${timeOf(phone.lastPollAt)}` : '');
+    item.append(label, detail);
+    return item;
+  }));
+
+  if (!phones.length) {
+    const hint = document.createElement('li');
+    hint.className = 'empty';
+    hint.textContent = 'Open VITALIQ, go to the device screen and enter the pairing code above.';
+    el.phones.append(hint);
+  }
+
+  drawTakes(state.scenarioId);
+
+  // Rebuild only the channels the operator is not touching, so a drag is never yanked back.
+  const existing = new Map([...el.channels.children].map((row) => [row.dataset.metric, row]));
+  el.channels.replaceChildren(...state.channels.map((channel) =>
+    dragging.has(channel.metric) && existing.has(channel.metric)
+      ? existing.get(channel.metric)
+      : channelRow(channel)));
+
+  el.log.replaceChildren(...state.log.map((entry) => {
+    const item = document.createElement('li');
+    item.dataset.source = entry.source;
+    const at = document.createElement('time');
+    at.dateTime = entry.at;
+    at.textContent = timeOf(entry.at);
+    const src = document.createElement('span');
+    src.className = 'src';
+    src.textContent = entry.source;
+    const text = document.createElement('span');
+    text.textContent = entry.text;
+    item.append(at, src, text);
+    return item;
+  }));
+
+  if (!state.log.length) {
+    const hint = document.createElement('li');
+    hint.className = 'empty';
+    hint.textContent = 'Nothing has crossed the link yet.';
+    el.log.append(hint);
+  }
+}
+
+function timeOf(iso) {
+  return new Date(iso).toLocaleTimeString('en-GB', { hour12: false });
+}
+
+/* ------------------------------------------------------------------ actions */
+
+el.push.addEventListener('click', () => api('/console/v1/push', {}).then(render));
+el.release.addEventListener('click', () => {
+  dragging.clear();
+  api('/console/v1/release', {}).then(render);
+});
+el.worn.addEventListener('click', () =>
+  api('/console/v1/worn', { worn: el.worn.getAttribute('aria-pressed') !== 'true' }).then(render));
+el.charging.addEventListener('click', () =>
+  api('/console/v1/charging', { charging: el.charging.getAttribute('aria-pressed') !== 'true' }).then(render));
+el.battery.addEventListener('input', () => {
+  el.batteryValue.textContent = el.battery.value;
+  syncSlider(el.battery);
+});
+el.battery.addEventListener('change', () =>
+  api('/console/v1/battery', { percent: Number(el.battery.value) }).then(render));
+el.unpair.addEventListener('click', () => api('/console/v1/unpair', {}).then(render));
+el.reset.addEventListener('click', () => {
+  dragging.clear();
+  api('/console/v1/reset', {}).then(render);
+});
+
+/* --------------------------------------------------------------------- loop */
+
+let timer = null;
+
+async function tick() {
+  try {
+    render(await api('/console/v1/state'));
+  } catch {
+    el.linkState.textContent = 'Rig unreachable';
+    el.linkLamp.dataset.on = 'false';
+  }
+}
+
+function start() {
+  if (timer) return;
+  void tick();
+  timer = setInterval(tick, POLL_MS);
+}
+
+function stop() {
+  clearInterval(timer);
+  timer = null;
+}
+
+// A hidden tab has nobody reading it; stop asking the rig for state until it is back.
+document.addEventListener('visibilitychange', () =>
+  (document.visibilityState === 'visible' ? start() : stop()));
+
+const [, addresses] = await Promise.all([
+  api('/console/v1/scenarios').then((r) => { scenarios = r.scenarios; }),
+  api('/addresses').catch(() => ({ addresses: [] })),
+]);
+
+el.addresses.textContent = addresses.addresses.length
+  ? addresses.addresses.map((a) => `${a}:${location.port || 80}`).join('  ')
+  : location.host;
+
+start();
+</script>
+</body>
+</html>

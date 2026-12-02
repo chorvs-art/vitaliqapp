@@ -1,0 +1,309 @@
+/* ===========================================================================
+   VITALIQ simulation rig - the single design file.
+   Every colour, font and dimension used by console.html and watch.html lives
+   here. Nothing is hardcoded in either page.
+
+   The look is a bench instrument, not a dashboard: the operator is reading
+   seven channels at a glance while talking to a room, so the panel is dark,
+   flat, and entirely monospaced. Digits that change must not reflow, which is
+   what rules out a proportional face for the readouts.
+
+   Palette comes from the rig's own world - a dark equipment bay with an amber
+   signal lamp - and is deliberately NOT the app's iris, so nobody watching
+   mistakes the control surface for the product.
+
+   The watch page is the exception: it reuses the app's own watch tokens
+   (src/constants/theme.ts) exactly, so the simulated watch and the watch
+   drawn inside the app are the same object.
+   =========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- type ------------------------------------------------------------- */
+  /* Installed faces only: the rig has to work with no network at all. */
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", "DejaVu Sans Mono", Consolas, monospace;
+
+  --size-readout: 1.75rem;
+  --size-head: 1.0625rem;
+  --size-body: 0.9375rem;
+  --size-label: 0.75rem;
+  --size-fine: 0.6875rem;
+
+  /* --- rig surfaces ----------------------------------------------------- */
+  --bay: #0b0c0e;          /* the deepest surface: the bay the panels sit in */
+  --panel: #14161a;        /* a panel face */
+  --panel-raised: #1b1e23; /* a channel strip or input well */
+  --edge: #2a2f36;         /* the one depth cue: a defined edge, never a shadow */
+  --edge-bright: #3c434d;
+
+  --text: #e8eaed;
+  --text-dim: #9aa2ad;
+  --text-faint: #6b737d;
+
+  /* One accent: the signal lamp. Flat amber, no gradient, no glow. */
+  --signal: #f0a830;
+  --signal-ink: #1a1203;   /* text placed on the signal colour */
+  --signal-quiet: #3a2c12; /* the lamp's unlit housing */
+
+  /* Reading states. Teal for settled, clay for moved: distinguishable without
+     relying on hue alone, since each also carries a word. */
+  --settled: #3fb79a;
+  --moved: #e0674f;
+  --held: #8ea8d8;
+
+  /* --- shape ------------------------------------------------------------ */
+  --r-panel: 10px;
+  --r-control: 6px;
+  --r-pill: 999px;
+  --hair: 1px;
+
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+
+  /* --- the watch, matching the app exactly ------------------------------ */
+  --watch-screen: #000000;
+  --watch-bezel: #141418;
+  --watch-track: #2b2b36;
+  --watch-bar: #6a6a7c;
+  --watch-bar-light: #d8d6e6;
+  --watch-text: #ffffff;
+  --watch-muted: #9a9aaa;
+  --watch-accent: #7a6bff;
+  /* The machined edge of the band's case: the one depth cue on the watch page. */
+  --watch-case-edge: #22222a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bay);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--size-body);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(button, input, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- panels */
+
+.panel {
+  background: var(--panel);
+  border: var(--hair) solid var(--edge);
+  border-radius: var(--r-panel);
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  padding: var(--gap-3) var(--gap-4);
+  border-bottom: var(--hair) solid var(--edge);
+}
+
+.panel-head h2 {
+  font-size: var(--size-head);
+}
+
+.panel-note {
+  color: var(--text-faint);
+  font-size: var(--size-fine);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn {
+  min-height: 40px;
+  padding: 0 var(--gap-4);
+  border: var(--hair) solid var(--edge-bright);
+  border-radius: var(--r-control);
+  background: var(--panel-raised);
+  color: var(--text);
+  font-size: var(--size-body);
+  transition: background 160ms ease-out, border-color 160ms ease-out;
+}
+
+.btn:hover {
+  border-color: var(--text-faint);
+  background: var(--edge);
+}
+
+.btn:active {
+  background: var(--bay);
+}
+
+.btn-signal {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-weight: 600;
+}
+
+.btn-signal:hover {
+  background: #ffbc45;
+  border-color: #ffbc45;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+/* --------------------------------------------------------------- readouts */
+
+.readout {
+  font-size: var(--size-readout);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  /* Reserve the widest digit width so a ticking value cannot shift the layout. */
+  font-feature-settings: "tnum" 1;
+}
+
+.unit {
+  color: var(--text-faint);
+  font-size: var(--size-label);
+  font-weight: 400;
+}
+
+.label {
+  color: var(--text-dim);
+  font-size: var(--size-label);
+}
+
+.fine {
+  color: var(--text-faint);
+  font-size: var(--size-fine);
+}
+
+/* State words carry the meaning; colour only reinforces it. */
+.state-settled { color: var(--settled); }
+.state-moved   { color: var(--moved); }
+.state-held    { color: var(--held); }
+
+/* ----------------------------------------------------------------- lamp */
+
+.lamp {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--r-pill);
+  background: var(--signal-quiet);
+}
+
+.lamp[data-on="true"] { background: var(--signal); }
+.lamp[data-state="settled"] { background: var(--settled); }
+.lamp[data-state="moved"] { background: var(--moved); }
+
+/* ---------------------------------------------------------------- slider */
+/* Native range input, restyled. Pseudo-elements are declared in separate
+   rule blocks per engine: a browser drops the whole rule when it meets an
+   unrecognised vendor pseudo-element in a comma list. */
+
+input[type="range"] {
+  --track: 6px;
+  --thumb: 18px;
+  --control-value: 50;
+  --attr-min: 0;
+  --attr-max: 100;
+  --progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports (inline-size: progress(1, 0, 100)) {
+  input[type="range"] {
+    --progress: calc(progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%);
+  }
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  block-size: var(--track);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--signal) var(--progress), var(--edge) var(--progress));
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  margin-block-start: calc((var(--track) - var(--thumb)) / 2);
+  border: var(--hair) solid var(--bay);
+  border-radius: var(--r-pill);
+  background: var(--text);
+}
+
+input[type="range"]::-moz-range-track {
+  block-size: var(--track);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--edge);
+}
+
+input[type="range"]::-moz-range-progress {
+  block-size: var(--track);
+  border-radius: var(--r-pill);
+  background: var(--signal);
+}
+
+input[type="range"]::-moz-range-thumb {
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  border: var(--hair) solid var(--bay);
+  border-radius: var(--r-pill);
+  background: var(--text);
+}
+
+input[type="range"][data-held="true"]::-webkit-slider-thumb { background: var(--held); }
+input[type="range"][data-held="true"]::-moz-range-thumb { background: var(--held); }
+
+/* ----------------------------------------------------------------- motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

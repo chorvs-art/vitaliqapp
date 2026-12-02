@@ -1,0 +1,4 @@
+# VITALIQ device simulator. Deliberately tiny: it must install on a hackathon
+# laptop with no network beyond PyPI, and it shares nothing with backend/.
+fastapi>=0.117,<1
+uvicorn[standard]>=0.36,<1

@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITALIQ Band</title>
+<link rel="stylesheet" href="/rig.css">
+<style>
+  /* The watch, drawn at the size of the real thing and then scaled up, so the
+     proportions stay honest when it is projected. Colours come from the
+     --watch-* tokens in rig.css, which are the app's own watch tokens: the
+     simulated device and the device drawn inside the app are one object. */
+
+  body {
+    min-block-size: 100vh;
+    display: grid;
+    place-items: center;
+    gap: var(--gap-5);
+    padding: var(--gap-5);
+    background: var(--bay);
+  }
+
+  .device { display: grid; justify-items: center; gap: var(--gap-4); }
+
+  /* --- the body of the watch --- */
+
+  .band {
+    --size: min(78vmin, 30rem);
+    inline-size: var(--size);
+    block-size: var(--size);
+    padding: calc(var(--size) * 0.055);
+    border-radius: 50%;
+    background: var(--watch-bezel);
+    /* The one depth cue on the whole page: a machined edge. */
+    border: 2px solid var(--watch-case-edge);
+  }
+
+  .screen {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 50%;
+    background: var(--watch-screen);
+    color: var(--watch-text);
+    overflow: hidden;
+  }
+
+  .screen[data-asleep="true"] { opacity: 0.45; }
+
+  /* A round screen can only show what fits in the square inscribed in it:
+     side = diameter / sqrt(2), about 70%. Everything is laid out in that box,
+     so no face can ever spill past the glass however long its text runs. */
+  .inner {
+    inline-size: 70%;
+    block-size: 70%;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: calc(var(--size) * 0.012);
+    text-align: center;
+  }
+
+  .chrome {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: calc(var(--size) * 0.03);
+    font-size: calc(var(--size) * 0.048);
+    letter-spacing: 0.04em;
+  }
+
+  .chrome .title { color: var(--watch-accent); font-weight: 600; }
+  .chrome .clock { color: var(--watch-muted); font-variant-numeric: tabular-nums; }
+
+  .face {
+    display: grid;
+    align-content: center;
+    gap: calc(var(--size) * 0.02);
+    min-block-size: 0;
+    overflow: hidden;
+  }
+
+  .hero {
+    font-size: calc(var(--size) * 0.135);
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  .hero-unit {
+    font-size: calc(var(--size) * 0.042);
+    font-weight: 500;
+    color: var(--watch-muted);
+  }
+
+  .line {
+    font-size: calc(var(--size) * 0.036);
+    font-weight: 500;
+    color: var(--watch-text);
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .sub {
+    font-size: calc(var(--size) * 0.027);
+    color: var(--watch-muted);
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .kv {
+    display: flex;
+    justify-content: center;
+    gap: calc(var(--size) * 0.09);
+    text-align: center;
+  }
+
+  .kv-label {
+    display: block;
+    font-size: calc(var(--size) * 0.028);
+    letter-spacing: 0.09em;
+    color: var(--watch-muted);
+  }
+
+  .kv-value {
+    display: block;
+    font-size: calc(var(--size) * 0.062);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rows { display: grid; gap: calc(var(--size) * 0.028); }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: calc(var(--size) * 0.03);
+    font-size: calc(var(--size) * 0.032);
+  }
+
+  .row dt { color: var(--watch-muted); margin: 0; }
+  .row dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row dd[data-flagged="true"] { color: var(--watch-accent); }
+
+  /* Sleep stage strip: light, deep, REM and awake across the night. */
+  .stages {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    block-size: calc(var(--size) * 0.07);
+    margin-block: calc(var(--size) * 0.01);
+  }
+
+  .stages i { flex: 1; border-radius: 1px; }
+
+  /* Ring for the step goal, drawn with a conic gradient and masked to a ring. */
+  .ring {
+    --pct: 0;
+    position: relative;
+    inline-size: calc(var(--size) * 0.3);
+    block-size: calc(var(--size) * 0.3);
+    margin-inline: auto;
+    border-radius: 50%;
+    background: conic-gradient(var(--watch-accent) calc(var(--pct) * 1%), var(--watch-track) 0);
+    mask: radial-gradient(circle, transparent 0 60%, black 61% 100%);
+    -webkit-mask: radial-gradient(circle, transparent 0 60%, black 61% 100%);
+  }
+
+  .ring-centre {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    gap: 2px;
+  }
+
+  .trace { display: block; inline-size: 100%; block-size: calc(var(--size) * 0.1); }
+
+  /* Page dots, matching the six faces on the app's watch screen. */
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: calc(var(--size) * 0.022);
+  }
+
+  .dots i {
+    inline-size: calc(var(--size) * 0.016);
+    block-size: calc(var(--size) * 0.016);
+    border-radius: var(--r-pill);
+    background: var(--watch-track);
+    transition: inline-size 180ms ease-out, background 180ms ease-out;
+  }
+
+  .dots i[data-active="true"] {
+    inline-size: calc(var(--size) * 0.07);
+    background: var(--watch-text);
+  }
+
+  /* --- the strip under the watch: the operator's read on the device --- */
+
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-4);
+    padding: var(--gap-3) var(--gap-4);
+    max-inline-size: 34rem;
+  }
+
+  .strip div { display: flex; align-items: center; gap: var(--gap-2); }
+
+  .faces-nav { display: flex; gap: var(--gap-2); flex-wrap: wrap; justify-content: center; }
+
+  .faces-nav button {
+    min-height: 34px;
+    padding: 0 var(--gap-3);
+    border: var(--hair) solid var(--edge);
+    border-radius: var(--r-pill);
+    background: var(--panel);
+    font-size: var(--size-fine);
+    color: var(--text-dim);
+  }
+
+  .faces-nav button[aria-pressed="true"] {
+    border-color: var(--watch-accent);
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="band">
+    <div class="screen" id="screen" data-asleep="false">
+      <div class="inner">
+        <div class="chrome">
+          <span class="title" id="face-title">Today</span>
+          <span class="clock" id="clock">--:--</span>
+        </div>
+        <div class="face" id="face"></div>
+        <div class="dots" id="dots" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="faces-nav" id="nav" aria-label="Watch faces"></nav>
+
+  <div class="panel strip">
+    <div><span class="lamp" id="lamp" data-on="false" aria-hidden="true"></span><span class="label" id="link">checking</span></div>
+    <div><span class="label">Battery</span><b class="label" id="battery">--%</b></div>
+    <div><span class="label">Revision</span><b class="label" id="revision">--</b></div>
+  </div>
+</div>
+
+<script type="module">
+/* The watch's own screen. It reads the device it belongs to and draws it; it
+   never writes. The six faces are the same six the app shows for a paired
+   device, in the same order, so the wrist and the phone cannot disagree. */
+
+const POLL_MS = 1000;
+const ROTATE_MS = 6000;
+
+const el = {
+  screen: document.getElementById('screen'),
+  title: document.getElementById('face-title'),
+  clock: document.getElementById('clock'),
+  face: document.getElementById('face'),
+  dots: document.getElementById('dots'),
+  nav: document.getElementById('nav'),
+  lamp: document.getElementById('lamp'),
+  link: document.getElementById('link'),
+  battery: document.getElementById('battery'),
+  revision: document.getElementById('revision'),
+};
+
+const NAMES = {
+  restingHeartRate: 'Resting',
+  hrvRmssd: 'HRV',
+  respiratoryRate: 'Respiratory',
+  skinTemperature: 'Skin temp',
+  sleepSession: 'Sleep',
+  steps: 'Steps',
+};
+
+const STEP_GOAL = 8000;
+
+/** Minutes as the watch writes them: 7h 08m. */
+const hhmm = (minutes) => {
+  const total = Math.max(0, Math.round(minutes));
+  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, '0')}m`;
+};
+
+const signed = (value, digits = 1) =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
+
+/* ------------------------------------------------------------------- helpers */
+
+function node(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function hero(value, unit) {
+  const wrap = node('div');
+  wrap.append(node('div', 'hero', value));
+  if (unit) wrap.append(node('div', 'hero-unit', unit));
+  return wrap;
+}
+
+function pair(label, value) {
+  const cell = node('div');
+  cell.append(node('span', 'kv-label', label), node('span', 'kv-value', value));
+  return cell;
+}
+
+/* --------------------------------------------------------------------- faces */
+
+/** At a glance: how many readings left this person's own range today. */
+function todayFace(face) {
+  const out = [];
+  const flagged = face.flaggedCount;
+  out.push(hero(String(flagged), flagged === 1 ? 'reading moved' : 'readings moved'));
+  out.push(node('div', 'line', flagged === 0
+    ? 'Everything sits inside your range.'
+    : 'Open VITALIQ to see what moved together.'));
+  out.push(node('div', 'sub', 'Against your own 21-day normal'));
+  return out;
+}
+
+function sleepFace(face) {
+  const stages = face.sleepStages;
+  const out = [hero(hhmm(face.today.sleepSession), 'asleep')];
+
+  // One bar per 20 minutes of the night, ordered light -> deep -> REM -> awake.
+  const strip = node('div', 'stages');
+  const plan = [
+    ['light', stages.light, 'var(--watch-bar)', 0.5],
+    ['deep', stages.deep, 'var(--watch-accent)', 1],
+    ['rem', stages.rem, 'var(--watch-bar-light)', 0.8],
+    ['awake', stages.awake, 'var(--watch-track)', 0.28],
+  ];
+  for (const [, minutes, colour, height] of plan) {
+    for (let i = 0; i < Math.round(minutes / 20); i += 1) {
+      const bar = node('i');
+      bar.style.background = colour;
+      bar.style.blockSize = `${height * 100}%`;
+      strip.append(bar);
+    }
+  }
+  out.push(strip);
+
+  const kv = node('div', 'kv');
+  kv.append(pair('DEEP', hhmm(stages.deep)), pair('REM', hhmm(stages.rem)));
+  out.push(kv);
+  return out;
+}
+
+function heartFace(face) {
+  const live = face.liveHeartRate;
+  const out = [hero(live === null ? '--' : String(live), 'bpm now')];
+
+  // A short trace, shaped by the live value so it moves with it.
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'trace');
+  svg.setAttribute('viewBox', '0 0 100 20');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  const seed = live ?? 60;
+  const points = Array.from({ length: 24 }, (_, i) => {
+    const y = 10 - Math.sin((i + seed) / 1.7) * 5.5 - Math.sin((i + seed) / 4.1) * 2.5;
+    return `${(i / 23) * 100},${y.toFixed(2)}`;
+  }).join(' ');
+  path.setAttribute('points', points);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'var(--watch-accent)');
+  path.setAttribute('stroke-width', '1.4');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  out.push(svg);
+
+  const kv = node('div', 'kv');
+  kv.append(
+    pair('HRV', `${Math.round(face.today.hrvRmssd)} ms`),
+    pair('RESTING', `${Math.round(face.today.restingHeartRate)}`),
+  );
+  out.push(kv);
+  return out;
+}
+
+function bodyFace(face) {
+  const rows = node('dl', 'rows');
+  const entries = [
+    ['Respiratory', `${face.today.respiratoryRate.toFixed(1)} br/min`, 'respiratoryRate'],
+    ['Skin temp', `${signed(face.today.skinTemperature, 2)} °C`, 'skinTemperature'],
+    ['Resting HR', `${Math.round(face.today.restingHeartRate)} bpm`, 'restingHeartRate'],
+  ];
+  const flaggedSet = new Set(face.moved.filter((m) => m.flagged).map((m) => m.metric));
+  for (const [label, value, metric] of entries) {
+    const row = node('div', 'row');
+    row.append(node('dt', null, label));
+    const dd = node('dd', null, value);
+    dd.dataset.flagged = String(flaggedSet.has(metric));
+    row.append(dd);
+    rows.append(row);
+  }
+  return [rows, node('div', 'sub', 'Overnight. Skin temp is a change from your normal.')];
+}
+
+function activityFace(face) {
+  const steps = face.stepsSoFar ?? 0;
+  const ring = node('div', 'ring');
+  ring.style.setProperty('--pct', String(Math.min(100, (steps / STEP_GOAL) * 100)));
+  const centre = node('div', 'ring-centre');
+  centre.append(
+    node('div', 'kv-value', steps.toLocaleString('en-US')),
+    node('div', 'kv-label', `OF ${STEP_GOAL.toLocaleString('en-US')}`),
+  );
+  const holder = node('div');
+  holder.style.position = 'relative';
+  holder.append(ring, centre);
+  return [holder, node('div', 'sub', 'Counted on the wrist since local midnight')];
+}
+
+function patternFace(face) {
+  const flagged = face.moved.filter((m) => m.flagged);
+  if (!flagged.length) {
+    return [
+      node('div', 'line', 'Nothing unusual.'),
+      node('div', 'sub', 'You will feel a buzz if several readings start moving together.'),
+    ];
+  }
+  const out = [node('div', 'line', flagged.length === 1
+    ? 'One reading left your range.'
+    : `${flagged.length} readings moved together.`)];
+  const rows = node('dl', 'rows');
+  for (const item of flagged.slice(0, 3)) {
+    const row = node('div', 'row');
+    row.append(node('dt', null, NAMES[item.metric] ?? item.metric));
+    const dd = node('dd', null, signed(item.delta, item.metric === 'skinTemperature' ? 2 : 0));
+    dd.dataset.flagged = 'true';
+    row.append(dd);
+    rows.append(row);
+  }
+  const more = flagged.length > 3 ? ` and ${flagged.length - 3} more` : '';
+  out.push(rows, node('div', 'sub', `What moved${more}, not why.`));
+  return out;
+}
+
+const FACES = [
+  { id: 'today', title: 'Today', build: todayFace },
+  { id: 'sleep', title: 'Sleep', build: sleepFace },
+  { id: 'heart', title: 'Heart', build: heartFace },
+  { id: 'body', title: 'Body', build: bodyFace },
+  { id: 'activity', title: 'Activity', build: activityFace },
+  { id: 'pattern', title: 'Pattern', build: patternFace },
+];
+
+/* -------------------------------------------------------------------- render */
+
+let index = 0;
+let latest = null;
+/** Set while the operator has picked a face by hand, which stops the rotation. */
+let pinned = false;
+
+function drawNav() {
+  el.nav.replaceChildren(...FACES.map((f, i) => {
+    const button = node('button', null, f.title);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(i === index));
+    button.addEventListener('click', () => {
+      pinned = true;
+      index = i;
+      draw();
+    });
+    return button;
+  }));
+
+  el.dots.replaceChildren(...FACES.map((_, i) => {
+    const dot = node('i');
+    dot.dataset.active = String(i === index);
+    return dot;
+  }));
+}
+
+function draw() {
+  if (!latest) return;
+  const { status, face } = latest;
+  const definition = FACES[index];
+
+  el.title.textContent = definition.title;
+  el.clock.textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  el.screen.dataset.asleep = String(!face.worn);
+
+  if (!face.worn) {
+    el.face.replaceChildren(
+      node('div', 'line', 'Not on a wrist.'),
+      node('div', 'sub', 'Put the watch on to start measuring again.'),
+    );
+  } else {
+    el.face.replaceChildren(...definition.build(face));
+  }
+
+  el.battery.textContent = `${status.battery}%${status.charging ? ' charging' : ''}`;
+  el.revision.textContent = String(status.revision);
+
+  const phones = status.pairedPhones;
+  el.lamp.dataset.on = String(phones.length > 0);
+  el.lamp.dataset.state = status.syncing ? 'moved' : 'settled';
+  el.link.textContent = phones.length === 0
+    ? 'No phone paired'
+    : status.syncing
+      ? `Sending to ${phones[0].label}`
+      : `Synced with ${phones[0].label}`;
+
+  drawNav();
+}
+
+/* ---------------------------------------------------------------------- loop */
+
+let poller = null;
+let rotator = null;
+
+async function tick() {
+  try {
+    const res = await fetch('/watch/v1/state');
+    if (!res.ok) throw new Error(String(res.status));
+    latest = await res.json();
+    draw();
+  } catch {
+    el.link.textContent = 'Watch unreachable';
+    el.lamp.dataset.on = 'false';
+  }
+}
+
+function start() {
+  if (poller) return;
+  void tick();
+  poller = setInterval(tick, POLL_MS);
+  rotator = setInterval(() => {
+    if (pinned) return;
+    index = (index + 1) % FACES.length;
+    draw();
+  }, ROTATE_MS);
+}
+
+function stop() {
+  clearInterval(poller);
+  clearInterval(rotator);
+  poller = null;
+  rotator = null;
+}
+
+document.addEventListener('visibilitychange', () =>
+  (document.visibilityState === 'visible' ? start() : stop()));
+
+// Double-click the screen to hand the rotation back after pinning a face.
+el.screen.addEventListener('dblclick', () => { pinned = false; });
+
+drawNav();
+start();
+</script>
+</body>
+</html>
