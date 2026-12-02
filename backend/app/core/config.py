@@ -14,7 +14,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from psycopg.conninfo import conninfo_to_dict
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "test", "production"]
@@ -110,6 +110,14 @@ class Settings(BaseSettings):
     #: project. Unset: Google Health connections are off (fail closed).
     google_health_client_id: str | None = None
     google_health_client_secret: SecretStr | None = None
+    #: Ask VitaliQ answers through Gemini. Only the question and the app's own finding summaries
+    #: are sent; never raw readings or account details. Unset: the route answers 503 and the app
+    #: keeps its rule-based answers. Read as VITALIQ_GEMINI_API_KEY, or plain GEMINI_API_KEY.
+    gemini_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("VITALIQ_GEMINI_API_KEY", "GEMINI_API_KEY")
+    )
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: int = Field(default=15, ge=3, le=60)
     database_pool_max_size: int = Field(default=5, ge=1, le=50)
     #: Seconds to wait for a connection, both when connecting and when borrowing from the pool.
     database_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)

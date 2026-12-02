@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api.routes import account, connections, ingestion, operations
+from app.api.routes import account, coach, connections, ingestion, operations
 from app.core.config import Settings
 from app.core.security import TokenVerifier, build_verifier
 from app.repositories.postgres import Database, OperationRefused, PostgresReadingRepository
@@ -106,6 +106,7 @@ def create_app(
     app.include_router(ingestion.router)
     app.include_router(account.router)
     app.include_router(connections.router)
+    app.include_router(coach.router)
     _install_error_handlers(app)
     return app
 
