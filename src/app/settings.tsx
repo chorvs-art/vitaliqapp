@@ -21,6 +21,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { Mascot } from '@/components/ui/mascot';
 import { Divider, Screen, SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { Toggle } from '@/components/ui/toggle';
 import { fonts, PAGE_X, radius, space, TOUCH } from '@/constants/theme';
@@ -50,6 +51,13 @@ export default function SettingsScreen() {
   const [units, setUnits] = useState<'metric' | 'imperial'>('metric');
   const [exporting, setExporting] = useState(false);
   const [exportingAccount, setExportingAccount] = useState(false);
+  /** When the CSV export last succeeded: shows a short "Export ready" nod, then clears. */
+  const [exportReady, setExportReady] = useState(0);
+  useEffect(() => {
+    if (!exportReady) return;
+    const t = setTimeout(() => setExportReady(0), 3500);
+    return () => clearTimeout(t);
+  }, [exportReady]);
   // Whether this account is already scheduled for deletion (from the server; none when signed out).
   const [loadedDeletion, setDeletion] = useState<DeletionStatus | null>(null);
   const deletion = auth.status === 'signed-in' ? loadedDeletion : null;
@@ -85,6 +93,7 @@ export default function SettingsScreen() {
     const result = await exportHealthData(analysis, interpretation);
     setExporting(false);
     if (!result.ok) Alert.alert('Export failed', result.reason);
+    else setExportReady(Date.now());
   };
 
   /** FR-19, NFR-13: everything the server holds, not only what this phone computed. */
@@ -241,6 +250,12 @@ export default function SettingsScreen() {
               onPress={() => void onAccountExport()}
             />
           ) : null}
+          {exportReady ? (
+            <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
+              <Mascot size={44} pose="calm" action="nod" breathe={false} replayKey={exportReady} />
+              <AppText variant="captionStrong">Export ready</AppText>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -336,6 +351,12 @@ export default function SettingsScreen() {
               title="Health Connect diagnostics"
               detail="Development builds only"
               onPress={() => router.navigate('/dev/health-connect')}
+            />
+            <Row
+              icon={Wrench}
+              title="Mascot preview"
+              detail="Poses and animations · development builds only"
+              onPress={() => router.navigate('/dev/mascot')}
             />
           </View>
         </View>

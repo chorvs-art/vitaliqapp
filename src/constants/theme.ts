@@ -6,11 +6,9 @@
  * - Product: a student's health companion. Reads a watch and explains sleep, stress and recovery.
  *   The one primary action is: understand what last night did to you today.
  * - Mood: instrument-grade, nocturnal, exact. The app reads like a readout, not a feed.
- * - Fonts: one family, Inter, after the reference screenshots. Those are an iOS app set in
- *   SF Pro, which is Apple-licensed and iOS-only; Inter was drawn as a stand-in for exactly
- *   that face, so it is what gets us the same look on both platforms. Inter Tight takes over
- *   at display sizes because SF Pro tightens its own letterforms as it grows and plain Inter
- *   does not. Every number is set with tabular figures so a column cannot dance as it updates.
+ * - Fonts: one family, Montserrat, VitaliQ's primary font, on both platforms. Weight and size
+ *   carry hierarchy. Every number is set with tabular figures so a column cannot dance as it
+ *   updates.
  * - Palette: one flat signal, iris `#6650FF`, grown out of the old brand indigo rather than
  *   replacing it. Mint marks "inside your baseline", amber marks a caveat, red marks an error.
  *   No gradients on UI surfaces, no glow, no glass. Each measurement family also has an identity
@@ -184,23 +182,6 @@ export const colors: Palette = light;
  */
 export const logoGradient = ['#C3BBFF', '#8E7BFF', '#6650FF', '#3A23C9'] as const;
 
-/**
- * The VITALIQ mascot: an original purple dinosaur. Identical in both schemes, like the watch
- * tokens, because a character does not change colour with the theme. The green is a leaf green,
- * deliberately apart from the `good` status mint, so the mascot never reads as a status.
- */
-export const mascotPalette = {
-  body: '#6E5BFF',
-  shade: '#5141D6',
-  belly: '#BDB2FF',
-  muzzle: '#CFC7FF',
-  plate: '#8FD14F',
-  eye: '#FFFFFF',
-  pupil: '#1B1838',
-  mouth: '#2A1F66',
-  watchFace: '#A99BFF',
-} as const;
-
 /** Pixel-art student palette (Today screen illustration). */
 export const pixelPalette = {
   k: '#2B2B33', // hair, shoes
@@ -214,17 +195,17 @@ export const pixelPalette = {
 } as const;
 
 /**
- * One family. `display*` is Inter Tight, which is the same design drawn narrower and is used
- * only where type is large enough that plain Inter would read loose; everything at reading
- * size and below is Inter. Numbers are set tabular at the variant level, not here.
+ * One family: Montserrat. The `display*` names are kept so the type scale does not change shape;
+ * they map to the same Montserrat 600/700 faces as `semibold`/`bold`. Numbers are set tabular at
+ * the variant level, not here. Loaded once, in src/app/_layout.tsx.
  */
 export const fonts = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  displaySemibold: 'InterTight_600SemiBold',
-  displayBold: 'InterTight_700Bold',
+  regular: 'Montserrat_400Regular',
+  medium: 'Montserrat_500Medium',
+  semibold: 'Montserrat_600SemiBold',
+  bold: 'Montserrat_700Bold',
+  displaySemibold: 'Montserrat_600SemiBold',
+  displayBold: 'Montserrat_700Bold',
 } as const;
 
 export const space = {

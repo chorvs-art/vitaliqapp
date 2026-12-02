@@ -1,12 +1,10 @@
 // Per-weight subpaths, not the package barrel. The barrel re-exports every face the
 // family ships - 18 weights, upright and italic - and Metro bundles all of them, so
-// importing it costs about 12 MB of fonts to use six.
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight/600SemiBold';
-import { InterTight_700Bold } from '@expo-google-fonts/inter-tight/700Bold';
+// importing it costs about 12 MB of fonts to use four.
+import { Montserrat_400Regular } from '@expo-google-fonts/montserrat/400Regular';
+import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
+import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
+import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -27,14 +25,12 @@ import { WatchLinkProvider } from '@/state/watch-link';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // One family. Inter Tight is the same design drawn narrower, for display sizes only.
+  // One family: Montserrat, VitaliQ's primary font. Four weights; display sizes reuse 600/700.
   const [loaded, error] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    InterTight_600SemiBold,
-    InterTight_700Bold,
+    Montserrat_400Regular,
+    Montserrat_500Medium,
+    Montserrat_600SemiBold,
+    Montserrat_700Bold,
   });
   const ready = loaded || !!error;
 

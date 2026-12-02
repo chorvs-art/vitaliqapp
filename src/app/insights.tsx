@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InterpretationList, LiveStatusCard, SourceBanner } from '@/components/health-ui';
 import { SafetyNote } from '@/components/safety-note';
 import { AppText } from '@/components/ui/app-text';
+import { Mascot } from '@/components/ui/mascot';
 import { SectionLabel, SubScreenHeader } from '@/components/ui/screen';
 import { duration } from '@/constants/motion';
 import { fonts, PAGE_X, radius, space } from '@/constants/theme';
@@ -101,7 +102,14 @@ function Coach() {
             marginTop: space.section,
             gap: space.sm,
           }}>
-          <SectionLabel>Ask VitaliQ</SectionLabel>
+          {/* Working while an answer is prepared, then Calm. No idle Breathe or Blink: this screen
+              also lists findings, which are never animated. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Mascot size={56} pose={thinking ? 'working' : 'calm'} breathe={false} />
+            <View style={{ flex: 1 }}>
+              <SectionLabel>Ask VitaliQ</SectionLabel>
+            </View>
+          </View>
           <View style={{ alignItems: 'flex-start', marginTop: space.xs }}>
             {COACH_SUGGESTIONS.map((q) => (
               <Pressable

@@ -3,7 +3,7 @@
  * values the engine (or the labelled sample) already produced: nothing here scores, estimates or
  * fills in a reading. No React, so the self-test runs in Node and on the dev screen.
  */
-import type { MascotPose } from '@/components/ui/mascot';
+import type { MascotAction, MascotPose } from '@/components/ui/mascot';
 import type { StatusKind } from '@/components/ui/status-mark';
 import type { MetricKey, Scenario } from '@/data/sample';
 import type { MetricRowModel } from '@/health/dashboard';
@@ -80,24 +80,31 @@ export function summaryPicks(rows: readonly MetricRowModel[], n = 3): MetricRowM
 }
 
 /**
- * The mascot's pose for a live phase. Data state only: it never reacts to what the readings say.
- * Null (engine demo, sample) is a plain neutral pose.
+ * The mascot's pose for a live phase, following the mascot spec. Data state only: it never reacts
+ * to what the readings say, so no pose means "your readings look good or bad". Null (engine demo,
+ * sample) and ready are the Calm default.
  */
 export function mascotPose(phase: LivePhase | null): MascotPose {
   switch (phase) {
     case null:
     case 'ready':
-    case 'no-data':
-    case 'insufficient-history':
-      return 'neutral';
+      return 'calm';
     case 'idle':
-    case 'loading':
+    case 'no-data':
       return 'resting';
+    case 'loading':
+    case 'insufficient-history': // still learning the baseline
+      return 'working';
     case 'permission-required':
-      return 'attentive';
+      return 'patient'; // its artwork already points, at the button below
     default:
-      return 'puzzled';
+      return 'apologetic'; // unsupported, unavailable, error
   }
+}
+
+/** The one-shot action that goes with a phase: errors Slump. Everything else has none. */
+export function mascotAction(phase: LivePhase | null): MascotAction | null {
+  return phase === 'error' || phase === 'unavailable' || phase === 'unsupported' ? 'slump' : null;
 }
 
 export function runOverviewSelfTests(): SelfTestResult[] {
@@ -139,12 +146,18 @@ export function runOverviewSelfTests(): SelfTestResult[] {
     [
       'mascot: pose follows data state only',
       () =>
-        mascotPose(null) === 'neutral' &&
-        mascotPose('ready') === 'neutral' &&
-        mascotPose('loading') === 'resting' &&
-        mascotPose('permission-required') === 'attentive' &&
-        mascotPose('error') === 'puzzled' &&
-        mascotPose('unsupported') === 'puzzled',
+        mascotPose(null) === 'calm' &&
+        mascotPose('ready') === 'calm' &&
+        mascotPose('idle') === 'resting' &&
+        mascotPose('no-data') === 'resting' &&
+        mascotPose('loading') === 'working' &&
+        mascotPose('insufficient-history') === 'working' &&
+        mascotPose('permission-required') === 'patient' &&
+        mascotPose('error') === 'apologetic' &&
+        mascotPose('unsupported') === 'apologetic' &&
+        mascotAction('error') === 'slump' &&
+        mascotAction('ready') === null &&
+        mascotAction('permission-required') === null,
     ],
     [
       'sample: only patterns moving away count as changed',

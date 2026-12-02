@@ -1,0 +1,139 @@
+{
+  "description": "VitaliQ mascot poses as transparent PNGs, cut from 4x AI-upscaled masters of the approved artwork. Source JPEGs in ../source are unchanged; the upscaled masters are in ../upscaled.",
+  "sources": {
+    "mascot-poses.jpg": "552x368 JPEG, 7 labelled poses (Figma: VITALIQ - Mascot Library, node 1:3)",
+    "mascot-main.jpg": "480x439 JPEG, 1 illustration (Figma: VITALIQ - Mascot Library, node 1:4)"
+  },
+  "upscale": {
+    "tool": "Topaz Image Upscale via Figma Weave (fal-ai/topaz/upscale/image)",
+    "settings": "model CGI, 4x, face enhancement off, fix_compression 0.6, PNG",
+    "masters": [
+      "../upscaled/mascot-poses-4x.png (2208x1472)",
+      "../upscaled/mascot-main-4x.png (1920x1756)"
+    ],
+    "note": "AI upscaling redraws edges and fine detail it infers. Every pose was compared with the original at the same size: faces, proportions, props and colours match. The upscaled label text has small AI errors, but labels are removed."
+  },
+  "method": "Edge-connected flood fill from the image border (near-background colour, plus light low-chroma grey for the ground shadows); the verified 1x cut of the original JPEGs, grown by one 1x pixel, is used as a guide so floor and shadow it removed stay removed; wide thin slivers (label-pill edges) are treated as labels; soft edges unmixed against the local background with colour decontamination. Labels removed; props split into separate layers.",
+  "alignment": "All seven poses share one 648x631 canvas, aligned on the feet centre and a common baseline (feet at rows 599-601). Each props layer uses the same canvas and offset, so it overlays its pose exactly.",
+  "poses": [
+    {
+      "file": "mascot-calm.png",
+      "pose": "Calm",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-calm-props.png",
+      "propsContent": "small sparkle marks by the head"
+    },
+    {
+      "file": "mascot-attentive.png",
+      "pose": "Attentive",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-attentive-props.png",
+      "propsContent": "yellow exclamation marks"
+    },
+    {
+      "file": "mascot-working.png",
+      "pose": "Working",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-working-props.png",
+      "propsContent": "blue sparkle by the head (the laptop is part of the pose and stays on it)"
+    },
+    {
+      "file": "mascot-pleased.png",
+      "pose": "Pleased",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-pleased-props.png",
+      "propsContent": "four yellow stars"
+    },
+    {
+      "file": "mascot-patient.png",
+      "pose": "Patient",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-patient-props.png",
+      "propsContent": "clock"
+    },
+    {
+      "file": "mascot-apologetic.png",
+      "pose": "Apologetic",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-apologetic-props.png",
+      "propsContent": "swirl"
+    },
+    {
+      "file": "mascot-resting.png",
+      "pose": "Resting",
+      "size": [
+        648,
+        631
+      ],
+      "props": "props/mascot-resting-props.png",
+      "propsContent": "zzz"
+    }
+  ],
+  "main": {
+    "file": "mascot-main.png",
+    "pose": "Main illustration (open happy smile; not one of the labelled states)",
+    "size": [
+      1257,
+      1388
+    ]
+  },
+  "appStates": {
+    "note": "mascotPose()/mascotAction() in src/components/overview-model.ts. Data state only; never a reaction to what the readings say.",
+    "calm": "default: readings ready, engine demo, sample (Blink + Breathe when idle)",
+    "resting": "idle (nothing read yet) and no data",
+    "working": "loading, still learning the baseline, and Ask VitaliQ while answering",
+    "patient": "needs permission (its artwork points at the button)",
+    "apologetic": "error, unavailable, unsupported (+ Slump)",
+    "pleased": "welcome screen (+ Wave)",
+    "attentive": "available, not mapped to a state yet",
+    "main": "kept as the illustration asset; not used by a state"
+  },
+  "animations": {
+    "implemented": {
+      "Settle": "pose change fades in with a small drop; props follow a beat later",
+      "Breathe": "1.5% vertical scale from the feet, idle poses only; off with reduced motion",
+      "Blink": "eyelids drawn over Calm's eyes (skin-coloured ellipse + closed-eye line) every ~4.2 s; idle only",
+      "Nod": "motion stand-in: double dip of the pose",
+      "Slump": "motion stand-in: sinks 3.5% and squashes 5%, stays; reduced motion shows the end state",
+      "Wave": "motion stand-in: side-to-side sway around the feet on Pleased"
+    },
+    "missing": [
+      "Shrug (no artwork)",
+      "Point with a neutral face (only Patient points)",
+      "Real Wave / Nod / Slump artwork (current versions are motion stand-ins)"
+    ]
+  },
+  "rendering": "Drawn at most 2x the PNG pixel size; at 4x resolution that cap is never reached at the sizes the app uses, so poses and the main illustration both fill their box.",
+  "limitations": [
+    "A thin lilac-grey contact line from the original ground shadow remains directly under the soles of standing poses, about 4x thinner than in the old 1x cut. Visible only on dark backgrounds when enlarged.",
+    "Ground shadows are removed from every pose and the main illustration (consistently).",
+    "The artwork's own darker outline shows as a thin dark rim on saturated purple backgrounds; that is the art, not a halo.",
+    "mascot-main.png is about 1.1 MB; the eight pose and props files together about 2.3 MB."
+  ],
+  "placements": {
+    "health": "hero, all states above",
+    "welcome": "first step: Pleased + Wave once",
+    "inviteSheet": "code created: Calm + Nod once",
+    "settings": "CSV export ready: Calm + Nod once",
+    "askVitaliq": "Working while answering, then Calm; no idle motion (the screen also lists findings)",
+    "neverAnimated": "findings, alerts, evidence, deletion and subscription screens have no mascot"
+  }
+}
