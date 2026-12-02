@@ -49,17 +49,20 @@ const SUPPORTED = [
   'Breathe: slow 1.5% scale from the feet (idle poses)',
   'Blink: drawn eyelids on Calm every few seconds (idle)',
   'Props: fade in a beat after the pose',
-  'Nod: double dip (motion stand-in)',
-  'Slump: sinks and stays down (motion stand-in)',
-  'Wave: side-to-side sway (motion stand-in)',
+  "Nod: Calm's head dips twice (rig)",
+  "Shrug: Calm's arms lift and swing out, head sinks (rig)",
+  "Wave: Pleased's raised arm swings (rig)",
+  "Slump: Apologetic's head drops, body sags (rig)",
   'Point: only as drawn in the Patient pose',
 ];
-const UNAVAILABLE = ['Shrug', 'Point (neutral face)', 'Wave / Nod / Slump artwork'];
-const ACTIONS: { key: MascotAction | null; label: string }[] = [
+const UNAVAILABLE = ['Point with a neutral face (no artwork)'];
+/** Each action plays on the pose it is rigged on, so choosing one also shows that pose. */
+const ACTIONS: { key: MascotAction | null; label: string; pose?: MascotPose }[] = [
   { key: null, label: 'None' },
-  { key: 'nod', label: 'Nod' },
-  { key: 'slump', label: 'Slump' },
-  { key: 'wave', label: 'Wave' },
+  { key: 'nod', label: 'Nod', pose: 'calm' },
+  { key: 'shrug', label: 'Shrug', pose: 'calm' },
+  { key: 'wave', label: 'Wave', pose: 'pleased' },
+  { key: 'slump', label: 'Slump', pose: 'apologetic' },
 ];
 
 export default function MascotPreview() {
@@ -117,7 +120,11 @@ function Preview() {
         <SectionLabel>Action</SectionLabel>
         <View role="radiogroup" aria-label="Action" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm }}>
           {ACTIONS.map((a) => (
-            <Chip key={a.label} label={a.label} selected={a.key === action} onPress={() => { setAction(a.key); setReplay((n) => n + 1); }} />
+            <Chip key={a.label} label={a.label} selected={a.key === action} onPress={() => {
+                setAction(a.key);
+                if (a.pose) setIndex(POSES.findIndex((p) => p.pose === a.pose));
+                setReplay((n) => n + 1);
+              }} />
           ))}
         </View>
 

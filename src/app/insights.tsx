@@ -50,19 +50,22 @@ function Coach() {
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  /** The last answer was one the coach could not give: the mascot shrugs once. */
+  const [cantHelp, setCantHelp] = useState(false);
 
-  const replyFor = (question: string): string =>
+  const replyFor = (question: string) =>
     answerQuestion(question, {
       mode: active.mode,
       phase: active.live?.phase ?? 'loading',
       interpretation,
       statusMessage: active.live?.error ?? null,
-    }).text;
+    });
 
   // The answer is worked out when the question is asked; the delay only paces its display.
-  const answer = useCallback((text: string) => {
+  const answer = useCallback((text: string, unsupported: boolean) => {
     const timer = setTimeout(() => {
       setMessages((m) => [...m, { id: nextId.current++, from: 'coach', text }]);
+      setCantHelp(unsupported);
       setThinking(false);
     }, 700);
     return () => clearTimeout(timer);
@@ -74,7 +77,8 @@ function Coach() {
     setMessages((m) => [...m, { id: nextId.current++, from: 'me', text: q }]);
     setDraft('');
     setThinking(true);
-    answer(replyFor(q));
+    const reply = replyFor(q);
+    answer(reply.text, reply.category === 'unsupported');
   };
 
   return (
@@ -105,7 +109,13 @@ function Coach() {
           {/* Working while an answer is prepared, then Calm. No idle Breathe or Blink: this screen
               also lists findings, which are never animated. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Mascot size={56} pose={thinking ? 'working' : 'calm'} breathe={false} />
+            <Mascot
+              size={56}
+              pose={thinking ? 'working' : 'calm'}
+              action={!thinking && cantHelp ? 'shrug' : null}
+              replayKey={messages.length}
+              breathe={false}
+            />
             <View style={{ flex: 1 }}>
               <SectionLabel>Ask VitaliQ</SectionLabel>
             </View>
